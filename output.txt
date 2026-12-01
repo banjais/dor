@@ -1,39 +1,34 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor && \
-php artisan tinker --execute='$rows = DB::select("SELECT TABLE_NAME, ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?, ?, ?, ?) ORDER BY TABLE_NAME", ["pndc_office", "pndc_office_detail", "pndc_language", "pndc_users"]); foreach ($rows as $row) dump((array) $row);'
-array:3 [
-  "TABLE_NAME" => "pndc_language"
-  "ENGINE" => "InnoDB"
-  "TABLE_COLLATION" => "utf8mb4_unicode_ci"
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:3 [
-  "TABLE_NAME" => "pndc_office"
-  "ENGINE" => "InnoDB"
-  "TABLE_COLLATION" => "utf8mb4_unicode_ci"
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:3 [
-  "TABLE_NAME" => "pndc_office_detail"
-  "ENGINE" => "InnoDB"
-  "TABLE_COLLATION" => "utf8mb4_unicode_ci"
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:3 [
-  "TABLE_NAME" => "pndc_users"
-  "ENGINE" => "InnoDB"
-  "TABLE_COLLATION" => "utf8mb3_general_ci"
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-doradmin@dorweb:/var/www/dor$ cd /var/www/dor && \
-php artisan make:migration create_employee_master_tables && \
-echo "========== NEW MIGRATION ==========" && \
-ls -lt database/migrations | head -3 && \
-echo "========== GIT STATUS ==========" && \
+echo "========== EMPLOYEE RELATED FILES ==========" && \
+find app resources/views routes database/migrations -type f \
+  \( -iname '*employee*' -o -iname '*directory*' -o -iname '*feature*' \) \
+  ! -name '*.bak*' | sort && \
+echo "========== EMPLOYEE TABLE REFERENCES ==========" && \
+grep -RniE "employee_master_id|employee_details|\\bemployees\\b" \
+  app routes resources/views database/migrations \
+  --exclude='*.bak*' | head -160 && \
+echo "========== CURRENT WORKING TREE ==========" && \
 git status --short
-
-   INFO  Migration [database/migrations/2026_12_01_231856_create_employee_master_tables.php] created successfully.
-
-========== NEW MIGRATION ==========
-total 180
--rw-rw-r-- 1 doradmin doradmin  561 Dec  1 23:18 2026_12_01_231856_create_employee_master_tables.php
--rw-rw-r-- 1 doradmin doradmin  759 Nov 29 21:56 2026_11_29_235000_add_office_header_and_home_tabs_backgrounds_to_website_theme_settings.php
-========== GIT STATUS ==========
+========== EMPLOYEE RELATED FILES ==========
+app/Http/Controllers/Admin/ContactDirectoryController.php
+database/migrations/2026_12_01_231856_create_employee_master_tables.php
+========== EMPLOYEE TABLE REFERENCES ==========
+app/Http/Controllers/Admin/ContactDirectoryController.php:62:        $employees = (clone $employeeBase)
+app/Http/Controllers/Admin/ContactDirectoryController.php:117:            'employees',
+resources/views/admin/contact_directory/index.blade.php:16:                    <h4>Total Employees</h4>
+resources/views/admin/contact_directory/index.blade.php:22:                    <h4>Active Employees</h4>
+resources/views/admin/contact_directory/index.blade.php:76:                        @forelse ($employees as $employee)
+resources/views/admin/contact_directory/index.blade.php:78:                                <td>{{ $employees->firstItem() + $loop->index }}</td>
+resources/views/admin/contact_directory/index.blade.php:121:                    {{ $employees->links() }}
+database/migrations/2026_12_01_231856_create_employee_master_tables.php:11:        Schema::create('employees', function (Blueprint $table) {
+database/migrations/2026_12_01_231856_create_employee_master_tables.php:33:        Schema::create('employee_details', function (Blueprint $table) {
+database/migrations/2026_12_01_231856_create_employee_master_tables.php:39:            $table->foreignId('employee_master_id')
+database/migrations/2026_12_01_231856_create_employee_master_tables.php:40:                ->constrained('employees')
+database/migrations/2026_12_01_231856_create_employee_master_tables.php:51:                ['employee_master_id', 'language_id'],
+database/migrations/2026_12_01_231856_create_employee_master_tables.php:52:                'employee_details_master_language_unique'
+database/migrations/2026_12_01_231856_create_employee_master_tables.php:59:        Schema::dropIfExists('employee_details');
+database/migrations/2026_12_01_231856_create_employee_master_tables.php:60:        Schema::dropIfExists('employees');
+========== CURRENT WORKING TREE ==========
  M app/Console/Commands/AddModule.php
  M app/Console/Commands/BuildNoticeSearchIndex.php
  M app/Console/Commands/DORNewUpdate2021.php
