@@ -1,753 +1,820 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor && \
-echo "========== ACCESS LIST CONTROLLER ==========" && \
-sed -n '1,360p' app/Http/Controllers/Admin/AccessListController.php && \
-echo "========== ROLE MIDDLEWARE ==========" && \
-sed -n '1,300p' app/Http/Middleware/RestrictAdminRoles.php && \
-echo "========== ADMIN ROUTE MIDDLEWARE ==========" && \
-grep -n -B4 -A8 "restrict.admin.roles" routes/web.php
-========== ACCESS LIST CONTROLLER ==========
-<?php
+echo "========== USER TYPE VIEWS ==========" && \
+sed -n '1,240p' resources/views/users/usertype/usertypes.blade.php && \
+echo "========== USER ADD/EDIT TYPE DROPDOWN ==========" && \
+grep -Rni -B8 -A12 'getUndeletedUserTypes\|user_type_id\|user_type_name' resources/views/users app/Http/Controllers/Admin --include='*.blade.php' --include='*.php' | head -240 && \
+echo "========== USER TYPE MODEL ==========" && \
+sed -n '1,220p' app/Models/UserTypeModel.php && \
+echo "========== USER TYPE ROUTES ==========" && \
+grep -Rni -B3 -A5 'usertype/change-status\|usertypes' routes
+========== USER TYPE VIEWS ==========
+@extends('layout.admin.masters')
+@section('content')
+@csrf
+    <div id="ajax-notifier-background">
+        <img src="{{ asset('assets/admin/pre-loader/Rounded%20blocks.gif') }}" alt="Fancy pants">
+    </div>
 
-/**
- * Project Name: Department of Road(DOR)
- * @author    Veshraj Joshi
- * @copytop 2015 Peace Nepal DOT Com
- */
 
-namespace App\Http\Controllers\Admin;
+    <div id="main-content">
 
-use App\Models\UserAccessControlModel;
-use App\Http\Controllers\ConfigurationController;
-use App\Models\AccessControlModel;
-use App\Models\ModuleModel;
-use App\Models\UserMap;
-use Illuminate\Http\Request;
-use App\Models\UserTypeModel;
+        <div class="container-fluid">
 
-class AccessListController extends ConfigurationController
-{
-    public $abs_site_url;
-    public $rel_site_url;
-    public $site_name;
+            <div class="row-fluid">
+                <div class="span12">
 
-    public function __construct()
-    {
-        $this->abs_site_url = ConfigurationController::abs_site_url();
-        $this->rel_site_url = ConfigurationController::rel_site_url();
-        $this->site_name    = ConfigurationController::site_name();
-    }
-    /**
 
-     * This method is used to get the page of access control list (Multi Level Access)
 
-     *
 
-     * @author $author- Veshraj Joshi
+                    <h3 class="page-title">
+                        User Types
+                        <small>Add, edit, delete user types and more</small>
+                    </h3>
+                    <ul class="breadcrumb">
+                        <li>
+                            <a href="#"><i class="icon-home"></i></a><span class="divider">&nbsp;</span>
+                        </li>
+                        <li>
+                            <a href="#">User Type Management</a> <span class="divider">&nbsp;</span>
+                        </li>
 
-     * @param array $array - no paramenter
+                    </ul>
 
-     * @param string $blah - none
+                </div>
+            </div>
 
-     * @return null
-     */
 
-    public function getIndex()
-    {
-        /*if(Session::get('12_view')!=1){
-        return view('500')->with('abs_site_url',$this->abs_site_url)
-        ->with('rel_site_url',$this->rel_site_url);
+            <div id="page">
 
-        }*/
-        $accesslist = $this->getAccessList();
-        //$accesslist= '';
-        return view('users.access.accesslist')->with('abs_site_url', $this->abs_site_url)
-            ->with('rel_site_url', $this->rel_site_url)
-            ->with('site_name', $this->site_name)
-            ->with('accesslist', $accesslist);
-    }
 
-    /**
+                <div class="row-fluid">
+                    <div class="span12 ">
+                        <!-- BEGIN widget widget-->
+                        <div class="widget">
+                            <div class="widget-title">
+                                <h4><i class="icon-reorder"></i>List of Users</h4>
 
-     * This method is used to get the page of access control list for particular user (Multi Level Access)
+                            </div>
+                            <div class="widget-body">
+                                <div id="msgdisp">
+                                    @include('layout.admin.alert')
+                                </div>
+                                <div class="scroller" data-height="200px">
 
-     *
 
-     * @author $author- Veshraj Joshi
+                                    <table class="table table-striped table-hover table-bordered">
+                                        <thead>
+                                            <tr>
+                                                <th>SN</th>
+                                                <th>User Type Name</th>
+                                                <th>Published</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tablebody">
+                                            {!! $usertypes !!}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- END widget widget-->
+                    </div>
+                </div>
 
-     * @param array $array - no paramenter
+            </div>
 
-     * @param string $blah - none
+        </div>
 
-     * @return null
-     */
+    </div>
 
-    public function getIndexUser()
-    {
-        /*if(Session::get('12_view')!=1){
-        return view('500')->with('abs_site_url',$this->abs_site_url)
-        ->with('rel_site_url',$this->rel_site_url);
+    <div id="myModal1" class="modal hide fade " tabindex="-1" role="dialog" aria-labelledby="myModalLabel1"
+        aria-hidden="true">
 
-        }*/
-        $accesslist = $this->getAccessListUser();
-        //$accesslist= '';
-        return view('users.access.useraccesslist')->with('abs_site_url', $this->abs_site_url)
-            ->with('rel_site_url', $this->rel_site_url)
-            ->with('site_name', $this->site_name)
-            ->with('accesslist', $accesslist);
-    }
+        <div class="modal-header">
+            <button type="button" class="close" data-dismiss="modal" aria-hidden="true">×</button>
+            <h3 id="myModalLabel1">Update User Type</h3>
 
-    /**
+        </div>
 
-     * This method is used to add new user type for control list (Multi Level Access)
+        <div class="modal-body">
+            <form name="editusertype" id="editusertype" action="{{ $abs_site_url }}admin/usertype/edit" method="post">
+                <div class="control-group">
+                    <label class="control-label">User Type</label>
+                    <div class="controls">
+                        <input type="hidden" id="usertypeid" name="id" />
+                        <input type="text" name="user_type" id="user_type_edit" class="span8 " />
+                    </div>
+                </div>
+        </div>
 
-     *
+        <div class="modal-footer">
 
-     * @author $author- Veshraj Joshi
 
-     * @param array $array - no paramenter
+            <button class="btn btn-primary"><i class="icon-ok-sign"></i> Save</button>
+            <button class="btn btn-danger" data-dismiss="modal" aria-hidden="true"><i class="icon-remove-sign"></i>
+                Close</button>
+            <div id="msgdisp" class="span5" style="float:left; margin-top:5px;"></div>
+        </div>
+        </form>
 
-     * @param string $blah - none
-
-     * @return null
-     */
-    public function getcontrollist($usertypeid)
-    {
-
-        $accessarray = AccessControlModel::getAccessListByUserTypeId($usertypeid);
-
-        $accesslist = '<div class="table-responsive"><table  class="table table-striped table-bordered">
-                                                        <thead>
-                                                                <tr>
-                                                                        <th rowspan="2" style="text-align:middle;"> Module Name</th>
-                                                                        <th colspan="5" style="text-align:center">Action Privilages</tr>
-                                                                </tr>
-                                                                <tr>
-                                                                        <th style="text-align:center;">View</th>
-                                                                        <th style="text-align:center;">Add</th>
-                                                                        <th style="text-align:center;">Delete</th>
-                                                                        <th style="text-align:center;">Update</th>
-                                                                        <th style="text-align:center;">Publish</th>
-                                                                        <th style="text-align:center;">Upload</th>
-                                                                        <th style="text-align:center;">Download</th>
-
-                                                                </tr>
-                                                        </thead>
-                                                        <tbody></div>';
-        if (count($accessarray)) {
-            foreach ($accessarray as $access) {
-                $add      = ($access->access_add == 0) ? "<a id='access_add-" . $access->id . "' id='access_add-" . $access->id . "' class='check'><i class='icon-check-empty'></i></a>" : "<a id='access_add-" . $access->id . "' class='check'><i class='icon-check'></i></a>";
-                $delete   = ($access->access_delete == 0) ? "<a id='access_delete-" . $access->id . "' class='check'><i class='icon-check-empty'></i></a>" : "<a id='access_delete-" . $access->id . "' class='check'><i class='icon-check'></i></a>";
-                $update   = ($access->access_update == 0) ? "<a id='access_update-" . $access->id . "' class='check'><span><i class='icon-check-empty'></i></span></a>" : "<a id='access_update-" . $access->id . "' class='check'><i class='icon-check'></i></a>";
-                $publish  = ($access->access_publish == 0) ? "<a id='access_publish-" . $access->id . "' class='check'><i class='icon-check-empty'></i></a>" : "<a id='access_publish-" . $access->id . "' class='check'><i class='icon-check'></i></a>";
-                $view     = ($access->access_view == 0) ? "<a id='access_view-" . $access->id . "' class='check'><i class='icon-check-empty'></i></a>" : "<a id='access_view-" . $access->id . "' class='check'><i class='icon-check'></i></a>";
-                $download = ($access->access_download == 0) ? "<a id='access_download-" . $access->id . "' class='check'><i class='icon-check-empty'></i></a>" : "<a id='access_download-" . $access->id . "' class='check'><i class='icon-check'></i></a>";
-                $upload   = ($access->access_upload == 0) ? "<a id='access_upload-" . $access->id . "' class='check'><i class='icon-check-empty'></i></a>" : "<a id='access_upload-" . $access->id . "' class='check'><i class='icon-check'></i></a>";
-                $accesslist .= '
-                                                                <tr>
-                                                                        <td>' . $access->module_name . '</td>
-                                                                        <td style="text-align:center;">' . $view . '</td>
-                                                                        <td style="text-align:center;">' . $add . '</td>
-                                                                        <td style="text-align:center;">' . $delete . '</td>
-                                                                        <td style="text-align:center;">' . $update . '</td>
-                                                                        <td style="text-align:center;">' . $publish . '</td>
-                                                                        <td style="text-align:center;">' . $upload . '</td>
-                                                                        <td style="text-align:center;">' . $download . '</td>
-
-                                                                </tr>
-
-                                                        ';
+    </div>
+@section('footer_js')
+    <script>
+        $.ajaxSetup({
+            headers: {
+                'X-CSRF-TOKEN': $('input[name="_token"]').val()
             }
-            $accesslist .= '</tbody>
-                                                        </table>
-                                                ';
-            return $accesslist;
-        }
-    }
-    /**
+        });
+        $('li').removeClass('active');
+        $('#usersmgmt').addClass('active');
+        $('#usertypes').addClass('active');
+        /* Basic jQuery Validation Form Demo Code
+         * Copyright Sam Deering 2012
+         * Licence: http://www.jquery4u.com/license/
+         */
 
-     * This method is used to add new user type for control list (Multi Level Access)
+        (function($, W, D) {
+            var JQUERY4U = {};
 
-     *
+            JQUERY4U.UTIL = {
+                setupFormValidation: function() {
+                    //form validation rules
+                    $("#editusertype").validate({
+                        rules: {
+                            user_type: "required",
 
-     * @author $author- Veshraj Joshi
+                        },
+                        messages: {
+                            user_type: "Please enter the title of the user type.",
+                        },
+                        submitHandler: function(form) {
+                            //form.submit();
 
-     * @param array $array - no paramenter
+                            $data = $('#editusertype').serialize();
+                            $.ajax({
+                                url: $('#editusertype').attr('action'),
+                                type: "POST",
+                                data: $data,
+                                success: function(data) {
+                                    //alert(data);
+                                    $json = JSON.parse(data);
+                                    type = $json.type;
+                                    message = $json.message;
+                                    if (type == "success") {
+                                        $('#msgdisp').empty();
+                                        $('#msgdisp').append(
+                                            '<div class="alert alert-success"><button class="close" data-dismiss="alert">×</button><strong>Success! </strong>' +
+                                            message + '</div>');
+                                        $('#tablebody').empty();
+                                        $('#tablebody').append($json.usertypelist);
+                                        $('#myModal1').toggle();
+                                        $('.modal-backdrop').css('display', 'none');
+                                    } else if (type == 'error') {
+                                        $('#msgdisp').append(
+                                            '<div class="alert alert-error"><button class="close" data-dismiss="alert">×</button>                                                                    <strong>Error! </strong>' +
+                                            message + '</div>');
+                                    }
 
-     * @param string $blah - none
 
-     * @return null
-     */
-    public function getcontrollistUser($usermapid)
-    {
+                                },
+                                error: function(e) {
+                                    alert(
+                                        "Error occured. Please contact the company developer.");
 
-        $usertypeid = UserMap::find($usermapid)->user_type_id;
+                                }
+                            });
 
-        $groupaccessarray = AccessControlModel::getAccessListByUserTypeId($usertypeid);
 
-        foreach ($groupaccessarray as $access) {
-            if (UserAccessControlModel::checkAccessListItemByModuleAndUserMapId($access->module_id, $usermapid)) {
-                $data = array(
-                    'module_id' => $access->module_id,
-                    'user_map_id'             => $usermapid,
-                    'access_add'              => $access->access_add,
-                    'access_delete'           => $access->access_delete,
-                    'access_update'           => $access->access_update,
-                    'access_publish'          => $access->access_publish,
-                    'access_view'             => $access->access_view,
-                    'access_download'         => $access->access_download,
-                    'access_upload'           => $access->access_upload,
-                );
-                UserAccessControlModel::create($data);
+                        }
+                    });
+
+
+                }
+
             }
-        }
 
-        $accessarray = UserAccessControlModel::getAccessListByUserMapId($usermapid);
+            //when the dom has loaded setup form validation rules
+            $(D).ready(function($) {
+                JQUERY4U.UTIL.setupFormValidation();
+            });
 
-        $accesslist = '<div class="table-responsive">
-        <table  class="table table-striped table-bordered">
-                                                        <thead>
-                                                                <tr>
-                                                                        <th rowspan="2" style="text-align:middle;"> Module Name</th>
-                                                                        <th colspan="5" style="text-align:center">Action Privilages</tr>
-                                                                </tr>
-                                                                <tr>
-                                                                        <th style="text-align:center;">View</th>
-                                                                        <th style="text-align:center;">Add</th>
-                                                                        <th style="text-align:center;">Delete</th>
-                                                                        <th style="text-align:center;">Update</th>
-                                                                        <th style="text-align:center;">Publish</th>
-                                                                        <th style="text-align:center;">Download</th>
-                                                                        <th style="text-align:center;">Upload</th>
-
-                                                                </tr>
-                                                        </thead>
-                                                        <tbody>
-                            </div>';
-        if (count($accessarray)) {
-            foreach ($accessarray as $access) {
-                $add      = ($access->access_add == 0) ? "<a id='add-" . $access->id . "' id='access_add-" . $access->id . "' class='check'><i class='icon-check-empty'></i></a>" : "<a id='access_add-" . $access->id . "' class='check'><i class='icon-check'></i></a>";
-                $delete   = ($access->access_delete == 0) ? "<a id='access_delete-" . $access->id . "' class='check'><i class='icon-check-empty'></i></a>" : "<a id='access_delete-" . $access->id . "' class='check'><i class='icon-check'></i></a>";
-                $update   = ($access->access_update == 0) ? "<a id='access_update-" . $access->id . "' class='check'><span><i class='icon-check-empty'></i></span></a>" : "<a id='access_update-" . $access->id . "' class='check'><i class='icon-check'></i></a>";
-                $publish  = ($access->access_publish == 0) ? "<a id='access_publish-" . $access->id . "' class='check'><i class='icon-check-empty'></i></a>" : "<a id='access_publish-" . $access->id . "' class='check'><i class='icon-check'></i></a>";
-                $view     = ($access->access_view == 0) ? "<a id='access_view-" . $access->id . "' class='check'><i class='icon-check-empty'></i></a>" : "<a id='access_view-" . $access->id . "' class='check'><i class='icon-check'></i></a>";
-                $download = ($access->access_download == 0) ? "<a id='access_download-" . $access->id . "' class='check'><i class='icon-check-empty'></i></a>" : "<a id='access_download-" . $access->id . "' class='check'><i class='icon-check'></i></a>";
-                $upload   = ($access->access_upload == 0) ? "<a id='access_upload-" . $access->id . "' class='check'><i class='icon-check-empty'></i></a>" : "<a id='access_upload-" . $access->id . "' class='check'><i class='icon-check'></i></a>";
-                $accesslist .= '
-                                                                <tr>
-                                                                        <td>' . $access->module_name . '</td>
-                                                                        <td style="text-align:center;">' . $view . '</td>
-                                                                        <td style="text-align:center;">' . $add . '</td>
-                                                                        <td style="text-align:center;">' . $delete . '</td>
-                                                                        <td style="text-align:center;">' . $update . '</td>
-                                                                        <td style="text-align:center;">' . $publish . '</td>
-                                                                        <td style="text-align:center;">' . $upload . '</td>
-                                                                        <td style="text-align:center;">' . $download . '</td>
-
-                                                                </tr>
-
-                                                        ';
-            }
-            $accesslist .= '</tbody>
-                                                        </table>
-                                                ';
-            return $accesslist;
-        }
-    }
-    /**
-
-     * This method is used to add new user type for control list (Multi Level Access)
-
-     *
-
-     * @author $author- Veshraj Joshi
-
-     * @param array $array - no paramenter
-
-     * @param string $blah - none
-
-     * @return null
-     */
-    public function addUserType(Request $request)
-    {
-        $usertype = $request->get('user_type');
-        $data     = array(
-            'user_type' => $usertype,
-        );
-        $usertype = UserTypeModel::create($data);
-        $modules  = ModuleModel::getUndeletedModules();
-
-        if (count($usertype)) {
-            foreach ($modules as $module) {
-                $data = array(
-                    'user_type_id' => $usertype->id,
-                    'module_id'                  => $module->id,
-                    'access_add'                 => '0',
-                    'access_delete'              => '0',
-                    'access_update'              => '0',
-                    'access_publish'             => '0',
-                    'access_view'                => '0',
-                    'access_download'            => '0',
-                    'access_upload'              => '0'
-                );
-                AccessControlModel::create($data);
-            }
-            $response['type']    = 'success';
-            $response['message'] = 'User Type has been added successfully!!';
-            exit(json_encode($response));
-        }
-        $response['type']    = 'error';
-        $response['message'] = 'User Type can not be added!!';
-        exit(json_encode($response));
-    }
-    /**
-
-     * This method is used to add new user type for control list (Multi Level Access)
-
-     *
-
-     * @author $author- Veshraj Joshi
-
-     * @param array $array - no paramenter
-
-     * @param string $blah - none
-
-     * @return null
-     */
-    public function addModule(Request $request)
-    {
-        $module_name = $request->get('module_name');
-        $data        = array(
-            'module_name' => $module_name,
-            'is_deleted'                       => '0',
-        );
-        $module = ModuleModel::create($data);
-        if (count($module)) {
-            $usertypes = UserTypeModel::getUndeletedUserTypes();
-            foreach ($usertypes as $usertype) {
-                if (AccessControlModel::checkAccessListItemByModuleAndUsertype($module->id, $usertype->id)) {
-                    if ($usertype->id == 1) {
-                        continue;
-                    } elseif ($usertype->id == 2) {
-                        $data = array(
-                            'module_id' => $module->id,
-                            'user_type_id'            => $usertype->id,
-                            'access_add'              => '1',
-                            'access_delete'           => '1',
-                            'access_update'           => '1',
-                            'access_publish'          => '1',
-                            'access_view'             => '1',
-                            'access_upload'           => '1',
-                            'access_download'         => '1'
-                        );
-                    } else {
-                        $data = array(
-                            'module_id' => $module->id,
-                            'user_type_id'            => $usertype->id,
-                            'access_add'              => '0',
-                            'access_delete'           => '0',
-                            'access_update'           => '0',
-                            'access_publish'          => '0',
-                            'access_view'             => '0',
-                            'access_upload'           => '0',
-                            'access_download'         => '0'
-                        );
+        })(jQuery, window, document);
+        $(document).on('click', '.edit-user-type', function() {
+            $datatosend = "id=" + this.id;
+            //alert($datatosend);
+            $('#usertypeid').val(this.id);
+            $.ajax({
+                url: '{{ $abs_site_url }}admin/usertype/get-info-dynamically',
+                type: 'POST',
+                data: $datatosend,
+                success: function(data) {
+                    //alert(data);
+                    $json = JSON.parse(data);
+                    if ($json.type == "success") {
+                        $('#user_type_edit').val($json.usertype);
                     }
-                    AccessControlModel::create($data);
                 }
-            }
-            $response['type']    = 'success';
-            $response['message'] = 'Module has been added successfully!!';
-            exit(json_encode($response));
-        }
-        $response['type']    = 'error';
-        $response['message'] = 'Module can not be added!!';
-        exit(json_encode($response));
-    }
-    /**
+            });
 
-     * This method is used to add change the status of privilage
-========== ROLE MIDDLEWARE ==========
+        });
+
+
+        $(document).on('click', '.change-status', function() {
+            $datatosend = "id=" + this.id;
+            $object = $(this);
+            //alert($datatosend);
+            $.ajax({
+                url: "{{ $abs_site_url }}admin/usertype/change-status",
+                type: "POST",
+                data: $datatosend,
+                beforeSend: function() {
+                    $('#ajax-notifier-background').css('display', 'block');
+                },
+                success: function(data) {
+                    $json = JSON.parse(data);
+                    type = $json.type;
+                    message = $json.message;
+                    if (type == "success") {
+                        $('#msgdisp').empty();
+                        $('#msgdisp').append(
+                            '<div class="alert alert-success"><button class="close" data-dismiss="alert">×</button><strong>Success! </strong>' +
+                            message + '</div>');
+                        $($object).empty();
+                        $($object).append($json.icon);
+
+                    }
+                },
+                complete: function() {
+                    $('#ajax-notifier-background').css('display', 'none');
+                },
+========== USER ADD/EDIT TYPE DROPDOWN ==========
+resources/views/users/users/users.blade.php-57-
+resources/views/users/users/users.blade.php-58-
+resources/views/users/users/users.blade.php-59-                                    <table class="table table-striped table-hover table-bordered" id="sample_editable_1">
+resources/views/users/users/users.blade.php-60-                                        <thead>
+resources/views/users/users/users.blade.php-61-                                            <tr>
+resources/views/users/users/users.blade.php-62-                                                <th>SN</th>
+resources/views/users/users/users.blade.php-63-                                                <th>User Name</th>
+resources/views/users/users/users.blade.php-64-                                                <th>User Type</th>
+resources/views/users/users/users.blade.php:65:                                                @if (Auth::User()->user_type_id == 2)
+resources/views/users/users/users.blade.php-66-                                                    <th>Change Password</th>
+resources/views/users/users/users.blade.php-67-                                                @endif
+resources/views/users/users/users.blade.php-68-                                                <th>Office / Project</th>
+resources/views/users/users/users.blade.php-69-                                                @if ($publishAccess)
+resources/views/users/users/users.blade.php-70-                                                    <th>Published</th>
+resources/views/users/users/users.blade.php-71-                                                @endif
+resources/views/users/users/users.blade.php-72-                                                @if ($editAccess || $deleteAccess)
+resources/views/users/users/users.blade.php-73-                                                    <th>Action</th>
+resources/views/users/users/users.blade.php-74-                                                @endif
+resources/views/users/users/users.blade.php-75-                                            </tr>
+resources/views/users/users/users.blade.php-76-                                        </thead>
+resources/views/users/users/users.blade.php-77-                                        <tbody>
+resources/views/users/users/users.blade.php-78-                                            @foreach ($users as $index => $user)
+resources/views/users/users/users.blade.php-79-                                                <tr class="">
+resources/views/users/users/users.blade.php-80-                                                    <td>{{ $index + 1 }}</td>
+resources/views/users/users/users.blade.php-81-                                                    <td>{{ $user->username }}</td>
+resources/views/users/users/users.blade.php:82:                                                    <td>{{ $user->usertype->user_type_name }}</td>
+resources/views/users/users/users.blade.php:83:                                                    @if (Auth::User()->user_type_id == 2)
+resources/views/users/users/users.blade.php-84-                                                        <td>
+resources/views/users/users/users.blade.php:85:                                                            @if ((int) $user->user_type_id === 2 && (int) Auth::user()->id !== (int) $user->id)
+resources/views/users/users/users.blade.php-86-                                                                <a href="#" id="{{ $user->id }}"
+resources/views/users/users/users.blade.php-87-                                                                    onclick="alert('Permission Denied: You are not authorized to change this Super Admin’s password.'); return false;"><i class="icon-edit"></i></a>
+resources/views/users/users/users.blade.php-88-                                                            @else
+resources/views/users/users/users.blade.php-89-                                                                <a href="{{ route('admin.users.change.password', $user->id) }}"
+resources/views/users/users/users.blade.php-90-                                                                    id="{{ $user->id }}"><i class="icon-edit"></i></a>
+resources/views/users/users/users.blade.php-91-                                                            @endif
+resources/views/users/users/users.blade.php-92-                                                        </td>
+resources/views/users/users/users.blade.php-93-                                                    @endif
+resources/views/users/users/users.blade.php-94-                                                    <td>
+resources/views/users/users/users.blade.php-95-                                                        @if ($user->office_id)
+resources/views/users/users/users.blade.php-96-                                                            @foreach ($user->office->details as $office)
+resources/views/users/users/users.blade.php-97-                                                                {{ $office->office_name }}
+--
+resources/views/users/users/changepassword.blade.php-10-
+resources/views/users/users/changepassword.blade.php-11-            <div class="row-fluid">
+resources/views/users/users/changepassword.blade.php-12-                <div class="span12">
+resources/views/users/users/changepassword.blade.php-13-
+resources/views/users/users/changepassword.blade.php-14-
+resources/views/users/users/changepassword.blade.php-15-
+resources/views/users/users/changepassword.blade.php-16-
+resources/views/users/users/changepassword.blade.php-17-                    <h3 class="page-title">
+resources/views/users/users/changepassword.blade.php:18:                        {{ (int) Auth::user()->user_type_id === 13 ? 'Profile' : 'Users' }}
+resources/views/users/users/changepassword.blade.php-19-                        <small>Change Password</small>
+resources/views/users/users/changepassword.blade.php-20-                    </h3>
+resources/views/users/users/changepassword.blade.php-21-                    <ul class="breadcrumb">
+resources/views/users/users/changepassword.blade.php-22-                        <li>
+resources/views/users/users/changepassword.blade.php-23-                            <a href="{{ route('dashboard') }}"><i class="icon-home"></i></a><span
+resources/views/users/users/changepassword.blade.php-24-                                class="divider">&nbsp;</span>
+resources/views/users/users/changepassword.blade.php-25-                        </li>
+resources/views/users/users/changepassword.blade.php:26:                        @if ((int) Auth::user()->user_type_id !== 13)
+resources/views/users/users/changepassword.blade.php-27-                            <li>
+resources/views/users/users/changepassword.blade.php-28-                                <a href="{{ route('admin.users') }}">User Management</a>
+resources/views/users/users/changepassword.blade.php-29-                                <span class="divider">&nbsp;</span>
+resources/views/users/users/changepassword.blade.php-30-                            </li>
+resources/views/users/users/changepassword.blade.php-31-                        @endif
+resources/views/users/users/changepassword.blade.php-32-                        <li><a href="#">Change Password : {{ $user->username }}</a><span
+resources/views/users/users/changepassword.blade.php-33-                                class="divider-last">&nbsp;</span></li>
+resources/views/users/users/changepassword.blade.php-34-
+resources/views/users/users/changepassword.blade.php-35-                    </ul>
+resources/views/users/users/changepassword.blade.php-36-
+resources/views/users/users/changepassword.blade.php-37-                </div>
+resources/views/users/users/changepassword.blade.php-38-            </div>
+--
+resources/views/users/users/changepassword.blade.php-59-                                <form action="" class="form-horizontal" name="changepassword" id="changepassword"
+resources/views/users/users/changepassword.blade.php-60-                                    method="post">
+resources/views/users/users/changepassword.blade.php-61-                                    @csrf
+resources/views/users/users/changepassword.blade.php-62-                                    <div class="control-group">
+resources/views/users/users/changepassword.blade.php-63-                                        <label class="control-label">New Password</label>
+resources/views/users/users/changepassword.blade.php-64-                                        <div class="controls">
+resources/views/users/users/changepassword.blade.php-65-                                            <input type="password" name="new_password" id="new_password" data-required="1"
+resources/views/users/users/changepassword.blade.php-66-                                                class="span8 " />
+resources/views/users/users/changepassword.blade.php:67:                                            @if ((int) Auth::user()->user_type_id === 13)
+resources/views/users/users/changepassword.blade.php-68-                                                <div style="margin-top:6px;color:#666;">
+resources/views/users/users/changepassword.blade.php-69-                                                    At least 8 characters, 1 capital letter, 1 number and 1 special character.
+resources/views/users/users/changepassword.blade.php-70-                                                </div>
+resources/views/users/users/changepassword.blade.php-71-                                            @endif
+resources/views/users/users/changepassword.blade.php-72-                                            <input type="hidden" name="id" id="id" value="{{ $user->id }}" />
+resources/views/users/users/changepassword.blade.php-73-                                        </div>
+resources/views/users/users/changepassword.blade.php-74-                                    </div>
+resources/views/users/users/changepassword.blade.php-75-                                    <div class="control-group">
+resources/views/users/users/changepassword.blade.php-76-                                        <label class="control-label">Confirm Password</label>
+resources/views/users/users/changepassword.blade.php-77-                                        <div class="controls">
+resources/views/users/users/changepassword.blade.php-78-                                            <input type="password" name="confirm_password" id="confirm_password"
+resources/views/users/users/changepassword.blade.php-79-                                                class="span8 " />
+--
+resources/views/users/users/changepassword.blade.php-122-            var JQUERY4U = {};
+resources/views/users/users/changepassword.blade.php-123-            JQUERY4U.UTIL = {
+resources/views/users/users/changepassword.blade.php-124-                setupFormValidation: function() {
+resources/views/users/users/changepassword.blade.php-125-                    //form validation rules
+resources/views/users/users/changepassword.blade.php-126-                    $("#changepassword").validate({
+resources/views/users/users/changepassword.blade.php-127-                        rules: {
+resources/views/users/users/changepassword.blade.php-128-                            new_password: {
+resources/views/users/users/changepassword.blade.php-129-                                required: true,
+resources/views/users/users/changepassword.blade.php:130:                                minlength: {{ (int) Auth::user()->user_type_id === 13 ? 8 : 6 }}
+resources/views/users/users/changepassword.blade.php-131-                            },
+resources/views/users/users/changepassword.blade.php-132-                            confirm_password: {
+resources/views/users/users/changepassword.blade.php-133-                                required: true,
+resources/views/users/users/changepassword.blade.php:134:                                minlength: {{ (int) Auth::user()->user_type_id === 13 ? 8 : 6 }},
+resources/views/users/users/changepassword.blade.php-135-                                equalTo: '#new_password'
+resources/views/users/users/changepassword.blade.php-136-                            }
+resources/views/users/users/changepassword.blade.php-137-                        },
+resources/views/users/users/changepassword.blade.php-138-                        messages: {
+resources/views/users/users/changepassword.blade.php-139-                            new_password: {
+resources/views/users/users/changepassword.blade.php-140-                                required: "Please enter new password",
+resources/views/users/users/changepassword.blade.php:141:                                minlength: "{{ (int) Auth::user()->user_type_id === 13 ? 'Password must contain at least 8 characters.' : 'Password must require at least 6 characters.' }}"
+resources/views/users/users/changepassword.blade.php-142-                            },
+resources/views/users/users/changepassword.blade.php-143-                            confirm_password: {
+resources/views/users/users/changepassword.blade.php-144-                                required: "Please enter the confirm  password",
+resources/views/users/users/changepassword.blade.php-145-                                equalTo: "Confirm password didnot match"
+resources/views/users/users/changepassword.blade.php-146-                            },
+resources/views/users/users/changepassword.blade.php-147-                        },
+resources/views/users/users/changepassword.blade.php-148-                    });
+resources/views/users/users/changepassword.blade.php-149-                },
+resources/views/users/users/changepassword.blade.php-150-            }
+resources/views/users/users/changepassword.blade.php-151-            //when the dom has loaded setup form validation rules
+resources/views/users/users/changepassword.blade.php-152-            $(D).ready(function($) {
+resources/views/users/users/changepassword.blade.php-153-                JQUERY4U.UTIL.setupFormValidation();
+--
+resources/views/users/users/edituser.blade.php-98-                                    enctype="multipart/form-data">
+resources/views/users/users/edituser.blade.php-99-                                    @csrf
+resources/views/users/users/edituser.blade.php-100-                                    <div class="control-group">
+resources/views/users/users/edituser.blade.php-101-                                        <label class="control-label">User Type</label>
+resources/views/users/users/edituser.blade.php-102-                                        <div class="controls">
+resources/views/users/users/edituser.blade.php-103-                                            <select name="usertype" data-placeholder="Select User Type"
+resources/views/users/users/edituser.blade.php-104-                                                class="chosen-with-diselect span8" tabindex="-1" id="usertype">
+resources/views/users/users/edituser.blade.php-105-                                                @foreach ($usertypes as $usertype)
+resources/views/users/users/edituser.blade.php:106:                                                    <option value="{{ $usertype->id }}" @if ($usertype->id == $user->user_type_id) selected="selected" @endif @if ($user->user_type_id == 3) disabled="disabled" @endif>
+resources/views/users/users/edituser.blade.php:107:                                                        {{ $usertype->user_type_name }}
+resources/views/users/users/edituser.blade.php-108-                                                    </option>
+resources/views/users/users/edituser.blade.php-109-                                                @endforeach
+resources/views/users/users/edituser.blade.php-110-                                            </select>
+resources/views/users/users/edituser.blade.php-111-                                        </div>
+resources/views/users/users/edituser.blade.php-112-                                    </div>
+resources/views/users/users/edituser.blade.php-113-
+resources/views/users/users/edituser.blade.php-114-                                    <div class="control-group">
+resources/views/users/users/edituser.blade.php-115-                                        <label class="control-label">Username *</label>
+resources/views/users/users/edituser.blade.php-116-                                        <div class="controls">
+resources/views/users/users/edituser.blade.php-117-                                            <input type="email" name="username" id="username" data-required="1"
+resources/views/users/users/edituser.blade.php-118-                                                class="span8" value="{{ $user->username }}" />
+resources/views/users/users/edituser.blade.php-119-                                        </div>
+--
+resources/views/users/users/edituser.blade.php-124-                                        <div class="controls">
+resources/views/users/users/edituser.blade.php-125-                                            <input type="email" name="email_address" id="email_address"
+resources/views/users/users/edituser.blade.php-126-                                                list="office-email-suggestions" class="span8"
+resources/views/users/users/edituser.blade.php-127-                                                value="{{ old('email_address', $user->email_address) }}" required />
+resources/views/users/users/edituser.blade.php-128-                                            <datalist id="office-email-suggestions"></datalist>
+resources/views/users/users/edituser.blade.php-129-                                        </div>
+resources/views/users/users/edituser.blade.php-130-                                    </div>
+resources/views/users/users/edituser.blade.php-131-
+resources/views/users/users/edituser.blade.php:132:                                    @if ($user->user_type_id != 3)
+resources/views/users/users/edituser.blade.php-133-                                        <div class="control-group">
+resources/views/users/users/edituser.blade.php-134-                                            <label class="control-label">Office Name</label>
+resources/views/users/users/edituser.blade.php-135-                                            <div class="controls">
+resources/views/users/users/edituser.blade.php-136-                                                <select name="office_id" data-placeholder="Please Select Office"
+resources/views/users/users/edituser.blade.php-137-                                                    class="chosen-with-diselect span8" tabindex="-1" id="office-id">
+resources/views/users/users/edituser.blade.php-138-                                                    @foreach ($offices as $office)
+resources/views/users/users/edituser.blade.php-139-                                                        <option value="{{ $office->id }}"
+resources/views/users/users/edituser.blade.php-140-                                                            data-primary-email="{{ $office->office_email_address ?? '' }}"
+resources/views/users/users/edituser.blade.php-141-                                                            data-alternative-email="{{ $office->office_alternative_email ?? '' }}"
+resources/views/users/users/edituser.blade.php-142-                                                            @if ($office->id == $user->office_id) selected="selected" @endif>
+resources/views/users/users/edituser.blade.php-143-                                                            {{ $office->office_name }}
+resources/views/users/users/edituser.blade.php-144-                                                        </option>
+--
+resources/views/users/circular-admins/form.blade.php-39-                            <input type="email" name="email_address" class="span8" required maxlength="100"
+resources/views/users/circular-admins/form.blade.php-40-                                   value="{{ old('email_address', $account->email_address ?? '') }}">
+resources/views/users/circular-admins/form.blade.php-41-                        </div>
+resources/views/users/circular-admins/form.blade.php-42-                    </div>
+resources/views/users/circular-admins/form.blade.php-43-
+resources/views/users/circular-admins/form.blade.php-44-                    <div class="control-group">
+resources/views/users/circular-admins/form.blade.php-45-                        <label class="control-label">Office *</label>
+resources/views/users/circular-admins/form.blade.php-46-                        <div class="controls">
+resources/views/users/circular-admins/form.blade.php:47:                            @if ((int) Auth::user()->user_type_id === 2)
+resources/views/users/circular-admins/form.blade.php-48-                                <select name="office_id" class="span8" required>
+resources/views/users/circular-admins/form.blade.php-49-                                    <option value="">Select Office</option>
+resources/views/users/circular-admins/form.blade.php-50-                                    @foreach ($offices as $office)
+resources/views/users/circular-admins/form.blade.php-51-                                        <option value="{{ $office->id }}"
+resources/views/users/circular-admins/form.blade.php-52-                                            {{ (string) old('office_id', $selectedOfficeId) === (string) $office->id ? 'selected' : '' }}>
+resources/views/users/circular-admins/form.blade.php-53-                                            {{ $office->office_name }} ({{ $office->office_address }})
+resources/views/users/circular-admins/form.blade.php-54-                                        </option>
+resources/views/users/circular-admins/form.blade.php-55-                                    @endforeach
+resources/views/users/circular-admins/form.blade.php-56-                                </select>
+resources/views/users/circular-admins/form.blade.php-57-                            @else
+resources/views/users/circular-admins/form.blade.php-58-                                <p class="text-info">{{ $selectedOfficeName ?? 'Your assigned office' }}</p>
+resources/views/users/circular-admins/form.blade.php-59-                            @endif
+--
+app/Http/Controllers/Admin/OfficeChiefController.php-380-            $authUser->id
+app/Http/Controllers/Admin/OfficeChiefController.php-381-        );
+app/Http/Controllers/Admin/OfficeChiefController.php-382-
+app/Http/Controllers/Admin/OfficeChiefController.php-383-        abort_unless($addAccess, 403);
+app/Http/Controllers/Admin/OfficeChiefController.php-384-
+app/Http/Controllers/Admin/OfficeChiefController.php-385-        $staff = OfficeChief::with('details.language')->findOrFail($id);
+app/Http/Controllers/Admin/OfficeChiefController.php-386-
+app/Http/Controllers/Admin/OfficeChiefController.php-387-        if (
+app/Http/Controllers/Admin/OfficeChiefController.php:388:            (int) $authUser->user_type_id === 12 &&
+app/Http/Controllers/Admin/OfficeChiefController.php-389-            (int) $staff->office_id !== (int) $authUser->office_id
+app/Http/Controllers/Admin/OfficeChiefController.php-390-        ) {
+app/Http/Controllers/Admin/OfficeChiefController.php-391-            abort(403);
+app/Http/Controllers/Admin/OfficeChiefController.php-392-        }
+app/Http/Controllers/Admin/OfficeChiefController.php-393-
+app/Http/Controllers/Admin/OfficeChiefController.php-394-        return view('office_chief.admin.editstaff')
+app/Http/Controllers/Admin/OfficeChiefController.php-395-            ->with('staff', $staff)
+app/Http/Controllers/Admin/OfficeChiefController.php-396-            ->with('languages', Language::getActiveLanguages())
+app/Http/Controllers/Admin/OfficeChiefController.php-397-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/OfficeChiefController.php-398-            ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/OfficeChiefController.php-399-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/OfficeChiefController.php-400-            ->with('addAccess', $addAccess)
+--
+app/Http/Controllers/Admin/OfficeChiefController.php-414-            (int) $request->input('id') !== (int) $id
+app/Http/Controllers/Admin/OfficeChiefController.php-415-        ) {
+app/Http/Controllers/Admin/OfficeChiefController.php-416-            abort(400, 'Invalid Office Chief record reference.');
+app/Http/Controllers/Admin/OfficeChiefController.php-417-        }
+app/Http/Controllers/Admin/OfficeChiefController.php-418-
+app/Http/Controllers/Admin/OfficeChiefController.php-419-        $staff = OfficeChief::findOrFail($id);
+app/Http/Controllers/Admin/OfficeChiefController.php-420-
+app/Http/Controllers/Admin/OfficeChiefController.php-421-        if (
+app/Http/Controllers/Admin/OfficeChiefController.php:422:            (int) $authUser->user_type_id === 12 &&
+app/Http/Controllers/Admin/OfficeChiefController.php-423-            (int) $staff->office_id !== (int) $authUser->office_id
+app/Http/Controllers/Admin/OfficeChiefController.php-424-        ) {
+app/Http/Controllers/Admin/OfficeChiefController.php-425-            abort(403);
+app/Http/Controllers/Admin/OfficeChiefController.php-426-        }
+app/Http/Controllers/Admin/OfficeChiefController.php-427-
+app/Http/Controllers/Admin/OfficeChiefController.php-428-        $languages = Language::getActiveLanguages();
+app/Http/Controllers/Admin/OfficeChiefController.php-429-
+app/Http/Controllers/Admin/OfficeChiefController.php-430-        $rules = [];
+app/Http/Controllers/Admin/OfficeChiefController.php-431-        foreach ($languages as $language) {
+app/Http/Controllers/Admin/OfficeChiefController.php-432-            $rules['full_name_' . $language->language_code] = 'required';
+app/Http/Controllers/Admin/OfficeChiefController.php-433-        }
+app/Http/Controllers/Admin/OfficeChiefController.php-434-
+--
+app/Http/Controllers/Admin/OfficeChiefController.php-562-    }
+app/Http/Controllers/Admin/OfficeChiefController.php-563-
+========== USER TYPE MODEL ==========
 <?php
 
-namespace App\Http\Middleware;
+namespace App\Models;
 
-use Closure;
-use Illuminate\Http\Request;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
-use Symfony\Component\HttpFoundation\Response;
+use Illuminate\Support\Facades\DB;
 
-class RestrictAdminRoles
+class UserTypeModel extends Model
 {
-    public function handle(Request $request, Closure $next): Response
+    protected $fillable = array('user_type_name', 'is_active', 'is_deleted', 'created_by', 'updated_by');
+    protected $table = 'usertype';
+
+
+    public static function getUndeletedUserTypes()
     {
-        if (!Auth::check()) {
-            return redirect()->route('admin.login');
+        $query = "Select * from pndc_usertype where is_deleted='0'";
+        return DB::select($query);
+    }
+    public static function isUsertypeUniqueForAdd($usertypename)
+    {
+        $query = "Select id as val from pndc_usertype where user_type_name='$usertypename' and is_deleted='0'";
+        $record = DB::select($query);
+        if (count($record) > 0) {
+            return false;
         }
-
-        $roleId = (int) Auth::user()->user_type_id;
-
-        // Super Admin and other existing roles retain their current rules.
-        if (!in_array($roleId, [12, 13], true)) {
-            return $next($request);
+        return true;
+    }
+    public static function isUserTypeUniqueForUpdate($usertypename, $id)
+    {
+        $query = "Select id as val from pndc_usertype where user_type_name='$usertypename' and id<>$id and is_deleted='0'";
+        $record = DB::select($query);
+        if (count($record) > 0) {
+            return false;
         }
+        return true;
+    }
 
-        $route = $request->route();
-        $routeName = $route ? $route->getName() : null;
-
-        $commonAllowed = [
-            'dashboard',
-            'admin.logout',
-            'admin.change.password',
-            'admin.change.password.post',
-            'admin.circulars',
-            'admin.circular.view',
-        ];
-
-        if (in_array($routeName, $commonAllowed, true)) {
-            return $next($request);
+    public static function getPublishedUserTypes()
+    {
+        $query = "Select * from pndc_usertype where id='1'";
+        if (Auth::user()->user_type_id == 2) {
+            $query = "Select * from pndc_usertype where is_active='1' and is_deleted='0'";
         }
-
-        // Permit the unnamed /admin landing route as well.
-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-            return $next($request);
-        }
-
-        if ($roleId === 12) {
-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-                return $next($request);
-            }
-
-            // OfficeController enforces ownership of the Office Profile.
-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-                return $next($request);
-            }
-
-            // These modules are not granted to Role 12 in group_access_list.
-            $restrictedRoutePrefixes = [
-                'admin.users',
-                'admin.user.',
-                'admin.usertypes',
-                'admin.usertype.',
-                'admin.offices',
-                'admin.office.',
-                'office.sortorder',
-                'admin.circular.',
-                'admin.website-theme.',
-                'admin.website-identity.',
-                'admin.access.',
-                'admin.module.',
-            ];
-
-            foreach ($restrictedRoutePrefixes as $prefix) {
-                if ($routeName && str_starts_with($routeName, $prefix)) {
-                    abort(403, 'You are not authorized to access this administrative section.');
-                }
-            }
-
-            // Also protect ACL routes that do not have route names.
-            $adminPath = trim($request->path(), '/');
-            foreach ([
-                'admin/access-control',
-                'admin/access-control-user',
-                'admin/acess-control',
-                'admin/acess-control-user',
-                'admin/module/',
-            ] as $restrictedPath) {
-                if ($adminPath === $restrictedPath ||
-                    str_starts_with($adminPath, $restrictedPath . '/') ||
-                    str_starts_with($adminPath, $restrictedPath)) {
-                    abort(403, 'You are not authorized to access this administrative section.');
-                }
-            }
-
-            // Preserve Role 12's existing content-management routes.
-            // Only the explicitly restricted administrative modules above are denied.
-            return $next($request);
-        }
-
-        // Role 13 remains limited to its explicitly allowed routes.
-        abort(403, 'You are not authorized to access this administrative section.');
+        return DB::select($query);
     }
 }
-========== ADMIN ROUTE MIDDLEWARE ==========
-11-Route::post('admin/forgot-password', array('as' => 'admin.password.email', 'uses' => 'Admin\PasswordResetOtpController@sendOtp'))->middleware('throttle:5,1');
-12-Route::get('admin/reset-password', array('as' => 'admin.password.reset', 'uses' => 'Admin\PasswordResetOtpController@showResetForm'));
-13-Route::post('admin/reset-password', array('as' => 'admin.password.verify', 'uses' => 'Admin\PasswordResetOtpController@resetPassword'))->middleware('throttle:10,1');
-14-
-15:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-16-
-17-    // Route::get('/logout', array('as' => 'admin.logout', 'uses' => 'Admin\LoginController@logoutUser'))
-18-    //     ->after('invalidate-browser-cache');
-19-
-20-    Route::get('/logout', array('as' => 'admin.logout', 'uses' => 'Admin\LoginController@logoutUser'));
-21-
-22-
-23-    Route::get('/home', array('as' => 'dashboard', 'uses' => 'Admin\LoginController@getHome'));
+========== USER TYPE ROUTES ==========
+routes/web.php.bak-pub-nepali-date-20261125-182-
+routes/web.php.bak-pub-nepali-date-20261125-183-    //==================== User types  routes===========================================
+routes/web.php.bak-pub-nepali-date-20261125-184-
+routes/web.php.bak-pub-nepali-date-20261125:185:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.bak-pub-nepali-date-20261125-186-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.bak-pub-nepali-date-20261125-187-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.bak-pub-nepali-date-20261125-188-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.bak-pub-nepali-date-20261125:189:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.bak-pub-nepali-date-20261125-190-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.bak-pub-nepali-date-20261125-191-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.bak-pub-nepali-date-20261125-192-
+routes/web.php.bak-pub-nepali-date-20261125-193-    //==================== office routes        ===========================================
+routes/web.php.bak-pub-nepali-date-20261125-194-
 --
-229-    Route::post('own/change-password', array('as' => 'project.admin.update.password', 'uses' => 'Admin\Project\UserController@updatePassword'));
-230-});
-231-
-232-//admin - homes
-233:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-234-    Route::get('homes', ['as' => 'admin.homes', 'uses' => 'Admin\HomeController@getIndex']);
-235-    Route::get('home/add', ['as' => 'admin.home.add', 'uses' => 'Admin\HomeController@getAddHome']);
-236-    Route::get('home/add-live', ['as' => 'admin.home.add.live', 'uses' => 'Admin\HomeController@getAddLiveHome']);
-237-    Route::post('home/add', ['as' => 'admin.home.store', 'uses' => 'Admin\HomeController@addHome']);
-238-    Route::post('home/add-live', ['as' => 'admin.home.store.live', 'uses' => 'Admin\HomeController@addHome']);
-239-    Route::get('home/edit/{id}', ['as' => 'admin.home.edit', 'uses' => 'Admin\HomeController@getEditHome']);
-240-    Route::post('home/edit/{id}', ['as' => 'admin.home.update', 'uses' => 'Admin\HomeController@editHome']);
-241-    Route::post('flash-board/delete', ['as' => 'admin.flash-board.delete', 'uses' => 'Admin\HomeController@deleteFlashBoard']);
+routes/web.php.before-album-fix-55-
+routes/web.php.before-album-fix-56-    //==================== User types  routes===========================================
+routes/web.php.before-album-fix-57-
+routes/web.php.before-album-fix:58:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.before-album-fix-59-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.before-album-fix-60-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.before-album-fix-61-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.before-album-fix:62:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.before-album-fix-63-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.before-album-fix-64-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.before-album-fix-65-
+routes/web.php.before-album-fix-66-    //==================== office routes     ===========================================
+routes/web.php.before-album-fix-67-
 --
-263-    Route::post('news-ticker/sort', 'Admin\HomeController@saveNewsTickerOrder');
-264-});
-265-
-266-//admin - contents
-267:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-268-    Route::get('/contents', ['as' => 'admin.contents', 'uses' => 'Admin\ContentController@getIndex']);
-269-    Route::get('/content/add', ['as' => 'admin.content.add', 'uses' => 'Admin\ContentController@getAddContent']);
-270-    Route::post('/content/add', ['as' => 'admin.content.store', 'uses' => 'Admin\ContentController@addContent']);
-271-    Route::get('/content/edit/{id}', ['as' => 'admin.content.edit', 'uses' => 'Admin\ContentController@getEditContent']);
-272-    Route::post('/content/edit/{id}', ['as' => 'admin.content.update', 'uses' => 'Admin\ContentController@editContent']);
-273-    Route::post('/content/delete', ['as' => 'admin.content.delete', 'uses' => 'Admin\ContentController@deleteContent']);
-274-    Route::post('/content/change-status', ['as' => 'admin.content.change.status', 'uses' => 'Admin\ContentController@changeStatus']);
-275-    Route::post('/content_document/delete', ['as' => 'admin.content.delete.document', 'uses' => 'Admin\ContentController@deleteContentDoc']);
-276-});
-277-
-278-//admin - projects
-279:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-280-    Route::get('projects', ['as' => 'admin.projects', 'uses' => 'Admin\ProjectController@getIndex']);
-281-    Route::get('project/add', ['as' => 'admin.project.add', 'uses' => 'Admin\ProjectController@getAddProject']);
-282-    Route::post('project/add', ['as' => 'admin.project.store', 'uses' => 'Admin\ProjectController@addProject']);
-283-    Route::get('project/edit/{id}', ['as' => 'admin.project.edit', 'uses' => 'Admin\ProjectController@getEditProject']);
-284-    Route::post('project/edit/{id}', ['as' => 'admin.project.update', 'uses' => 'Admin\ProjectController@editProject']);
-285-    Route::post('project/delete', ['as' => 'admin.project.delete', 'uses' => 'Admin\ProjectController@deleteProject']);
-286-    Route::post('project/change-status', ['as' => 'admin.project.change.status', 'uses' => 'Admin\ProjectController@changeStatus']);
-287-});
+routes/web.php.bak-grms-routes-20261117-79-
+routes/web.php.bak-grms-routes-20261117-80-    //==================== User types  routes===========================================
+routes/web.php.bak-grms-routes-20261117-81-
+routes/web.php.bak-grms-routes-20261117:82:    Route::get('usertypes', array('as' => 'admin.usertype', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.bak-grms-routes-20261117-83-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.bak-grms-routes-20261117-84-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.bak-grms-routes-20261117-85-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.bak-grms-routes-20261117:86:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.bak-grms-routes-20261117-87-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.bak-grms-routes-20261117-88-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.bak-grms-routes-20261117-89-
+routes/web.php.bak-grms-routes-20261117-90-    //==================== office routes     ===========================================
+routes/web.php.bak-grms-routes-20261117-91-
 --
-292-    Route::post('edit/{id}', ['as' => 'project.admin.update', 'uses' => 'Project\ProjectController@updateProject']);
-293-});
-294-
-295-//admin - news
-296:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-297-    Route::get('news',  array('as' => 'admin.news', 'uses' => 'Admin\NewsController@getIndex'));
-298-    Route::get('news/add',  array('as' => 'admin.news.add', 'uses' => 'Admin\NewsController@getAddNews'));
-299-    Route::post('news/add',  array('as' => 'admin.news.store', 'uses' => 'Admin\NewsController@addNews'));
-300-    Route::get('news/edit/{id}',  array('as' => 'admin.news.edit', 'uses' => 'Admin\NewsController@getEditNews'));
-301-    Route::post('news/edit/{id}',  array('as' => 'admin.news.update', 'uses' => 'Admin\NewsController@editNews'));
-302-    Route::post('news/delete', array('as' => 'admin.news.delete', 'uses' => 'Admin\NewsController@deleteNews'));
-303-    Route::post('news/change-status', array('as' => 'admin.news.change.status', 'uses' => 'Admin\NewsController@changeStatus'));
-304-});
-305-
-306-//admin - notices
-307:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-308-    Route::get('notices',  array('as' => 'admin.notices', 'uses' => 'Admin\NoticeController@getIndex'));
-309-    Route::get('notice/add',  array('as' => 'admin.notice.add', 'uses' => 'Admin\NoticeController@getAddNotice'));
-310-    Route::post('notice/add',  array('as' => 'admin.notice.store', 'uses' => 'Admin\NoticeController@addNotice'));
-311-    Route::get('notice/edit/{id}',  array('as' => 'admin.notice.edit', 'uses' => 'Admin\NoticeController@getEditNotice'));
-312-    Route::post('notice/edit/{id}',  array('as' => 'admin.notice.update', 'uses' => 'Admin\NoticeController@editNotice'));
-313-    Route::post('notice/delete', array('as' => 'admin.notice.delete', 'uses' => 'Admin\NoticeController@deleteNotice'));
-314-    Route::post('notice/change-status', array('as' => 'admin.notice.change.status', 'uses' => 'Admin\NoticeController@changeStatus'));
-315-    Route::get('notice/bs-calendar', array('as' => 'admin.notice.bs-calendar', 'uses' => 'Admin\\NoticeController@noticeBsCalendar'));
+routes/web.php.bak-flash-tabs-20261116-224537-69-
+routes/web.php.bak-flash-tabs-20261116-224537-70-    //==================== User types  routes===========================================
+routes/web.php.bak-flash-tabs-20261116-224537-71-
+routes/web.php.bak-flash-tabs-20261116-224537:72:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.bak-flash-tabs-20261116-224537-73-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.bak-flash-tabs-20261116-224537-74-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.bak-flash-tabs-20261116-224537-75-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.bak-flash-tabs-20261116-224537:76:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.bak-flash-tabs-20261116-224537-77-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.bak-flash-tabs-20261116-224537-78-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.bak-flash-tabs-20261116-224537-79-
+routes/web.php.bak-flash-tabs-20261116-224537-80-    //==================== office routes       ===========================================
+routes/web.php.bak-flash-tabs-20261116-224537-81-
 --
-320-    Route::get('newsletter/view/{id}',  array('as' => 'admin.newsletter.view', 'uses' => 'Admin\NewsletterController@getviewNewsletter'));
-321-});
-322-
-323-//admin - guidelines
-324:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-325-    Route::get('guidelines',  array('as' => 'admin.guidelines', 'uses' => 'Admin\GuidelineController@getIndex'));
-326-    Route::get('guideline/add',  array('as' => 'admin.guideline.add', 'uses' => 'Admin\GuidelineController@getAddguideline'));
-327-    Route::post('guideline/add',  array('as' => 'admin.guideline.store', 'uses' => 'Admin\GuidelineController@addguideline'));
-328-    Route::get('guideline/edit/{id}',  array('as' => 'admin.guideline.edit', 'uses' => 'Admin\GuidelineController@getEditguideline'));
-329-    Route::post('guideline/edit/{id}',  array('as' => 'admin.guideline.update', 'uses' => 'Admin\GuidelineController@editguideline'));
-330-    Route::post('guideline/delete', array('as' => 'admin.guideline.delete', 'uses' => 'Admin\GuidelineController@deleteguideline'));
-331-    Route::post('guideline/change-status', array('as' => 'admin.guideline.change.status', 'uses' => 'Admin\GuidelineController@changeStatus'));
-332-
+routes/web.php.bak-ticker-sort-20261123-221638-182-
+routes/web.php.bak-ticker-sort-20261123-221638-183-    //==================== User types  routes===========================================
+routes/web.php.bak-ticker-sort-20261123-221638-184-
+routes/web.php.bak-ticker-sort-20261123-221638:185:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.bak-ticker-sort-20261123-221638-186-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.bak-ticker-sort-20261123-221638-187-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.bak-ticker-sort-20261123-221638-188-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.bak-ticker-sort-20261123-221638:189:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.bak-ticker-sort-20261123-221638-190-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.bak-ticker-sort-20261123-221638-191-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.bak-ticker-sort-20261123-221638-192-
+routes/web.php.bak-ticker-sort-20261123-221638-193-    //==================== office routes     ===========================================
+routes/web.php.bak-ticker-sort-20261123-221638-194-
 --
-336-    Route::get('newsletter/view/{id}',  array('as' => 'admin.newsletter.view', 'uses' => 'Admin\NewsletterController@getviewNewsletter'));
-337-});
-338-
-339-//admin - tenders
-340:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-341-    Route::get('tenders',  array('as' => 'admin.tenders', 'uses' => 'Admin\TenderController@getIndex'));
-342-    Route::get('tender/add',  array('as' => 'admin.tender.add', 'uses' => 'Admin\TenderController@getAddTender'));
-343-    Route::post('tender/add',  array('as' => 'admin.tender.store', 'uses' => 'Admin\TenderController@addTender'));
-344-    Route::get('tender/edit/{id}',  array('as' => 'admin.tender.edit', 'uses' => 'Admin\TenderController@getEditTender'));
-345-    Route::post('tender/edit/{id}',  array('as' => 'admin.tender.store.post', 'uses' => 'Admin\TenderController@editTender'));
-346-    Route::post('tender/delete', array('as' => 'admin.tender.delete', 'uses' => 'Admin\TenderController@deleteTender'));
-347-    Route::post('tender/change-status', array('as' => 'admin.tender.change.status', 'uses' => 'Admin\TenderController@changeStatus'));
-348-});
-349-
-350-//admin - presses
-351:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-352-    Route::get('presses',  array('as' => 'admin.presses', 'uses' => 'Admin\PressController@getIndex'));
-353-    Route::get('press/add',  array('as' => 'admin.press.add', 'uses' => 'Admin\PressController@getAddPress'));
-354-    Route::post('press/add',  array('as' => 'admin.press.store', 'uses' => 'Admin\PressController@addPress'));
-355-    Route::get('press/edit/{id}',  array('as' => 'admin.press.edit', 'uses' => 'Admin\PressController@getEditPress'));
-356-    Route::post('press/edit/{id}',  array('as' => 'admin.press.update', 'uses' => 'Admin\PressController@editPress'));
-357-    Route::post('press/delete', array('as' => 'admin.press.delete', 'uses' => 'Admin\PressController@deletePress'));
-358-    Route::post('press/change-status', array('as' => 'admin.press.change.status', 'uses' => 'Admin\PressController@changeStatus'));
-359-});
-360-
-361-//admin - downloads
-362:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-363-    Route::get('downloads',  array('as' => 'admin.downloads', 'uses' => 'Admin\DownloadController@getIndex'));
-364-    Route::get('download/add',  array('as' => 'admin.download.add', 'uses' => 'Admin\DownloadController@getAddDownload'));
-365-    Route::post('download/add',  array('as' => 'admin.download.store', 'uses' => 'Admin\DownloadController@addDownload'));
-366-    Route::get('download/edit/{id}',  array('as' => 'admin.download.edit', 'uses' => 'Admin\DownloadController@getEditDownload'));
-367-    Route::post('download/edit/{id}',  array('as' => 'admin.download.update', 'uses' => 'Admin\DownloadController@editDownload'));
-368-    Route::post('download/delete', array('as' => 'admin.download.delete', 'uses' => 'Admin\DownloadController@deleteDownload'));
-369-    Route::post('download/change-status', array('as' => 'admin.download.change.status', 'uses' => 'Admin\DownloadController@changeStatus'));
-370-});
-371-
-372-
-373-//admin - vehicles
-374:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-375-    Route::get('vehicles',  array('as' => 'admin.vehicles', 'uses' => 'Admin\VehicleController@getIndex'));
-376-    Route::get('vehicle/add',  array('as' => 'admin.vehicle.add', 'uses' => 'Admin\VehicleController@getAddVehicle'));
-377-    Route::post('vehicle/add',  array('as' => 'admin.vehicle.store', 'uses' => 'Admin\VehicleController@addVehicle'));
-378-    Route::get('vehicle/edit/{id}',  array('as' => 'admin.vehicle.edit', 'uses' => 'Admin\VehicleController@getEditVehicle'));
-379-    Route::post('vehicle/edit/{id}',  array('as' => 'admin.vehicle.update', 'uses' => 'Admin\VehicleController@editVehicle'));
-380-    Route::post('vehicle/delete', array('as' => 'admin.vehicle.delete', 'uses' => 'Admin\VehicleController@deleteVehicle'));
-381-    Route::post('vehicle/change-status', array('as' => 'admin.vehicle.change.status', 'uses' => 'Admin\VehicleController@changeStatus'));
-382-});
-383-
-384-//admin - categories
-385:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-386-    Route::get('categories',  array('as' => 'admin.categories', 'uses' => 'Admin\CategoryController@getIndex'));
-387-    Route::get('category/add',  array('as' => 'admin.category.add', 'uses' => 'Admin\CategoryController@getAddCategory'));
-388-    Route::post('category/add',  array('as' => 'admin.category.store', 'uses' => 'Admin\CategoryController@addCategory'));
-389-    Route::get('category/edit/{id}',  array('as' => 'admin.category.edit', 'uses' => 'Admin\CategoryController@getEditCategory'));
-390-    Route::post('category/edit/{id}',  array('as' => 'admin.category.update', 'uses' => 'Admin\CategoryController@editCategory'));
-391-    Route::post('category/delete', array('as' => 'admin.category.delete', 'uses' => 'Admin\CategoryController@deleteCategory'));
-392-    Route::post('category/change-status', array('as' => 'admin.category.change.status', 'uses' => 'Admin\CategoryController@changeStatus'));
-393-
+routes/web.php.before-login-rate-limit-55-
+routes/web.php.before-login-rate-limit-56-    //==================== User types  routes===========================================
+routes/web.php.before-login-rate-limit-57-
+routes/web.php.before-login-rate-limit:58:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.before-login-rate-limit-59-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.before-login-rate-limit-60-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.before-login-rate-limit-61-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.before-login-rate-limit:62:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.before-login-rate-limit-63-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.before-login-rate-limit-64-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.before-login-rate-limit-65-
+routes/web.php.before-login-rate-limit-66-    //==================== office routes      ===========================================
+routes/web.php.before-login-rate-limit-67-
 --
-401-    Route::post('publication/change-status', array('as' => 'admin.publication.change.status', 'uses' => 'Admin\PublicationController@changeStatus'));
-402-});
-403-
-404-//admin - banners
-405:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-406-    Route::get('banners',  array('as' => 'admin.banners', 'uses' => 'Admin\BannerController@getIndex'));
-407-    Route::get('banner/add',  array('as' => 'admin.banner.add', 'uses' => 'Admin\BannerController@getAddBanner'));
-408-    Route::post('banner/add',  array('as' => 'admin.banner.store', 'uses' => 'Admin\BannerController@addBanner'));
-409-    Route::get('banner/edit/{url}',  array('as' => 'admin.banner.edit', 'uses' => 'Admin\BannerController@getEditBanner'));
-410-    Route::post('banner/edit/{url}',  array('as' => 'admin.banner.update', 'uses' => 'Admin\BannerController@editBanner'));
-411-    Route::post('banner/delete', array('as' => 'admin.banner.delete', 'uses' => 'Admin\BannerController@deleteBanner'));
-412-    Route::post('banner/change-status', array('as' => 'admin.banner.change.status', 'uses' => 'Admin\BannerController@changeStatus'));
-413-});
-414-
-415-//admin - albums
-416:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-417-    Route::get('albums',  array('as' => 'admin.albums', 'uses' => 'Admin\AlbumController@getIndex'));
-418-    Route::get('album/add',  array('as' => 'admin.album.add', 'uses' => 'Admin\AlbumController@getAddAlbum'));
-419-    Route::post('album/add',  array('as' => 'admin.album.store', 'uses' => 'Admin\AlbumController@addAlbum'));
-420-    Route::get('album/edit/{id}',  array('as' => 'admin.album.edit', 'uses' => 'Admin\AlbumController@getEditAlbum'));
-421-    Route::post('album/edit/{id}',  array('as' => 'admin.album.update', 'uses' => 'Admin\AlbumController@editAlbum'));
-422-    Route::post('album/delete', array('as' => 'admin.album.delete', 'uses' => 'Admin\AlbumController@deleteAlbum'));
-423-    Route::post('album/change-status', array('as' => 'admin.album.change.status', 'uses' => 'Admin\AlbumController@changeStatus'));
-424-
+routes/web.php.backup-home-template-20261126-182-
+routes/web.php.backup-home-template-20261126-183-    //==================== User types  routes===========================================
+routes/web.php.backup-home-template-20261126-184-
+routes/web.php.backup-home-template-20261126:185:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.backup-home-template-20261126-186-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.backup-home-template-20261126-187-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.backup-home-template-20261126-188-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.backup-home-template-20261126:189:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.backup-home-template-20261126-190-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.backup-home-template-20261126-191-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.backup-home-template-20261126-192-
+routes/web.php.backup-home-template-20261126-193-    //==================== office routes       ===========================================
+routes/web.php.backup-home-template-20261126-194-
 --
-431-    Route::post('gallery/delete', array('as' => 'admin.gallery.delete', 'uses' => 'Admin\GalleryController@deleteGallery'));
-432-});
-433-
-434-//admin - staffs
-435:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-436-    Route::get('staffs',  array('as' => 'admin.staffs', 'uses' => 'Admin\StaffController@getIndex'));
-437-    Route::get('staff/add',  array('as' => 'admin.staff.add', 'uses' => 'Admin\StaffController@getAddStaff'));
-438-    Route::post('staff/add',  array('as' => 'admin.staff.store', 'uses' => 'Admin\StaffController@addStaff'));
-439-    Route::get('staff/sort_staffs',  array('as' => 'admin.staffs.sortorder', 'uses' => 'Admin\StaffController@getsortStaff'));
-440-    Route::post('staff/sort_staffs',  array('as' => 'admin.staffs.sortorder.update', 'uses' => 'Admin\StaffController@sortStaff'));
-441-    Route::get('staff/edit/{id}',  array('as' => 'admin.staff.edit', 'uses' => 'Admin\StaffController@getEditStaff'));
-442-    Route::post('staff/edit/{id}',  array('as' => 'admin.staff.update', 'uses' => 'Admin\StaffController@editStaff'));
-443-    Route::post('staff/delete', array('as' => 'admin.staff.delete', 'uses' => 'Admin\StaffController@deleteStaff'));
+routes/web.php.backup-appsheet-182-
+routes/web.php.backup-appsheet-183-    //==================== User types  routes===========================================
+routes/web.php.backup-appsheet-184-
+routes/web.php.backup-appsheet:185:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.backup-appsheet-186-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.backup-appsheet-187-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.backup-appsheet-188-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.backup-appsheet:189:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.backup-appsheet-190-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.backup-appsheet-191-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.backup-appsheet-192-
+routes/web.php.backup-appsheet-193-    //==================== office routes     ===========================================
+routes/web.php.backup-appsheet-194-
 --
-484-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-485-});
-486-
-487-//admin - laws
-488:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-489-    Route::get('laws',  array('as' => 'admin.laws', 'uses' => 'Admin\LawController@getIndex'));
-490-    Route::get('law/add',  array('as' => 'admin.law.add', 'uses' => 'Admin\LawController@getAddLaw'));
-491-    Route::post('law/add',  array('as' => 'admin.law.store', 'uses' => 'Admin\LawController@addLaw'));
-492-    Route::get('law/edit/{id}',  array('as' => 'admin.law.edit', 'uses' => 'Admin\LawController@getEditLaw'));
-493-    Route::post('law/edit/{id}',  array('as' => 'admin.law.update', 'uses' => 'Admin\LawController@editLaw'));
-494-    Route::post('law/delete', array('as' => 'admin.law.delete', 'uses' => 'Admin\LawController@deleteLaw'));
-495-    Route::post('law/change-status', array('as' => 'admin.law.change.status', 'uses' => 'Admin\LawController@changeStatus'));
-496-});
-497-
-498-//admin - trainings
-499:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-500-    Route::get('trainings',  array('as' => 'admin.trainings', 'uses' => 'Admin\TrainingController@getIndex'));
-501-    Route::get('training/add',  array('as' => 'admin.training.add', 'uses' => 'Admin\TrainingController@getAddTraining'));
-502-    Route::post('training/add',  array('as' => 'admin.training.store', 'uses' => 'Admin\TrainingController@addTraining'));
-503-    Route::get('training/edit/{id}',  array('as' => 'admin.training.edit', 'uses' => 'Admin\TrainingController@getEditTraining'));
-504-    Route::post('training/edit/{id}',  array('as' => 'admin.training.update', 'uses' => 'Admin\TrainingController@editTraining'));
-505-    Route::post('training/delete', array('as' => 'admin.training.delete', 'uses' => 'Admin\TrainingController@deleteTraining'));
-506-    Route::post('training/change-status', array('as' => 'admin.training.change.status', 'uses' => 'Admin\TrainingController@changeStatus'));
-507-});
-508-
-509-//admin - circulars
-510:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-511-    Route::get('circulars',  array('as' => 'admin.circulars', 'uses' => 'Admin\CircularController@getIndex'));
-512-    Route::get('circular/add',  array('as' => 'admin.circular.add', 'uses' => 'Admin\CircularController@getAddCircular'));
-513-    Route::post('circular/add',  array('as' => 'admin.circular.store', 'uses' => 'Admin\CircularController@addCircular'));
-514-    Route::get('circular/edit/{id}',  array('as' => 'admin.circular.edit', 'uses' => 'Admin\CircularController@getEditCircular'));
-515-    Route::post('circular/edit/{id}',  array('as' => 'admin.circular.update', 'uses' => 'Admin\CircularController@editCircular'));
-516-    Route::post('circular/delete', array('as' => 'admin.circular.delete', 'uses' => 'Admin\CircularController@deleteCircular'));
-517-    Route::post('circular/change-status', array('as' => 'admin.circular.change.status', 'uses' => 'Admin\CircularController@changeStatus'));
-518-    Route::get('circular/view/{id}',  array('as' => 'admin.circular.view', 'uses' => 'Admin\CircularController@getViewCircular'));
-519-});
-520-
-521-//admin - faqs
-522:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-523-    Route::get('faqs',  array('as' => 'admin.faqs', 'uses' => 'Admin\FaqController@getIndex'));
-524-    Route::get('faq/add',  array('as' => 'admin.faq.add', 'uses' => 'Admin\FaqController@getAddFaq'));
-525-    Route::post('faq/add',  array('as' => 'admin.faq.store', 'uses' => 'Admin\FaqController@addFaq'));
-526-    Route::get('faq/edit/{url}',  array('as' => 'admin.faq.edit', 'uses' => 'Admin\FaqController@getEditFaq'));
-527-    Route::post('faq/edit/{url}',  array('as' => 'admin.faq.update', 'uses' => 'Admin\FaqController@editFaq'));
-528-    Route::post('faq/delete', array('as' => 'admin.faq.delete', 'uses' => 'Admin\FaqController@deleteFaq'));
-529-    Route::post('faq/change-status', array('as' => 'admin.faq.change.status', 'uses' => 'Admin\FaqController@changeStatus'));
-530-});
-531-
-532-//admin - seo
-533:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-534-    Route::get('seos',  array('as' => 'admin.seos', 'uses' => 'Admin\SeoController@getIndex'));
-535-    Route::get('seo/add',  array('as' => 'admin.seo.add', 'uses' => 'Admin\SeoController@getAddSeo'));
-536-    Route::post('seo/add',  array('as' => 'admin.seo.store', 'uses' => 'Admin\SeoController@addSeo'));
-537-    Route::get('seo/edit/{id}',  array('as' => 'admin.seo.edit', 'uses' => 'Admin\SeoController@getEditSeo'));
-538-    Route::post('seo/edit/{id}',  array('as' => 'admin.seo.update', 'uses' => 'Admin\SeoController@editSeo'));
-539-    Route::post('seo/delete', array('as' => 'admin.seo.delete', 'uses' => 'Admin\SeoController@deleteSeo'));
-540-    Route::post('seo/change-status', array('as' => 'admin.seo.change.status', 'uses' => 'Admin\SeoController@changeStatus'));
-541-});
-542-
-543-//admin - equipments
-544:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-545-    Route::get('equipments',  array('as' => 'admin.equipments', 'uses' => 'Admin\EquipmentController@getIndex'));
-546-    Route::get('equipment/add',  array('as' => 'admin.equipment.add', 'uses' => 'Admin\EquipmentController@getAddEquipment'));
-547-    Route::post('equipment/add',  array('as' => 'admin.equipment.store', 'uses' => 'Admin\EquipmentController@addEquipment'));
-548-    Route::get('equipment/edit/{id}',  array('as' => 'admin.equipment.edit', 'uses' => 'Admin\EquipmentController@getEditEquipment'));
-549-    Route::post('equipment/edit/{id}',  array('as' => 'admin.equipment.update', 'uses' => 'Admin\EquipmentController@editEquipment'));
-550-    Route::post('equipment/delete', array('as' => 'admin.equipment.delete', 'uses' => 'Admin\EquipmentController@deleteEquipment'));
-551-    Route::post('equipment/change-status', array('as' => 'admin.equipment.change.status', 'uses' => 'Admin\EquipmentController@changeStatus'));
-552-    Route::post('equipment/add-log', array('as' => 'admin.equipment.add.log', 'uses' => 'Admin\EquipmentController@addEquipmentLog'));
+routes/web.php.pre-flash-box-settings-20261117-080141-69-
+routes/web.php.pre-flash-box-settings-20261117-080141-70-    //==================== User types  routes===========================================
+routes/web.php.pre-flash-box-settings-20261117-080141-71-
+routes/web.php.pre-flash-box-settings-20261117-080141:72:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.pre-flash-box-settings-20261117-080141-73-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.pre-flash-box-settings-20261117-080141-74-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.pre-flash-box-settings-20261117-080141-75-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.pre-flash-box-settings-20261117-080141:76:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.pre-flash-box-settings-20261117-080141-77-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.pre-flash-box-settings-20261117-080141-78-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.pre-flash-box-settings-20261117-080141-79-
+routes/web.php.pre-flash-box-settings-20261117-080141-80-    //==================== office routes   ===========================================
+routes/web.php.pre-flash-box-settings-20261117-080141-81-
 --
-554-    Route::get('equipment/view-detail/{id}',  array('as' => 'admin.equipment.view.detail', 'uses' => 'Admin\EquipmentController@viewEquipmentDetail'));
-555-});
-556-
-557-//admin - logs
-558:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-559-    Route::get('logs',  array('as' => 'admin.logs', 'uses' => 'Admin\LogController@getIndex'));
-560-});
-561-
-562-//admin - tools
-563:Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-564-    Route::get('tools',  array('as' => 'admin.tools', 'uses' => 'Admin\ExternalToolController@getIndex'));
-565-    Route::get('tools/add',  array('as' => 'admin.tools.add', 'uses' => 'Admin\ExternalToolController@getAddTool'));
-566-    Route::post('tools/add',  array('as' => 'admin.tools.store', 'uses' => 'Admin\ExternalToolController@addTool'));
-567-    Route::get('tools/edit/{id}',  array('as' => 'admin.tools.edit', 'uses' => 'Admin\ExternalToolController@getEditTool'));
-568-    Route::post('tools/edit/{id}',  array('as' => 'admin.tools.update', 'uses' => 'Admin\ExternalToolController@editTool'));
-569-    Route::post('tools/delete', array('as' => 'admin.tools.delete', 'uses' => 'Admin\ExternalToolController@deleteTool'));
-570-    Route::post('tools/change-status', array('as' => 'admin.tools.change.status', 'uses' => 'Admin\ExternalToolController@changeStatus'));
-571-});
+routes/web.php-186-
+routes/web.php-187-    //==================== User types  routes===========================================
+routes/web.php-188-
+routes/web.php:189:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php-190-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php-191-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php-192-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php:193:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php-194-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php-195-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php-196-
+routes/web.php-197-    //==================== office routes     ===========================================
+routes/web.php-198-
+--
+routes/web.php.bak_20261201_135040-186-
+routes/web.php.bak_20261201_135040-187-    //==================== User types  routes===========================================
+routes/web.php.bak_20261201_135040-188-
+routes/web.php.bak_20261201_135040:189:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.bak_20261201_135040-190-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.bak_20261201_135040-191-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.bak_20261201_135040-192-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.bak_20261201_135040:193:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.bak_20261201_135040-194-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.bak_20261201_135040-195-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.bak_20261201_135040-196-
+routes/web.php.bak_20261201_135040-197-    //==================== office routes ===========================================
+routes/web.php.bak_20261201_135040-198-
+--
+routes/web.php.before-document-search-20261118-093902-95-
+routes/web.php.before-document-search-20261118-093902-96-    //==================== User types  routes===========================================
+routes/web.php.before-document-search-20261118-093902-97-
+routes/web.php.before-document-search-20261118-093902:98:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.before-document-search-20261118-093902-99-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.before-document-search-20261118-093902-100-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.before-document-search-20261118-093902-101-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.before-document-search-20261118-093902:102:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.before-document-search-20261118-093902-103-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.before-document-search-20261118-093902-104-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.before-document-search-20261118-093902-105-
+routes/web.php.before-document-search-20261118-093902-106-    //==================== office routes  ===========================================
+routes/web.php.before-document-search-20261118-093902-107-
+--
+routes/web.php.before-calendar-routes-95-
+routes/web.php.before-calendar-routes-96-    //==================== User types  routes===========================================
+routes/web.php.before-calendar-routes-97-
+routes/web.php.before-calendar-routes:98:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.before-calendar-routes-99-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.before-calendar-routes-100-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.before-calendar-routes-101-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.before-calendar-routes:102:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.before-calendar-routes-103-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.before-calendar-routes-104-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.before-calendar-routes-105-
+routes/web.php.before-calendar-routes-106-    //==================== office routes      ===========================================
+routes/web.php.before-calendar-routes-107-
+--
+routes/web.php.backup-public-home-20261126-182-
+routes/web.php.backup-public-home-20261126-183-    //==================== User types  routes===========================================
+routes/web.php.backup-public-home-20261126-184-
+routes/web.php.backup-public-home-20261126:185:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.backup-public-home-20261126-186-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.backup-public-home-20261126-187-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.backup-public-home-20261126-188-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.backup-public-home-20261126:189:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.backup-public-home-20261126-190-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.backup-public-home-20261126-191-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.backup-public-home-20261126-192-
+routes/web.php.backup-public-home-20261126-193-    //==================== office routes ===========================================
+routes/web.php.backup-public-home-20261126-194-
+--
+routes/web.php.bak-download-20261116-150141-69-
+routes/web.php.bak-download-20261116-150141-70-    //==================== User types  routes===========================================
+routes/web.php.bak-download-20261116-150141-71-
+routes/web.php.bak-download-20261116-150141:72:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.bak-download-20261116-150141-73-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.bak-download-20261116-150141-74-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.bak-download-20261116-150141-75-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.bak-download-20261116-150141:76:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.bak-download-20261116-150141-77-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.bak-download-20261116-150141-78-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.bak-download-20261116-150141-79-
+routes/web.php.bak-download-20261116-150141-80-    //==================== office routes ===========================================
+routes/web.php.bak-download-20261116-150141-81-
+--
+routes/web.php.before-document-search-20261118-094635-95-
+routes/web.php.before-document-search-20261118-094635-96-    //==================== User types  routes===========================================
+routes/web.php.before-document-search-20261118-094635-97-
+routes/web.php.before-document-search-20261118-094635:98:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.before-document-search-20261118-094635-99-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.before-document-search-20261118-094635-100-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.before-document-search-20261118-094635-101-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.before-document-search-20261118-094635:102:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.before-document-search-20261118-094635-103-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.before-document-search-20261118-094635-104-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.before-document-search-20261118-094635-105-
+routes/web.php.before-document-search-20261118-094635-106-    //==================== office routes  ===========================================
+routes/web.php.before-document-search-20261118-094635-107-
+--
+routes/web.php.bak-flash-control-20261117-89-
+routes/web.php.bak-flash-control-20261117-90-    //==================== User types  routes===========================================
+routes/web.php.bak-flash-control-20261117-91-
+routes/web.php.bak-flash-control-20261117:92:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.bak-flash-control-20261117-93-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.bak-flash-control-20261117-94-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.bak-flash-control-20261117-95-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.bak-flash-control-20261117:96:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.bak-flash-control-20261117-97-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.bak-flash-control-20261117-98-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.bak-flash-control-20261117-99-
+routes/web.php.bak-flash-control-20261117-100-    //==================== office routes  ===========================================
+routes/web.php.bak-flash-control-20261117-101-
+--
+routes/web.php.bak-before-circular-email-otp-20261116-185939-69-
+routes/web.php.bak-before-circular-email-otp-20261116-185939-70-    //==================== User types  routes===========================================
+routes/web.php.bak-before-circular-email-otp-20261116-185939-71-
+routes/web.php.bak-before-circular-email-otp-20261116-185939:72:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.bak-before-circular-email-otp-20261116-185939-73-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.bak-before-circular-email-otp-20261116-185939-74-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.bak-before-circular-email-otp-20261116-185939-75-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.bak-before-circular-email-otp-20261116-185939:76:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.bak-before-circular-email-otp-20261116-185939-77-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.bak-before-circular-email-otp-20261116-185939-78-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.bak-before-circular-email-otp-20261116-185939-79-
+routes/web.php.bak-before-circular-email-otp-20261116-185939-80-    //==================== office routes     ===========================================
+routes/web.php.bak-before-circular-email-otp-20261116-185939-81-
+--
+routes/web.php.bak-contact-bcc-20261117-79-
+routes/web.php.bak-contact-bcc-20261117-80-    //==================== User types  routes===========================================
+routes/web.php.bak-contact-bcc-20261117-81-
+routes/web.php.bak-contact-bcc-20261117:82:    Route::get('usertypes', array('as' => 'admin.usertype', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.bak-contact-bcc-20261117-83-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.bak-contact-bcc-20261117-84-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.bak-contact-bcc-20261117-85-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.bak-contact-bcc-20261117:86:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.bak-contact-bcc-20261117-87-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.bak-contact-bcc-20261117-88-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.bak-contact-bcc-20261117-89-
+routes/web.php.bak-contact-bcc-20261117-90-    //==================== office routes     ===========================================
+routes/web.php.bak-contact-bcc-20261117-91-
+--
+routes/web.php.backup-remove-appsheet-187-
+routes/web.php.backup-remove-appsheet-188-    //==================== User types  routes===========================================
+routes/web.php.backup-remove-appsheet-189-
+routes/web.php.backup-remove-appsheet:190:    Route::get('usertypes', array('as' => 'admin.usertypes', 'uses' => 'Admin\UserTypeController@getIndex'));
+routes/web.php.backup-remove-appsheet-191-    Route::get('usertype/add',  array('as' => 'admin.usertype.add', 'uses' => 'Admin\UserTypeController@getAddUserType'));
+routes/web.php.backup-remove-appsheet-192-    Route::post('usertype/add',  array('as' => 'admin.usertype.store', 'uses' => 'Admin\UserTypeController@addUserType'));
+routes/web.php.backup-remove-appsheet-193-    Route::post('usertype/edit',  array('as' => 'admin.usertype.update', 'uses' => 'Admin\UserTypeController@editUserType'));
+routes/web.php.backup-remove-appsheet:194:    Route::post('usertype/change-status', array('as' => 'admin.usertype.change.status', 'uses' => 'Admin\UserTypeController@changeStatus'));
+routes/web.php.backup-remove-appsheet-195-    Route::post('usertype/delete', array('as' => 'admin.usertype.delete', 'uses' => 'Admin\UserTypeController@deleteUserType'));
+routes/web.php.backup-remove-appsheet-196-    Route::post('/usertype/get-info-dynamically', array('uses' => 'Admin\UserTypeController@getUserTypeDynamically'));
+routes/web.php.backup-remove-appsheet-197-
+routes/web.php.backup-remove-appsheet-198-    //==================== office routes      ===========================================
+routes/web.php.backup-remove-appsheet-199-
 doradmin@dorweb:/var/www/dor$
