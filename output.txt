@@ -1,812 +1,651 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor && {
-  echo "===== PYTHON PROCESSING OUTPUT ====="
-  grep -n -A 65 -B 20 '"output_bytes"\|"status": "success"' \
-    app/Services/PhotoStudio/process_photo.py
+  echo "===== CONTROLLER: PREVIEW FLOW ====="
+  sed -n '100,320p' app/Http/Controllers/Admin/PhotoStudioController.php
 
   echo
-  echo "===== PHP PREVIEW SERVICE ====="
-  grep -n -A 110 -B 15 "function createPreview" \
-    app/Services/PhotoStudio/PhotoStudioService.php
+  echo "===== CONTROLLER: ACCEPTED PREVIEW SAVE FLOW ====="
+  grep -R -n -A 18 -B 12 "getAcceptedUpload\|completeAcceptedPreview" \
+    app/Http/Controllers --include='*.php'
 
   echo
-  echo "===== CONTROLLER PREVIEW RESPONSE ====="
-  grep -R -n -A 35 -B 15 "preview_url\|createPreview" \
-    app/Http/Controllers
+  echo "===== PHOTO STUDIO TEST CONFIGURATION ====="
+  grep -n -E "phpunit|testsuite|TestCase" phpunit.xml
+  find tests -maxdepth 3 -type f -name '*Test.php' | head -30
 }
-===== PYTHON PROCESSING OUTPUT =====
-454-    foreground, smart_framing_applied, subject_bbox = smart_frame(
-455-        foreground, Image.fromarray(processed_rgb)
-456-    )
-457-
-458-    # Fill the complete 800x800 frame without blank letterbox space.
-459-    final_image = foreground.resize(
-460-        (800, 800),
-461-        Image.Resampling.LANCZOS
-462-    ).convert("RGB")
-463-
-464-    temporary = destination.with_name(destination.name + ".tmp")
-465-    final_image.save(
-466-        temporary,
-467-        format="JPEG",
-468-        quality=92,
-469-        optimize=True
-470-    )
-471-    os.replace(temporary, destination)
-472-
-473-    print(json.dumps({
-474:        "status": "success",
-475-        "width": 800,
-476-        "height": 800,
-477-        "background": "source_photo_filled",
-478-        "model": "u2net_human_seg",
-479-        "framing": args.framing,
-480-        "profile": args.profile,
-481-        "framing_applied": framing_applied,
-482-        "face_detected": face_detected,
-483-        "segmentation_used": segmentation_used,
-484-        "smart_framing_applied": smart_framing_applied,
-485-        "subject_bbox": subject_bbox,
-486-        "fallback_reason": fallback_reason,
-487-        "rotation_degrees": rotation,
-488-        "enhancements": (
-489-            [
-490-                "very_gentle_denoise",
-491-                "subtle_local_contrast",
-492-                "gentle_highlight_compression",
-493-                "very_mild_sharpening"
-494-            ] if args.profile == "office_chief" else [
-495-                "gentle_denoise",
-496-                "local_contrast",
-497-                "highlight_compression",
-498-                "mild_sharpening"
-499-            ]
-500-        ),
-501:        "output_bytes": destination.stat().st_size
-502-    }))
-503-
-504-
-505-if __name__ == "__main__":
-506-    try:
-507-        main()
-508-    except Exception as exc:
-509-        print(json.dumps({
-510-            "status": "error",
-511-            "message": str(exc)
-512-        }), file=sys.stderr)
-513-        sys.exit(1)
+===== CONTROLLER: PREVIEW FLOW =====
+            (int) $pending['user_id'] !== (int) $user->id ||
+            !is_numeric($pending['created_at']) ||
+            (time() - (int) $pending['created_at']) > self::PREVIEW_LIFETIME ||
+            (int) $pending['created_at'] > time()
+        ) {
+            return null;
+        }
 
-===== PHP PREVIEW SERVICE =====
-39-        $this->numbaCache = $this->workspace . '/numba-cache';
-40-
-41-        if (!is_dir($this->numbaCache)) {
-42-            if (!mkdir($this->numbaCache, 0700, true) && !is_dir($this->numbaCache)) {
-43-                throw new RuntimeException('Private AI cache directory could not be created.');
-44-            }
-45-        }
-46-
-47-        chmod($this->numbaCache, 0700);
-48-    }
-49-
-50-    /**
-51-     * Save an uploaded original privately and generate its AI preview.
-52-     * The original upload is never modified.
-53-     */
-54:    public function createPreview(
-55-        UploadedFile $upload,
-56-        string $framing = 'full',
-57-        string $profile = 'standard'
-58-    ): string {
-59-        if (!in_array($framing, ['full', 'head_neck'], true)) {
-60-            throw new RuntimeException('Invalid photo framing option.');
-61-        }
-62-
-63-        if (!in_array($profile, ['standard', 'office_chief'], true)) {
-64-            throw new RuntimeException('Invalid photo processing profile.');
-65-        }
-66-
-67-        if (!$upload->isValid()) {
-68-            throw new RuntimeException('The uploaded photo is invalid.');
-69-        }
-70-
-71-        if ($upload->getSize() > 1024 * 1024) {
-72-            throw new RuntimeException('Photo size must not exceed 1 MB.');
-73-        }
-74-
-75-        $mime = (new \finfo(FILEINFO_MIME_TYPE))
-76-            ->file($upload->getRealPath());
-77-
-78-        $extension = match ($mime) {
-79-            'image/jpeg' => 'jpg',
-80-            'image/png' => 'png',
-81-            default => throw new RuntimeException('Only JPEG and PNG photos are supported.'),
-82-        };
-83-
-84-        $imageInfo = getimagesize($upload->getRealPath());
-85-
-86-        if (
-87-            !$imageInfo ||
-88-            $imageInfo[0] < 1 ||
-89-            $imageInfo[1] < 1 ||
-90-            ($imageInfo[0] * $imageInfo[1]) > 25000000
-91-        ) {
-92-            throw new RuntimeException('Photo dimensions are invalid or too large.');
-93-        }
-94-
-95-        $id = bin2hex(random_bytes(24));
-96-        $directory = $this->workspace . '/' . $id;
-97-
-98-        if (!mkdir($directory, 0700)) {
-99-            throw new RuntimeException('Private photo workspace could not be created.');
-100-        }
-101-
-102-        chmod($directory, 0700);
-103-
-104-        $originalPath = $directory . '/original.' . $extension;
-105-        $previewPath = $directory . '/preview.jpg';
-106-
-107-        try {
-108-            if (!copy($upload->getRealPath(), $originalPath)) {
-109-                throw new RuntimeException('Original photo could not be stored privately.');
-110-            }
-111-
-112-            chmod($originalPath, 0600);
-113-
-114-            $process = new Process([
-115-                $this->python,
-116-                $this->processor,
-117-                '--input',
-118-                $originalPath,
-119-                '--output',
-120-                $previewPath,
-121-                '--framing',
-122-                $framing,
-123-                '--profile',
-124-                $profile,
-125-            ], null, [
-126-                'NUMBA_CACHE_DIR' => $this->numbaCache,
-127-            ]);
-128-
-129-            $process->setTimeout(180);
-130-            $process->run();
-131-
-132-            if (!$process->isSuccessful() || !is_file($previewPath)) {
-133-                $errorData = null;
-134-                $errorLines = preg_split('/\\R/', trim($process->getErrorOutput()));
-135-
-136-                foreach (array_reverse($errorLines) as $errorLine) {
-137-                    $decodedError = json_decode($errorLine, true);
-138-
-139-                    if (is_array($decodedError) && ($decodedError['status'] ?? null) === 'error') {
-140-                        $errorData = $decodedError;
-141-                        break;
-142-                    }
-143-                }
-144-
-145-                $errorMessage = $errorData['message'] ?? null;
-146-
-147-                if (
-148-                    ($errorData['status'] ?? null) === 'error' &&
-149-                    $errorMessage === "No human face detected. Please upload a valid photo."
-150-                ) {
-151-                    throw new RuntimeException($errorMessage);
-152-                }
-153-
-154-                throw new RuntimeException('AI photo processing failed. Please try again.');
-155-            }
-156-
-157-            chmod($previewPath, 0600);
-158-
-159-            return $id;
-160-        } catch (\Throwable $exception) {
-161-            $this->delete($id);
-162-            throw $exception;
-163-        }
-164-    }
+        return $pending;
+    }
 
-===== CONTROLLER PREVIEW RESPONSE =====
-app/Http/Controllers/Admin/HomeController.php-61-                !preg_match('/^general-information(?:-[0-9]+)?$/', (string) $home->home_url) ||
-app/Http/Controllers/Admin/HomeController.php-62-                (int) $home->office_id !== (int) Auth::user()->office_id ||
-app/Http/Controllers/Admin/HomeController.php-63-                !UserAccessControlModel::getAccessUpdateByModuleAndUserMapId(1, Auth::id())
-app/Http/Controllers/Admin/HomeController.php-64-            ) {
-app/Http/Controllers/Admin/HomeController.php-65-                abort(403);
-app/Http/Controllers/Admin/HomeController.php-66-            }
-app/Http/Controllers/Admin/HomeController.php-67-        } elseif (!UserAccessControlModel::getAccessAddByModuleAndUserMapId(1, Auth::id())) {
-app/Http/Controllers/Admin/HomeController.php-68-            abort(403);
-app/Http/Controllers/Admin/HomeController.php-69-        }
-app/Http/Controllers/Admin/HomeController.php-70-
-app/Http/Controllers/Admin/HomeController.php-71-        $sourcePath = $validator->resolveCoverPath((string) $request->input('data_1', ''));
-app/Http/Controllers/Admin/HomeController.php-72-        $result = $previewService->create($sourcePath);
-app/Http/Controllers/Admin/HomeController.php-73-
-app/Http/Controllers/Admin/HomeController.php-74-        return response()->json([
-app/Http/Controllers/Admin/HomeController.php-75-            'token' => $result['token'],
-app/Http/Controllers/Admin/HomeController.php:76:            'preview_url' => route('admin.flash-board.autofit.image', ['token' => $result['token']]),
-app/Http/Controllers/Admin/HomeController.php-77-            'width' => $result['dimensions']['width'],
-app/Http/Controllers/Admin/HomeController.php-78-            'height' => $result['dimensions']['height'],
-app/Http/Controllers/Admin/HomeController.php-79-        ]);
-app/Http/Controllers/Admin/HomeController.php-80-    }
-app/Http/Controllers/Admin/HomeController.php-81-
-app/Http/Controllers/Admin/HomeController.php-82-    public function showFlashBoardAutoFitPreview(
-app/Http/Controllers/Admin/HomeController.php-83-        string $token,
-app/Http/Controllers/Admin/HomeController.php-84-        FlashBoardPreviewService $previewService
-app/Http/Controllers/Admin/HomeController.php-85-    ) {
-app/Http/Controllers/Admin/HomeController.php-86-        $path = $previewService->assertPending($token);
-app/Http/Controllers/Admin/HomeController.php-87-
-app/Http/Controllers/Admin/HomeController.php-88-        return response()->file($path, [
-app/Http/Controllers/Admin/HomeController.php-89-            'Content-Type' => 'image/jpeg',
-app/Http/Controllers/Admin/HomeController.php-90-            'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
-app/Http/Controllers/Admin/HomeController.php-91-            'X-Content-Type-Options' => 'nosniff',
-app/Http/Controllers/Admin/HomeController.php-92-        ]);
-app/Http/Controllers/Admin/HomeController.php-93-    }
-app/Http/Controllers/Admin/HomeController.php-94-
-app/Http/Controllers/Admin/HomeController.php-95-    public function rejectFlashBoardAutoFitPreview(
-app/Http/Controllers/Admin/HomeController.php-96-        FlashBoardPreviewService $previewService
-app/Http/Controllers/Admin/HomeController.php-97-    ) {
-app/Http/Controllers/Admin/HomeController.php-98-        $previewService->reject();
-app/Http/Controllers/Admin/HomeController.php-99-
-app/Http/Controllers/Admin/HomeController.php-100-        return response()->json(['success' => true]);
-app/Http/Controllers/Admin/HomeController.php-101-    }
-app/Http/Controllers/Admin/HomeController.php-102-
-app/Http/Controllers/Admin/HomeController.php-103-
-app/Http/Controllers/Admin/HomeController.php-104-    /**
-app/Http/Controllers/Admin/HomeController.php-105-     * Commit an explicitly accepted Flash Board Auto-Fit preview to public storage.
-app/Http/Controllers/Admin/HomeController.php-106-     * The source image is archived privately before the generated image is published.
-app/Http/Controllers/Admin/HomeController.php-107-     */
-app/Http/Controllers/Admin/HomeController.php-108-    private function prepareFlashBoardAutoFit(
-app/Http/Controllers/Admin/HomeController.php-109-        Request $request,
-app/Http/Controllers/Admin/HomeController.php-110-        FlashBoxFileValidator $validator,
-app/Http/Controllers/Admin/HomeController.php-111-        FlashBoardPreviewService $previewService
+    /**
+     * Generate a private AI preview for Staff or Office Chief.
+     */
+    public function createPreview(Request $request, string $type, PhotoStudioService $studio)
+    {
+        $this->sessionKey($type);
+
+        $operation = (string) $request->input('operation', 'add');
+        $recordId = $request->input('record_id', $request->input('existing_photo_id'));
+        $recordId = is_numeric($recordId) ? (int) $recordId : null;
+        $user = $this->authorizePhotoStudio($type, $operation, $recordId);
+
+        $rules = [
+            'attachment' => 'nullable|file|mimes:jpg,jpeg,png|max:1024',
+            'existing_photo_id' => 'nullable|integer',
+            'record_id' => 'nullable|integer',
+            'operation' => 'required|in:add,update',
+        ];
+
+        if ($operation === 'add') {
+            $rules['attachment'] = 'required|file|mimes:jpg,jpeg,png|max:1024';
+        } else {
+            $rules['existing_photo_id'] = 'nullable|integer';
+        }
+
+        $validator = Validator::make($request->all(), $rules);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $upload = $request->file('attachment');
+
+        if (!$upload && $operation === 'update') {
+            $sourceRecordId = (int) ($request->input('existing_photo_id') ?: $recordId);
+            $folder = $type === 'office_chief'
+                ? 'office_chiefs'
+                : ($type === 'home_officer' ? 'pages' : 'staffs');
+
+            if ($type === 'office_chief') {
+                $chief = OfficeChief::findOrFail($sourceRecordId);
+
+            if (
+                (int) $user->user_type_id === 12 &&
+                (int) $chief->office_id !== (int) $user->office_id
+            ) {
+                abort(403);
+            }
+
+            $filename = (string) $chief->photo;
+
+            if (
+                $filename === '' ||
+                basename($filename) !== $filename ||
+                str_contains($filename, '/') ||
+                str_contains($filename, '\\')
+            ) {
+                abort(422, 'The current photo is not a valid image file.');
+            }
+
+            $directory = realpath(public_path('uploads/office_chiefs'));
+            $source = $directory
+                ? realpath($directory . DIRECTORY_SEPARATOR . $filename)
+                : false;
+
+            if (
+                !$directory ||
+                !$source ||
+                dirname($source) !== $directory ||
+                !is_file($source) ||
+                !is_readable($source)
+            ) {
+                abort(422, 'The current photo could not be safely accessed.');
+            }
+
+            $size = filesize($source);
+            $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($source);
+            $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+
+            if (
+                $size === false ||
+                $size > 1024 * 1024 ||
+                !in_array($mime, ['image/jpeg', 'image/png'], true) ||
+                !in_array($extension, ['jpg', 'jpeg', 'png'], true)
+            ) {
+                abort(422, 'The current photo must be a JPEG or PNG image not exceeding 1 MB.');
+            }
+
+                $upload = new UploadedFile($source, $filename, $mime, UPLOAD_ERR_OK, true);
+            } else {
+                if ($type === 'home_officer') {
+                    $record = Home::where('office_id', $user->office_id)
+                        ->findOrFail($sourceRecordId);
+                    abort_unless(in_array($record->home_url, [
+                        'message-from-director-general',
+                        'dor-spoke-person',
+                        'general-info',
+                        'information-officer',
+                        'grievance-hearing-officer',
+                        'additional-officer',
+                    ], true), 403);
+                    $filename = (string) $record->home_attachment;
+                } else {
+                    $record = Staff::where('office_id', $user->office_id)
+                        ->where('is_deleted', '0')
+                        ->findOrFail($sourceRecordId);
+                    $filename = (string) ($record->photo ?: $record->attachment);
+                }
+
+                $filename = basename($filename);
+                abort_if($filename === '' || $filename === '.' || $filename === '..', 422);
+
+                $directory = realpath(public_path('uploads/' . $folder));
+                $source = $directory
+                    ? realpath($directory . DIRECTORY_SEPARATOR . $filename)
+                    : false;
+
+                abort_unless(
+                    $directory && $source &&
+                    dirname($source) === $directory &&
+                    is_file($source) && is_readable($source),
+                    422,
+                    'The current photo could not be safely accessed.'
+                );
+
+                $size = filesize($source);
+                $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($source);
+                $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+
+                abort_unless(
+                    $size !== false && $size <= 1024 * 1024 &&
+                    in_array($mime, ['image/jpeg', 'image/png'], true) &&
+                    in_array($extension, ['jpg', 'jpeg', 'png'], true),
+                    422,
+                    'The current photo must be a JPEG or PNG image not exceeding 1 MB.'
+                );
+
+                $upload = new UploadedFile($source, $filename, $mime, UPLOAD_ERR_OK, true);
+            }
+        }
+
+        if (!$upload) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Please select a photo.',
+            ], 422);
+        }
+
+        $oldPending = $this->pendingPreview($type);
+        $newToken = null;
+
+        try {
+            $framing = 'head_neck';
+
+            $profile = 'office_chief';
+
+            $newToken = $studio->createPreview(
+                $upload,
+                $framing,
+                $profile
+            );
+
+            $studio->getPreviewPath($newToken);
+
+            Session::put($this->sessionKey($type), [
+                'token' => $newToken,
+                'user_id' => (int) $user->id,
+                'created_at' => time(),
+                'operation' => $operation,
+                'record_id' => $recordId,
+            ]);
+
+            if ($oldPending && $oldPending['token'] !== $newToken) {
+                $studio->delete($oldPending['token']);
+            }
+
+            return response()->json([
+                'status' => 'success',
+                'token' => $newToken,
+                'preview_url' => route('admin.photo-studio.preview', [
+                    'type' => $type,
+                    'token' => $newToken,
+                ]),
+                'expires_in' => self::PREVIEW_LIFETIME,
+            ]);
+        } catch (Throwable $exception) {
+            if ($newToken) {
+                $studio->delete($newToken);
+            }
+
+            report($exception);
+
+            $faceNotDetectedMessage = "No human face detected. Please upload a valid photo.";
+
+            return response()->json([
+                'status' => 'error',
+                'message' => $exception->getMessage() === $faceNotDetectedMessage
+                    ? $faceNotDetectedMessage
+                    : 'Photo processing failed. Please try another photo.',
+            ], 422);
+        }
+    }
+
+    /**
+     * Display a preview only to the Admin session that created it.
+     */
+    /**
+
+===== CONTROLLER: ACCEPTED PREVIEW SAVE FLOW =====
+app/Http/Controllers/Admin/OfficeChiefController.php-280-            );
+app/Http/Controllers/Admin/OfficeChiefController.php-281-
+app/Http/Controllers/Admin/OfficeChiefController.php-282-            return Redirect::back()->withInput()->withErrors($validator);
+app/Http/Controllers/Admin/OfficeChiefController.php-283-        }
+app/Http/Controllers/Admin/OfficeChiefController.php-284-
+app/Http/Controllers/Admin/OfficeChiefController.php-285-        $imageFile = null;
+app/Http/Controllers/Admin/OfficeChiefController.php-286-        $destinationPath = public_path('uploads/office_chiefs');
+app/Http/Controllers/Admin/OfficeChiefController.php-287-        $photoName = null;
+app/Http/Controllers/Admin/OfficeChiefController.php-288-        $newPhotoPath = null;
+app/Http/Controllers/Admin/OfficeChiefController.php-289-
+app/Http/Controllers/Admin/OfficeChiefController.php-290-        try {
+app/Http/Controllers/Admin/OfficeChiefController.php-291-            if ($photoStudioToken !== '') {
+app/Http/Controllers/Admin/OfficeChiefController.php:292:                $imageFile = $photoStudio->getAcceptedUpload(
+app/Http/Controllers/Admin/OfficeChiefController.php-293-                    'office_chief',
+app/Http/Controllers/Admin/OfficeChiefController.php-294-                    $photoStudioToken,
+app/Http/Controllers/Admin/OfficeChiefController.php-295-                    $authUserId
+app/Http/Controllers/Admin/OfficeChiefController.php-296-                );
+app/Http/Controllers/Admin/OfficeChiefController.php-297-            }
+app/Http/Controllers/Admin/OfficeChiefController.php-298-
+app/Http/Controllers/Admin/OfficeChiefController.php-299-            if ($imageFile) {
+app/Http/Controllers/Admin/OfficeChiefController.php-300-                $extension = strtolower($imageFile->getClientOriginalExtension());
+app/Http/Controllers/Admin/OfficeChiefController.php-301-                $photoName = 'chief_' . time() . '_' . $officeId . '_' .
+app/Http/Controllers/Admin/OfficeChiefController.php-302-                    $authUserId . '_' . bin2hex(random_bytes(8)) . '.' . $extension;
+app/Http/Controllers/Admin/OfficeChiefController.php-303-
+app/Http/Controllers/Admin/OfficeChiefController.php-304-                $newPhotoPath = $this->storeNormalizedOfficeChiefPhoto(
+app/Http/Controllers/Admin/OfficeChiefController.php-305-                    $imageFile,
+app/Http/Controllers/Admin/OfficeChiefController.php-306-                    $destinationPath,
+app/Http/Controllers/Admin/OfficeChiefController.php-307-                    $photoName
+app/Http/Controllers/Admin/OfficeChiefController.php-308-                );
+app/Http/Controllers/Admin/OfficeChiefController.php-309-            }
+app/Http/Controllers/Admin/OfficeChiefController.php-310-
 --
-app/Http/Controllers/Admin/PhotoStudioController.php-99-            !preg_match('/^[a-f0-9]{48}$/', $pending['token']) ||
-app/Http/Controllers/Admin/PhotoStudioController.php-100-            (int) $pending['user_id'] !== (int) $user->id ||
-app/Http/Controllers/Admin/PhotoStudioController.php-101-            !is_numeric($pending['created_at']) ||
-app/Http/Controllers/Admin/PhotoStudioController.php-102-            (time() - (int) $pending['created_at']) > self::PREVIEW_LIFETIME ||
-app/Http/Controllers/Admin/PhotoStudioController.php-103-            (int) $pending['created_at'] > time()
-app/Http/Controllers/Admin/PhotoStudioController.php-104-        ) {
-app/Http/Controllers/Admin/PhotoStudioController.php-105-            return null;
-app/Http/Controllers/Admin/PhotoStudioController.php-106-        }
-app/Http/Controllers/Admin/PhotoStudioController.php-107-
-app/Http/Controllers/Admin/PhotoStudioController.php-108-        return $pending;
-app/Http/Controllers/Admin/PhotoStudioController.php-109-    }
-app/Http/Controllers/Admin/PhotoStudioController.php-110-
-app/Http/Controllers/Admin/PhotoStudioController.php-111-    /**
-app/Http/Controllers/Admin/PhotoStudioController.php-112-     * Generate a private AI preview for Staff or Office Chief.
-app/Http/Controllers/Admin/PhotoStudioController.php-113-     */
-app/Http/Controllers/Admin/PhotoStudioController.php:114:    public function createPreview(Request $request, string $type, PhotoStudioService $studio)
-app/Http/Controllers/Admin/PhotoStudioController.php-115-    {
-app/Http/Controllers/Admin/PhotoStudioController.php-116-        $this->sessionKey($type);
-app/Http/Controllers/Admin/PhotoStudioController.php-117-
-app/Http/Controllers/Admin/PhotoStudioController.php-118-        $operation = (string) $request->input('operation', 'add');
-app/Http/Controllers/Admin/PhotoStudioController.php-119-        $recordId = $request->input('record_id', $request->input('existing_photo_id'));
-app/Http/Controllers/Admin/PhotoStudioController.php-120-        $recordId = is_numeric($recordId) ? (int) $recordId : null;
-app/Http/Controllers/Admin/PhotoStudioController.php-121-        $user = $this->authorizePhotoStudio($type, $operation, $recordId);
-app/Http/Controllers/Admin/PhotoStudioController.php-122-
-app/Http/Controllers/Admin/PhotoStudioController.php-123-        $rules = [
-app/Http/Controllers/Admin/PhotoStudioController.php-124-            'attachment' => 'nullable|file|mimes:jpg,jpeg,png|max:1024',
-app/Http/Controllers/Admin/PhotoStudioController.php-125-            'existing_photo_id' => 'nullable|integer',
-app/Http/Controllers/Admin/PhotoStudioController.php-126-            'record_id' => 'nullable|integer',
-app/Http/Controllers/Admin/PhotoStudioController.php-127-            'operation' => 'required|in:add,update',
-app/Http/Controllers/Admin/PhotoStudioController.php-128-        ];
-app/Http/Controllers/Admin/PhotoStudioController.php-129-
-app/Http/Controllers/Admin/PhotoStudioController.php-130-        if ($operation === 'add') {
-app/Http/Controllers/Admin/PhotoStudioController.php-131-            $rules['attachment'] = 'required|file|mimes:jpg,jpeg,png|max:1024';
-app/Http/Controllers/Admin/PhotoStudioController.php-132-        } else {
-app/Http/Controllers/Admin/PhotoStudioController.php-133-            $rules['existing_photo_id'] = 'nullable|integer';
-app/Http/Controllers/Admin/PhotoStudioController.php-134-        }
-app/Http/Controllers/Admin/PhotoStudioController.php-135-
-app/Http/Controllers/Admin/PhotoStudioController.php-136-        $validator = Validator::make($request->all(), $rules);
-app/Http/Controllers/Admin/PhotoStudioController.php-137-
-app/Http/Controllers/Admin/PhotoStudioController.php-138-        if ($validator->fails()) {
-app/Http/Controllers/Admin/PhotoStudioController.php-139-            return response()->json([
-app/Http/Controllers/Admin/PhotoStudioController.php-140-                'status' => 'error',
-app/Http/Controllers/Admin/PhotoStudioController.php-141-                'message' => $validator->errors()->first(),
-app/Http/Controllers/Admin/PhotoStudioController.php-142-            ], 422);
-app/Http/Controllers/Admin/PhotoStudioController.php-143-        }
-app/Http/Controllers/Admin/PhotoStudioController.php-144-
-app/Http/Controllers/Admin/PhotoStudioController.php-145-        $upload = $request->file('attachment');
-app/Http/Controllers/Admin/PhotoStudioController.php-146-
-app/Http/Controllers/Admin/PhotoStudioController.php-147-        if (!$upload && $operation === 'update') {
-app/Http/Controllers/Admin/PhotoStudioController.php-148-            $sourceRecordId = (int) ($request->input('existing_photo_id') ?: $recordId);
-app/Http/Controllers/Admin/PhotoStudioController.php-149-            $folder = $type === 'office_chief'
+app/Http/Controllers/Admin/OfficeChiefController.php-335-                        'language_id' => $language->id,
+app/Http/Controllers/Admin/OfficeChiefController.php-336-                        'chief_id' => $staff->id,
+app/Http/Controllers/Admin/OfficeChiefController.php-337-                    ];
+app/Http/Controllers/Admin/OfficeChiefController.php-338-                }
+app/Http/Controllers/Admin/OfficeChiefController.php-339-
+app/Http/Controllers/Admin/OfficeChiefController.php-340-                if (!empty($insertArray)) {
+app/Http/Controllers/Admin/OfficeChiefController.php-341-                    OfficeChiefDetail::insert($insertArray);
+app/Http/Controllers/Admin/OfficeChiefController.php-342-                }
+app/Http/Controllers/Admin/OfficeChiefController.php-343-            });
+app/Http/Controllers/Admin/OfficeChiefController.php-344-
+app/Http/Controllers/Admin/OfficeChiefController.php-345-            if ($photoStudioToken !== '') {
+app/Http/Controllers/Admin/OfficeChiefController.php-346-                try {
+app/Http/Controllers/Admin/OfficeChiefController.php:347:                    $photoStudio->completeAcceptedPreview(
+app/Http/Controllers/Admin/OfficeChiefController.php-348-                        'office_chief',
+app/Http/Controllers/Admin/OfficeChiefController.php-349-                        $photoStudioToken,
+app/Http/Controllers/Admin/OfficeChiefController.php-350-                        $authUserId
+app/Http/Controllers/Admin/OfficeChiefController.php-351-                    );
+app/Http/Controllers/Admin/OfficeChiefController.php-352-                } catch (Throwable $cleanupException) {
+app/Http/Controllers/Admin/OfficeChiefController.php-353-                    report($cleanupException);
+app/Http/Controllers/Admin/OfficeChiefController.php-354-                }
+app/Http/Controllers/Admin/OfficeChiefController.php-355-            }
+app/Http/Controllers/Admin/OfficeChiefController.php-356-
+app/Http/Controllers/Admin/OfficeChiefController.php-357-            return Redirect::route('admin.office_chiefs')
+app/Http/Controllers/Admin/OfficeChiefController.php-358-                ->with('type', 'success')
+app/Http/Controllers/Admin/OfficeChiefController.php-359-                ->with('message', 'Office chief has been created successfully.');
+app/Http/Controllers/Admin/OfficeChiefController.php-360-        } catch (Throwable $exception) {
+app/Http/Controllers/Admin/OfficeChiefController.php-361-            if ($newPhotoPath && is_file($newPhotoPath)) {
+app/Http/Controllers/Admin/OfficeChiefController.php-362-                @unlink($newPhotoPath);
+app/Http/Controllers/Admin/OfficeChiefController.php-363-            }
+app/Http/Controllers/Admin/OfficeChiefController.php-364-
+app/Http/Controllers/Admin/OfficeChiefController.php-365-            report($exception);
 --
-app/Http/Controllers/Admin/PhotoStudioController.php-255-        if (!$upload) {
-app/Http/Controllers/Admin/PhotoStudioController.php-256-            return response()->json([
-app/Http/Controllers/Admin/PhotoStudioController.php-257-                'status' => 'error',
-app/Http/Controllers/Admin/PhotoStudioController.php-258-                'message' => 'Please select a photo.',
-app/Http/Controllers/Admin/PhotoStudioController.php-259-            ], 422);
-app/Http/Controllers/Admin/PhotoStudioController.php-260-        }
-app/Http/Controllers/Admin/PhotoStudioController.php-261-
-app/Http/Controllers/Admin/PhotoStudioController.php-262-        $oldPending = $this->pendingPreview($type);
-app/Http/Controllers/Admin/PhotoStudioController.php-263-        $newToken = null;
-app/Http/Controllers/Admin/PhotoStudioController.php-264-
-app/Http/Controllers/Admin/PhotoStudioController.php-265-        try {
-app/Http/Controllers/Admin/PhotoStudioController.php-266-            $framing = 'head_neck';
-app/Http/Controllers/Admin/PhotoStudioController.php-267-
-app/Http/Controllers/Admin/PhotoStudioController.php-268-            $profile = 'office_chief';
-app/Http/Controllers/Admin/PhotoStudioController.php-269-
-app/Http/Controllers/Admin/PhotoStudioController.php:270:            $newToken = $studio->createPreview(
-app/Http/Controllers/Admin/PhotoStudioController.php-271-                $upload,
-app/Http/Controllers/Admin/PhotoStudioController.php-272-                $framing,
-app/Http/Controllers/Admin/PhotoStudioController.php-273-                $profile
-app/Http/Controllers/Admin/PhotoStudioController.php-274-            );
-app/Http/Controllers/Admin/PhotoStudioController.php-275-
-app/Http/Controllers/Admin/PhotoStudioController.php-276-            $studio->getPreviewPath($newToken);
-app/Http/Controllers/Admin/PhotoStudioController.php-277-
-app/Http/Controllers/Admin/PhotoStudioController.php-278-            Session::put($this->sessionKey($type), [
-app/Http/Controllers/Admin/PhotoStudioController.php-279-                'token' => $newToken,
-app/Http/Controllers/Admin/PhotoStudioController.php-280-                'user_id' => (int) $user->id,
-app/Http/Controllers/Admin/PhotoStudioController.php-281-                'created_at' => time(),
-app/Http/Controllers/Admin/PhotoStudioController.php-282-                'operation' => $operation,
-app/Http/Controllers/Admin/PhotoStudioController.php-283-                'record_id' => $recordId,
-app/Http/Controllers/Admin/PhotoStudioController.php-284-            ]);
-app/Http/Controllers/Admin/PhotoStudioController.php-285-
-app/Http/Controllers/Admin/PhotoStudioController.php-286-            if ($oldPending && $oldPending['token'] !== $newToken) {
-app/Http/Controllers/Admin/PhotoStudioController.php-287-                $studio->delete($oldPending['token']);
-app/Http/Controllers/Admin/PhotoStudioController.php-288-            }
-app/Http/Controllers/Admin/PhotoStudioController.php-289-
-app/Http/Controllers/Admin/PhotoStudioController.php-290-            return response()->json([
-app/Http/Controllers/Admin/PhotoStudioController.php-291-                'status' => 'success',
-app/Http/Controllers/Admin/PhotoStudioController.php-292-                'token' => $newToken,
-app/Http/Controllers/Admin/PhotoStudioController.php:293:                'preview_url' => route('admin.photo-studio.preview', [
-app/Http/Controllers/Admin/PhotoStudioController.php-294-                    'type' => $type,
-app/Http/Controllers/Admin/PhotoStudioController.php-295-                    'token' => $newToken,
-app/Http/Controllers/Admin/PhotoStudioController.php-296-                ]),
-app/Http/Controllers/Admin/PhotoStudioController.php-297-                'expires_in' => self::PREVIEW_LIFETIME,
-app/Http/Controllers/Admin/PhotoStudioController.php-298-            ]);
-app/Http/Controllers/Admin/PhotoStudioController.php-299-        } catch (Throwable $exception) {
-app/Http/Controllers/Admin/PhotoStudioController.php-300-            if ($newToken) {
-app/Http/Controllers/Admin/PhotoStudioController.php-301-                $studio->delete($newToken);
-app/Http/Controllers/Admin/PhotoStudioController.php-302-            }
-app/Http/Controllers/Admin/PhotoStudioController.php-303-
-app/Http/Controllers/Admin/PhotoStudioController.php-304-            report($exception);
-app/Http/Controllers/Admin/PhotoStudioController.php-305-
-app/Http/Controllers/Admin/PhotoStudioController.php-306-            $faceNotDetectedMessage = "No human face detected. Please upload a valid photo.";
-app/Http/Controllers/Admin/PhotoStudioController.php-307-
-app/Http/Controllers/Admin/PhotoStudioController.php-308-            return response()->json([
-app/Http/Controllers/Admin/PhotoStudioController.php-309-                'status' => 'error',
-app/Http/Controllers/Admin/PhotoStudioController.php-310-                'message' => $exception->getMessage() === $faceNotDetectedMessage
-app/Http/Controllers/Admin/PhotoStudioController.php-311-                    ? $faceNotDetectedMessage
-app/Http/Controllers/Admin/PhotoStudioController.php-312-                    : 'Photo processing failed. Please try another photo.',
-app/Http/Controllers/Admin/PhotoStudioController.php-313-            ], 422);
-app/Http/Controllers/Admin/PhotoStudioController.php-314-        }
-app/Http/Controllers/Admin/PhotoStudioController.php-315-    }
-app/Http/Controllers/Admin/PhotoStudioController.php-316-
-app/Http/Controllers/Admin/PhotoStudioController.php-317-    /**
-app/Http/Controllers/Admin/PhotoStudioController.php-318-     * Display a preview only to the Admin session that created it.
-app/Http/Controllers/Admin/PhotoStudioController.php-319-     */
-app/Http/Controllers/Admin/PhotoStudioController.php-320-    /**
-app/Http/Controllers/Admin/PhotoStudioController.php-321-     * Download the current original photo for an authorized record.
-app/Http/Controllers/Admin/PhotoStudioController.php-322-     */
-app/Http/Controllers/Admin/PhotoStudioController.php-323-    public function downloadExistingPhoto(string $type, int $recordId): BinaryFileResponse
-app/Http/Controllers/Admin/PhotoStudioController.php-324-    {
-app/Http/Controllers/Admin/PhotoStudioController.php-325-        $this->sessionKey($type);
-app/Http/Controllers/Admin/PhotoStudioController.php-326-        $user = $this->authorizePhotoStudio($type, 'update', $recordId);
-app/Http/Controllers/Admin/PhotoStudioController.php-327-
-app/Http/Controllers/Admin/PhotoStudioController.php-328-        if ($type === 'staff') {
+app/Http/Controllers/Admin/OfficeChiefController.php-452-        $oldPhoto = $staff->photo;
+app/Http/Controllers/Admin/OfficeChiefController.php-453-        $newPhotoPath = null;
+app/Http/Controllers/Admin/OfficeChiefController.php-454-        $newPhotoName = null;
+app/Http/Controllers/Admin/OfficeChiefController.php-455-
+app/Http/Controllers/Admin/OfficeChiefController.php-456-        try {
+app/Http/Controllers/Admin/OfficeChiefController.php-457-            if ($photoStudioToken) {
+app/Http/Controllers/Admin/OfficeChiefController.php-458-                if ($imageFile) {
+app/Http/Controllers/Admin/OfficeChiefController.php-459-                    throw new \RuntimeException(
+app/Http/Controllers/Admin/OfficeChiefController.php-460-                        'Please use the accepted Photo Studio preview or upload a new photo, not both.'
+app/Http/Controllers/Admin/OfficeChiefController.php-461-                    );
+app/Http/Controllers/Admin/OfficeChiefController.php-462-                }
+app/Http/Controllers/Admin/OfficeChiefController.php-463-
+app/Http/Controllers/Admin/OfficeChiefController.php:464:                $imageFile = $photoStudio->getAcceptedUpload(
+app/Http/Controllers/Admin/OfficeChiefController.php-465-                    'office_chief',
+app/Http/Controllers/Admin/OfficeChiefController.php-466-                    (string) $photoStudioToken,
+app/Http/Controllers/Admin/OfficeChiefController.php-467-                    $authUser->id
+app/Http/Controllers/Admin/OfficeChiefController.php-468-                );
+app/Http/Controllers/Admin/OfficeChiefController.php-469-            }
+app/Http/Controllers/Admin/OfficeChiefController.php-470-
+app/Http/Controllers/Admin/OfficeChiefController.php-471-            if ($imageFile) {
+app/Http/Controllers/Admin/OfficeChiefController.php-472-                $extension = strtolower($imageFile->getClientOriginalExtension());
+app/Http/Controllers/Admin/OfficeChiefController.php-473-
+app/Http/Controllers/Admin/OfficeChiefController.php-474-                if (!in_array($extension, ['jpg', 'jpeg', 'png'], true)) {
+app/Http/Controllers/Admin/OfficeChiefController.php-475-                    throw new \RuntimeException('Only JPEG and PNG photos are supported.');
+app/Http/Controllers/Admin/OfficeChiefController.php-476-                }
+app/Http/Controllers/Admin/OfficeChiefController.php-477-
+app/Http/Controllers/Admin/OfficeChiefController.php-478-                $newPhotoName = 'chief_' . time() . '_' . $staff->office_id . '_' .
+app/Http/Controllers/Admin/OfficeChiefController.php-479-                    $authUser->id . '_' . bin2hex(random_bytes(8)) . '.' . $extension;
+app/Http/Controllers/Admin/OfficeChiefController.php-480-
+app/Http/Controllers/Admin/OfficeChiefController.php-481-                $newPhotoPath = $this->storeNormalizedOfficeChiefPhoto(
+app/Http/Controllers/Admin/OfficeChiefController.php-482-                    $imageFile,
 --
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-68-            !preg_match('/^[a-f0-9]{48}$/', $pending['token']) ||
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-69-            (int) $pending['user_id'] !== (int) $user->id ||
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-70-            !is_numeric($pending['created_at']) ||
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-71-            (time() - (int) $pending['created_at']) > self::PREVIEW_LIFETIME ||
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-72-            (int) $pending['created_at'] > time()
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-73-        ) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-74-            return null;
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-75-        }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-76-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-77-        return $pending;
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-78-    }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-79-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-80-    /**
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-81-     * Generate a private AI preview for Staff or Office Chief.
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-82-     */
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536:83:    public functioncreatePreview(Request $request, string $type, PhotoStudioService $studio)
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-84-    {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-85-        $user = $this->authorizePhotoStudio($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-86-        $this->sessionKey($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-87-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-88-        $rules = $type === 'office_chief'
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-89-            ? [
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-90-                'attachment' => 'nullable|file|mimes:jpg,jpeg,png|max:1024',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-91-                'existing_photo_id' => 'nullable|integer|required_without:attachment',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-92-            ]
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-93-            : [
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-94-                'attachment' => 'required|file|mimes:jpg,jpeg,png|max:1024',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-95-            ];
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-96-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-97-        $validator = Validator::make($request->all(), $rules);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-98-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-99-        if ($validator->fails()) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-100-            return response()->json([
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-101-                'status' => 'error',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-102-                'message' => $validator->errors()->first(),
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-103-            ], 422);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-104-        }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-105-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-106-        $upload = $request->file('attachment');
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-107-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-108-        if ($type === 'office_chief' && !$upload) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-109-            $chief = OfficeChief::findOrFail((int) $request->input('existing_photo_id'));
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-110-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-111-            if (
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-112-                (int) $user->user_type_id === 12 &&
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-113-                (int) $chief->office_id !== (int) $user->office_id
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-114-            ) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-115-                abort(403);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-116-            }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-117-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-118-            $filename = (string) $chief->photo;
+app/Http/Controllers/Admin/OfficeChiefController.php-523-                            'full_name' => $request->get(
+app/Http/Controllers/Admin/OfficeChiefController.php-524-                                'full_name_' . $language->language_code
+app/Http/Controllers/Admin/OfficeChiefController.php-525-                            ),
+app/Http/Controllers/Admin/OfficeChiefController.php-526-                            'language_id' => $language->id,
+app/Http/Controllers/Admin/OfficeChiefController.php-527-                            'chief_id' => $staff->id,
+app/Http/Controllers/Admin/OfficeChiefController.php-528-                        ]);
+app/Http/Controllers/Admin/OfficeChiefController.php-529-                    }
+app/Http/Controllers/Admin/OfficeChiefController.php-530-                }
+app/Http/Controllers/Admin/OfficeChiefController.php-531-            });
+app/Http/Controllers/Admin/OfficeChiefController.php-532-
+app/Http/Controllers/Admin/OfficeChiefController.php-533-            if ($photoStudioToken) {
+app/Http/Controllers/Admin/OfficeChiefController.php-534-                try {
+app/Http/Controllers/Admin/OfficeChiefController.php:535:                    $photoStudio->completeAcceptedPreview(
+app/Http/Controllers/Admin/OfficeChiefController.php-536-                        'office_chief',
+app/Http/Controllers/Admin/OfficeChiefController.php-537-                        (string) $photoStudioToken,
+app/Http/Controllers/Admin/OfficeChiefController.php-538-                        $authUser->id
+app/Http/Controllers/Admin/OfficeChiefController.php-539-                    );
+app/Http/Controllers/Admin/OfficeChiefController.php-540-                } catch (Throwable $cleanupException) {
+app/Http/Controllers/Admin/OfficeChiefController.php-541-                    report($cleanupException);
+app/Http/Controllers/Admin/OfficeChiefController.php-542-                }
+app/Http/Controllers/Admin/OfficeChiefController.php-543-            }
+app/Http/Controllers/Admin/OfficeChiefController.php-544-
+app/Http/Controllers/Admin/OfficeChiefController.php-545-            // Keep the previous photo file for the future one-time enhancement process.
+app/Http/Controllers/Admin/OfficeChiefController.php-546-
+app/Http/Controllers/Admin/OfficeChiefController.php-547-            return Redirect::route('admin.office_chiefs')
+app/Http/Controllers/Admin/OfficeChiefController.php-548-                ->with('type', 'success')
+app/Http/Controllers/Admin/OfficeChiefController.php-549-                ->with('message', 'Chief has been Updated Successfully!!');
+app/Http/Controllers/Admin/OfficeChiefController.php-550-        } catch (Throwable $exception) {
+app/Http/Controllers/Admin/OfficeChiefController.php-551-            if ($newPhotoPath && is_file($newPhotoPath)) {
+app/Http/Controllers/Admin/OfficeChiefController.php-552-                @unlink($newPhotoPath);
+app/Http/Controllers/Admin/OfficeChiefController.php-553-            }
 --
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-170-            ], 422);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-171-        }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-172-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-173-        $oldPending = $this->pendingPreview($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-174-        $newToken = null;
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-175-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-176-        try {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-177-            $framing = $type === 'home_officer'
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-178-                ? 'head_neck'
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-179-                : 'full';
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-180-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-181-            $profile = $type === 'office_chief'
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-182-                ? 'office_chief'
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-183-                : 'standard';
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-184-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536:185:            $newToken = $studio->createPreview(
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-186-                $upload,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-187-                $framing,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-188-                $profile
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-189-            );
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-190-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-191-            $studio->getPreviewPath($newToken);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-192-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-193-            Session::put($this->sessionKey($type), [
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-194-                'token' => $newToken,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-195-                'user_id' => (int) $user->id,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-196-                'created_at' => time(),
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-197-            ]);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-198-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-199-            if ($oldPending && $oldPending['token'] !== $newToken) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-200-                $studio->delete($oldPending['token']);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-201-            }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-202-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-203-            return response()->json([
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-204-                'status' => 'success',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-205-                'token' => $newToken,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536:206:                'preview_url' => route('admin.photo-studio.preview', [
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-207-                    'type' => $type,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-208-                    'token' => $newToken,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-209-                ]),
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-210-                'expires_in' => self::PREVIEW_LIFETIME,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-211-            ]);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-212-        } catch (Throwable $exception) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-213-            if ($newToken) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-214-                $studio->delete($newToken);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-215-            }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-216-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-217-            report($exception);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-218-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-219-            $faceNotDetectedMessage = "No human face detected. Please upload a valid photo.";
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-220-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-221-            return response()->json([
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-222-                'status' => 'error',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-223-                'message' => $exception->getMessage() === $faceNotDetectedMessage
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-224-                    ? $faceNotDetectedMessage
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-225-                    : 'Photo processing failed. Please try another photo.',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-226-            ], 422);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-227-        }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-228-    }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-229-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-230-    /**
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-231-     * Display a preview only to the Admin session that created it.
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-232-     */
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-233-    public function showPreview(
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-234-        string $type,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-235-        string $token,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-236-        PhotoStudioService $studio
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-237-    ): BinaryFileResponse {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-238-        $this->authorizePhotoStudio($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-239-        $this->sessionKey($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-240-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-framing-20261116-153536-241-        $pending = $this->pendingPreview($type);
+app/Http/Controllers/Admin/HomeController.php-379-                    // dd(0);
+app/Http/Controllers/Admin/HomeController.php-380-                    if ($isFlashBox && $flashBoardAutoFitToken) {
+app/Http/Controllers/Admin/HomeController.php-381-                        $this->deleteFlashBoardImageIfUnused(
+app/Http/Controllers/Admin/HomeController.php-382-                            'uploads/ckfiles/flash/' . $flashBoardAutoFitToken . '.jpg'
+app/Http/Controllers/Admin/HomeController.php-383-                        );
+app/Http/Controllers/Admin/HomeController.php-384-                    }
+app/Http/Controllers/Admin/HomeController.php-385-                    $message = 'Home with url <b>' . $homeUrl . '</b> is already exist';
+app/Http/Controllers/Admin/HomeController.php-386-                    return Redirect::back()->withInput()
+app/Http/Controllers/Admin/HomeController.php-387-                        ->with('type', 'error')
+app/Http/Controllers/Admin/HomeController.php-388-                        ->with('message', $message);
+app/Http/Controllers/Admin/HomeController.php-389-                } else {
+app/Http/Controllers/Admin/HomeController.php-390-                    $imageFile = $isFlashBox ? null : ($photoToken
+app/Http/Controllers/Admin/HomeController.php:391:                        ? $photoStudio->getAcceptedUpload('home_officer', $photoToken, (int) Auth::id())
+app/Http/Controllers/Admin/HomeController.php-392-                        : $request->file('attachment'));
+app/Http/Controllers/Admin/HomeController.php-393-                    $destinationPath  = 'uploads/pages/';
+app/Http/Controllers/Admin/HomeController.php-394-                    $rEFileTypes      = "/^\.(jpg|jpeg|gif|png){1}$/i";
+app/Http/Controllers/Admin/HomeController.php-395-                    $maximum_filesize = 5 * 1024 * 1024;
+app/Http/Controllers/Admin/HomeController.php-396-
+app/Http/Controllers/Admin/HomeController.php-397-                    if ($imageFile) {
+app/Http/Controllers/Admin/HomeController.php-398-                        $filename       = $imageFile->getClientOriginalName();
+app/Http/Controllers/Admin/HomeController.php-399-                        $extension      = strrchr($filename, '.');
+app/Http/Controllers/Admin/HomeController.php-400-                        $size           = $imageFile->getSize();
+app/Http/Controllers/Admin/HomeController.php-401-                        $new_image_name = "pages" . "_" . time();
+app/Http/Controllers/Admin/HomeController.php-402-
+app/Http/Controllers/Admin/HomeController.php-403-                        if ($size <= $maximum_filesize && preg_match($rEFileTypes, $extension)) {
+app/Http/Controllers/Admin/HomeController.php-404-                            $attachment = $imageFile->move($destinationPath, $new_image_name . $extension);
+app/Http/Controllers/Admin/HomeController.php-405-                        } else if (preg_match($rEFileTypes, $extension) == false) {
+app/Http/Controllers/Admin/HomeController.php-406-                            Session::flash('attachment-error', 'Warning : Invalid Image File!');
+app/Http/Controllers/Admin/HomeController.php-407-                        } else if ($size > $maximum_filesize) {
+app/Http/Controllers/Admin/HomeController.php-408-                            Session::flash('attachment-error', "  Warning : The attachment is not uploaded. It shouldn't be more than 1MB!");
+app/Http/Controllers/Admin/HomeController.php-409-                        }
 --
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-68-            !preg_match('/^[a-f0-9]{48}$/', $pending['token']) ||
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-69-            (int) $pending['user_id'] !== (int) $user->id ||
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-70-            !is_numeric($pending['created_at']) ||
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-71-            (time() - (int) $pending['created_at']) > self::PREVIEW_LIFETIME ||
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-72-            (int) $pending['created_at'] > time()
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-73-        ) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-74-            return null;
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-75-        }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-76-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-77-        return $pending;
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-78-    }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-79-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-80-    /**
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-81-     * Generate a private AI preview for Staff or Office Chief.
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-82-     */
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123:83:    public function createPreview(Request $request, string $type, PhotoStudioService $studio)
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-84-    {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-85-        $user = $this->authorizePhotoStudio($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-86-        $this->sessionKey($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-87-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-88-        $rules = $type === 'office_chief'
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-89-            ? [
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-90-                'attachment' => 'nullable|file|mimes:jpg,jpeg,png|max:1024',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-91-                'existing_photo_id' => 'nullable|integer|required_without:attachment',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-92-            ]
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-93-            : [
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-94-                'attachment' => 'required|file|mimes:jpg,jpeg,png|max:1024',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-95-            ];
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-96-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-97-        $validator = Validator::make($request->all(), $rules);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-98-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-99-        if ($validator->fails()) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-100-            return response()->json([
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-101-                'status' => 'error',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-102-                'message' => $validator->errors()->first(),
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-103-            ], 422);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-104-        }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-105-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-106-        $upload = $request->file('attachment');
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-107-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-108-        if ($type === 'office_chief' && !$upload) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-109-            $chief = OfficeChief::findOrFail((int) $request->input('existing_photo_id'));
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-110-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-111-            if (
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-112-                (int) $user->user_type_id === 12 &&
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-113-                (int) $chief->office_id !== (int) $user->office_id
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-114-            ) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-115-                abort(403);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-116-            }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-117-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-118-            $filename = (string) $chief->photo;
+app/Http/Controllers/Admin/HomeController.php-468-                                'language_id'            => $language->id,
+app/Http/Controllers/Admin/HomeController.php-469-                                'home_heading'           => $request->get('home_heading_' . $language->id),
+app/Http/Controllers/Admin/HomeController.php-470-                                'officer_name'            => trim($request->get('officer_name_' . $language->id)),
+app/Http/Controllers/Admin/HomeController.php-471-                                'home_description'       => $request->get('home_description_' . $language->id),
+app/Http/Controllers/Admin/HomeController.php-472-                                'home_page_title'        => $request->get('home_page_title_' . $language->id),
+app/Http/Controllers/Admin/HomeController.php-473-                                'created_at'             => date("Y-m-d H:i:s"),
+app/Http/Controllers/Admin/HomeController.php-474-                                'updated_at'             => date("Y-m-d H:i:s"),
+app/Http/Controllers/Admin/HomeController.php-475-                            ];
+app/Http/Controllers/Admin/HomeController.php-476-                        }
+app/Http/Controllers/Admin/HomeController.php-477-                        DB::table('home_detail')->insert($insertArray);
+app/Http/Controllers/Admin/HomeController.php-478-
+app/Http/Controllers/Admin/HomeController.php-479-                        if ($photoToken) {
+app/Http/Controllers/Admin/HomeController.php:480:                            $photoStudio->completeAcceptedPreview(
+app/Http/Controllers/Admin/HomeController.php-481-                                'home_officer',
+app/Http/Controllers/Admin/HomeController.php-482-                                $photoToken,
+app/Http/Controllers/Admin/HomeController.php-483-                                (int) Auth::id()
+app/Http/Controllers/Admin/HomeController.php-484-                            );
+app/Http/Controllers/Admin/HomeController.php-485-                        }
+app/Http/Controllers/Admin/HomeController.php-486-
+app/Http/Controllers/Admin/HomeController.php-487-                        if ($flashBoardAutoFitToken) {
+app/Http/Controllers/Admin/HomeController.php-488-                            $flashBoardPreview->clearAccepted($flashBoardAutoFitToken);
+app/Http/Controllers/Admin/HomeController.php-489-                        }
+app/Http/Controllers/Admin/HomeController.php-490-
+app/Http/Controllers/Admin/HomeController.php-491-                        $this->syncChatbotOffice((int) $objectHome->office_id);
+app/Http/Controllers/Admin/HomeController.php-492-
+app/Http/Controllers/Admin/HomeController.php-493-                        return Redirect::route('admin.homes')
+app/Http/Controllers/Admin/HomeController.php-494-                            ->with('type', 'success')
+app/Http/Controllers/Admin/HomeController.php-495-                            ->with('message', 'Home content with heading "' . $request->get('home_heading_' . $language->id) . '" is added successfully.');
+app/Http/Controllers/Admin/HomeController.php-496-                    }
+app/Http/Controllers/Admin/HomeController.php-497-                }
+app/Http/Controllers/Admin/HomeController.php-498-            }
 --
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-170-            ], 422);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-171-        }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-172-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-173-        $oldPending = $this->pendingPreview($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-174-        $newToken = null;
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-175-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-176-        try {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-177-            $framing = $type === 'home_officer'
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-178-                ? 'head_neck'
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-179-                : 'full';
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-180-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-181-            $profile = $type === 'office_chief'
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-182-                ? 'office_chief'
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-183-                : 'standard';
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-184-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123:185:            $newToken = $studio->createPreview(
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-186-                $upload,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-187-                $framing,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-188-                $profile
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-189-            );
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-190-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-191-            $studio->getPreviewPath($newToken);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-192-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-193-            Session::put($this->sessionKey($type), [
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-194-                'token' => $newToken,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-195-                'user_id' => (int) $user->id,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-196-                'created_at' => time(),
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-197-            ]);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-198-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-199-            if ($oldPending && $oldPending['token'] !== $newToken) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-200-                $studio->delete($oldPending['token']);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-201-            }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-202-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-203-            return response()->json([
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-204-                'status' => 'success',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-205-                'token' => $newToken,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123:206:                'preview_url' => route('admin.photo-studio.preview', [
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-207-                    'type' => $type,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-208-                    'token' => $newToken,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-209-                ]),
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-210-                'expires_in' => self::PREVIEW_LIFETIME,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-211-            ]);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-212-        } catch (Throwable $exception) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-213-            if ($newToken) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-214-                $studio->delete($newToken);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-215-            }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-216-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-217-            report($exception);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-218-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-219-            return response()->json([
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-220-                'status' => 'error',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-221-                'message' => 'Photo processing failed. Please try another photo.',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-222-            ], 422);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-223-        }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-224-    }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-225-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-226-    /**
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-227-     * Display a preview only to the Admin session that created it.
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-228-     */
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-229-    public function showPreview(
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-230-        string $type,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-231-        string $token,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-232-        PhotoStudioService $studio
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-233-    ): BinaryFileResponse {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-234-        $this->authorizePhotoStudio($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-235-        $this->sessionKey($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-236-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-237-        $pending = $this->pendingPreview($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-238-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-239-        abort_unless(
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-240-            $pending && hash_equals($pending['token'], $token),
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-face-20261116-152123-241-            404
+app/Http/Controllers/Admin/HomeController.php-784-                        $this->deleteFlashBoardImageIfUnused(
+app/Http/Controllers/Admin/HomeController.php-785-                            'uploads/ckfiles/flash/' . $flashBoardAutoFitToken . '.jpg'
+app/Http/Controllers/Admin/HomeController.php-786-                        );
+app/Http/Controllers/Admin/HomeController.php-787-                    }
+app/Http/Controllers/Admin/HomeController.php-788-                    $message = 'Home with url <b>' . $homeUrl . '</b> is already exist';
+app/Http/Controllers/Admin/HomeController.php-789-                    return Redirect::back()->withInput()
+app/Http/Controllers/Admin/HomeController.php-790-                        ->with('type', 'error')
+app/Http/Controllers/Admin/HomeController.php-791-                        ->with('message', $message);
+app/Http/Controllers/Admin/HomeController.php-792-                } else {
+app/Http/Controllers/Admin/HomeController.php-793-                    $logo = null;
+app/Http/Controllers/Admin/HomeController.php-794-                    if (!$isFlashBox) {
+app/Http/Controllers/Admin/HomeController.php-795-                    $imageFile = $photoToken
+app/Http/Controllers/Admin/HomeController.php:796:                        ? $photoStudio->getAcceptedUpload('home_officer', $photoToken, (int) Auth::id())
+app/Http/Controllers/Admin/HomeController.php-797-                        : $request->file('attachment');
+app/Http/Controllers/Admin/HomeController.php-798-                    $destinationPath  = 'uploads/pages/';
+app/Http/Controllers/Admin/HomeController.php-799-                    $rEFileTypes      = "/^\.(jpg|jpeg|gif|png){1}$/i";
+app/Http/Controllers/Admin/HomeController.php-800-                    $maximum_filesize = 5 * 1024 * 1024;
+app/Http/Controllers/Admin/HomeController.php-801-
+app/Http/Controllers/Admin/HomeController.php-802-                    if ($imageFile) {
+app/Http/Controllers/Admin/HomeController.php-803-                        $filename       = $imageFile->getClientOriginalName();
+app/Http/Controllers/Admin/HomeController.php-804-                        $extension      = strrchr($filename, '.');
+app/Http/Controllers/Admin/HomeController.php-805-                        $size           = $imageFile->getSize();
+app/Http/Controllers/Admin/HomeController.php-806-                        $new_image_name = "pages_" . date("YmdHis") . "_" . bin2hex(random_bytes(6));
+app/Http/Controllers/Admin/HomeController.php-807-
+app/Http/Controllers/Admin/HomeController.php-808-                        if ($size <= $maximum_filesize && preg_match($rEFileTypes, $extension)) {
+app/Http/Controllers/Admin/HomeController.php-809-                            $attachment = $imageFile->move($destinationPath, $new_image_name . $extension);
+app/Http/Controllers/Admin/HomeController.php-810-                        } else if (preg_match($rEFileTypes, $extension) == false) {
+app/Http/Controllers/Admin/HomeController.php-811-                            Session::flash('attachment-error', 'Warning : Invalid Image File!');
+app/Http/Controllers/Admin/HomeController.php-812-                        } else if ($size > $maximum_filesize) {
+app/Http/Controllers/Admin/HomeController.php-813-                            Session::flash('attachment-error', "  Warning : The attachment is not uploaded. It shouldn't be more than 1MB!");
+app/Http/Controllers/Admin/HomeController.php-814-                        }
 --
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-61-                !preg_match('/^general-information(?:-[0-9]+)?$/', (string) $home->home_url) ||
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-62-                (int) $home->office_id !== (int) Auth::user()->office_id ||
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-63-                !UserAccessControlModel::getAccessUpdateByModuleAndUserMapId(1, Auth::id())
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-64-            ) {
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-65-                abort(403);
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-66-            }
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-67-        } elseif (!UserAccessControlModel::getAccessAddByModuleAndUserMapId(1, Auth::id())) {
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-68-            abort(403);
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-69-        }
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-70-
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-71-        $sourcePath = $validator->resolveCoverPath((string) $request->input('data_1', ''));
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-72-        $result = $previewService->create($sourcePath);
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-73-
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-74-        return response()->json([
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-75-            'token' => $result['token'],
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207:76:            'preview_ur' => route('admin.flash-board.autofit.image', ['token' => $result['token']]),
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-77-            'width' => $result['dimensions']['width'],
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-78-            'height' => $result['dimensions']['height'],
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-79-        ]);
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-80-    }
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-81-
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-82-    public function showFlashBoardAutoFitPreview(
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-83-        string $token,
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-84-        FlashBoardPreviewService $previewService
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-85-    ) {
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-86-        $path = $previewService->assertPending($token);
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-87-
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-88-        return response()->file($path, [
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-89-            'Content-Type' => 'image/jpeg',
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-90-            'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-91-            'X-Content-Type-Options' => 'nosniff',
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-92-        ]);
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-93-    }
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-94-
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-95-    public function rejectFlashBoardAutoFitPreview(
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-96-        FlashBoardPreviewService $previewService
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-97-    ) {
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-98-        $previewService->reject();
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-99-
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-100-        return response()->json(['success' => true]);
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-101-    }
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-102-
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-103-
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-104-    /**
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-105-     * Commit an explicitly accepted Flash Board Auto-Fit preview to public storage.
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-106-     * The source image is archived privately before the generated image is published.
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-107-     */
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-108-    private function prepareFlashBoardAutoFit(
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-109-        Request $request,
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-110-        FlashBoxFileValidator $validator,
-app/Http/Controllers/Admin/HomeController.php.bak-is-deleted-20261203-185207-111-        FlashBoardPreviewService $previewService
+app/Http/Controllers/Admin/HomeController.php-884-                                ];
+app/Http/Controllers/Admin/HomeController.php-885-                            }
+app/Http/Controllers/Admin/HomeController.php-886-                        }
+app/Http/Controllers/Admin/HomeController.php-887-                        if (count($insertArray) > 0) {
+app/Http/Controllers/Admin/HomeController.php-888-                            DB::table('home_detail')->insert($insertArray);
+app/Http/Controllers/Admin/HomeController.php-889-                        }
+app/Http/Controllers/Admin/HomeController.php-890-                    }
+app/Http/Controllers/Admin/HomeController.php-891-                    // return Redirect::route('admin.homes')
+app/Http/Controllers/Admin/HomeController.php-892-                    //     ->with('type', 'success')
+app/Http/Controllers/Admin/HomeController.php-893-                    //     ->with('message', 'Home content with heading "' . $request->get('home_heading_' . $language->id) . '" is updated successfully.');
+app/Http/Controllers/Admin/HomeController.php-894-
+app/Http/Controllers/Admin/HomeController.php-895-                    if ($photoToken) {
+app/Http/Controllers/Admin/HomeController.php:896:                        $photoStudio->completeAcceptedPreview(
+app/Http/Controllers/Admin/HomeController.php-897-                            'home_officer',
+app/Http/Controllers/Admin/HomeController.php-898-                            $photoToken,
+app/Http/Controllers/Admin/HomeController.php-899-                            (int) Auth::id()
+app/Http/Controllers/Admin/HomeController.php-900-                        );
+app/Http/Controllers/Admin/HomeController.php-901-                    }
+app/Http/Controllers/Admin/HomeController.php-902-
+app/Http/Controllers/Admin/HomeController.php-903-                    if ($flashBoardAutoFitToken) {
+app/Http/Controllers/Admin/HomeController.php-904-                        $flashBoardPreview->clearAccepted($flashBoardAutoFitToken);
+app/Http/Controllers/Admin/HomeController.php-905-                    }
+app/Http/Controllers/Admin/HomeController.php-906-
+app/Http/Controllers/Admin/HomeController.php-907-                    if ($isFlashBox && $oldFlashBoardCover !== trim((string) $objectHome->data_1)) {
+app/Http/Controllers/Admin/HomeController.php-908-                        $this->deleteFlashBoardImageIfUnused($oldFlashBoardCover);
+app/Http/Controllers/Admin/HomeController.php-909-                    }
+app/Http/Controllers/Admin/HomeController.php-910-
+app/Http/Controllers/Admin/HomeController.php-911-                    $this->syncChatbotOffice((int) $objectHome->office_id);
+app/Http/Controllers/Admin/HomeController.php-912-
+app/Http/Controllers/Admin/HomeController.php-913-                    $redirect = $isFlashBox
+app/Http/Controllers/Admin/HomeController.php-914-                        ? Redirect::to('/admin/home/edit/' . $objectHome->id)
 --
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-68-            !preg_match('/^[a-f0-9]{48}$/', $pending['token']) ||
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-69-            (int) $pending['user_id'] !== (int) $user->id ||
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-70-            !is_numeric($pending['created_at']) ||
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-71-            (time() - (int) $pending['created_at']) > self::PREVIEW_LIFETIME ||
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-72-            (int) $pending['created_at'] > time()
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-73-        ) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-74-            return null;
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-75-        }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-76-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-77-        return $pending;
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-78-    }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-79-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-80-    /**
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-81-     * Generate a private AI preview for Staff or Office Chief.
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-82-     */
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141:83:    public function createPreview(Request $request, string $type, PhotoStudioService $studio)
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-84-    {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-85-        $user = $this->authorizePhotoStudio($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-86-        $this->sessionKey($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-87-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-88-        $rules = $type === 'office_chief'
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-89-            ? [
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-90-                'attachment' => 'nullable|file|mimes:jpg,jpeg,png|max:1024',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-91-                'existing_photo_id' => 'nullable|integer|required_without:attachment',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-92-            ]
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-93-            : [
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-94-                'attachment' => 'required|file|mimes:jpg,jpeg,png|max:1024',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-95-            ];
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-96-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-97-        $validator = Validator::make($request->all(), $rules);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-98-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-99-        if ($validator->fails()) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-100-            return response()->json([
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-101-                'status' => 'error',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-102-                'message' => $validator->errors()->first(),
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-103-            ], 422);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-104-        }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-105-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-106-        $upload = $request->file('attachment');
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-107-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-108-        if ($type === 'office_chief' && !$upload) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-109-            $chief = OfficeChief::findOrFail((int) $request->input('existing_photo_id'));
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-110-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-111-            if (
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-112-                (int) $user->user_type_id === 12 &&
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-113-                (int) $chief->office_id !== (int) $user->office_id
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-114-            ) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-115-                abort(403);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-116-            }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-117-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-118-            $filename = (string) $chief->photo;
+app/Http/Controllers/Admin/StaffController.php-274-            $rules['contact_number_' . $code] = ['required', 'regex:/^[0-9]+$/', 'max:100'];
+app/Http/Controllers/Admin/StaffController.php-275-            $rules['remark_' . $code] = 'nullable|string|max:111';
+app/Http/Controllers/Admin/StaffController.php-276-        }
+app/Http/Controllers/Admin/StaffController.php-277-
+app/Http/Controllers/Admin/StaffController.php-278-        $request->validate($rules);
+app/Http/Controllers/Admin/StaffController.php-279-
+app/Http/Controllers/Admin/StaffController.php-280-        $photoToken = trim((string) $request->input('photo_studio_token', ''));
+app/Http/Controllers/Admin/StaffController.php-281-        $newPhotoPath = null;
+app/Http/Controllers/Admin/StaffController.php-282-        $photoName = null;
+app/Http/Controllers/Admin/StaffController.php-283-
+app/Http/Controllers/Admin/StaffController.php-284-        try {
+app/Http/Controllers/Admin/StaffController.php-285-            if ($photoToken !== '') {
+app/Http/Controllers/Admin/StaffController.php:286:                $imageFile = $photoStudio->getAcceptedUpload('staff', $photoToken, (int) $user->id);
+app/Http/Controllers/Admin/StaffController.php-287-                $extension = strtolower($imageFile->getClientOriginalExtension());
+app/Http/Controllers/Admin/StaffController.php-288-
+app/Http/Controllers/Admin/StaffController.php-289-                if (!in_array($extension, ['jpg', 'jpeg', 'png'], true)) {
+app/Http/Controllers/Admin/StaffController.php-290-                    throw new \RuntimeException('Only JPEG and PNG photos are supported.');
+app/Http/Controllers/Admin/StaffController.php-291-                }
+app/Http/Controllers/Admin/StaffController.php-292-
+app/Http/Controllers/Admin/StaffController.php-293-                $photoName = 'staff_' . time() . '_' . $user->office_id . '_' .
+app/Http/Controllers/Admin/StaffController.php-294-                    $user->id . '_' . bin2hex(random_bytes(8)) . '.' . $extension;
+app/Http/Controllers/Admin/StaffController.php-295-
+app/Http/Controllers/Admin/StaffController.php-296-                $newPhotoPath = $this->storeNormalizedStaffPhoto(
+app/Http/Controllers/Admin/StaffController.php-297-                    $imageFile,
+app/Http/Controllers/Admin/StaffController.php-298-                    public_path('uploads/staffs'),
+app/Http/Controllers/Admin/StaffController.php-299-                    $photoName
+app/Http/Controllers/Admin/StaffController.php-300-                );
+app/Http/Controllers/Admin/StaffController.php-301-            }
+app/Http/Controllers/Admin/StaffController.php-302-
+app/Http/Controllers/Admin/StaffController.php-303-            DB::transaction(function () use ($request, $languages, $user, $photoName) {
+app/Http/Controllers/Admin/StaffController.php-304-                $staff = new Staff();
 --
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-170-            ], 422);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-171-        }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-172-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-173-        $oldPending = $this->pendingPreview($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-174-        $newToken = null;
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-175-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-176-        try {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-177-            $framing = $type === 'home_officer'
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-178-                ? 'head_neck'
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-179-                : 'full';
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-180-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-181-            $profile = $type === 'office_chief'
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-182-                ? 'office_chief'
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-183-                : 'standard';
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-184-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141:185:            $newToken = $studio->createPreview(
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-186-                $upload,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-187-                $framing,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-188-                $profile
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-189-            );
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-190-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-191-            $studio->getPreviewPath($newToken);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-192-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-193-            Session::put($this->sessionKey($type), [
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-194-                'token' => $newToken,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-195-                'user_id' => (int) $user->id,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-196-                'created_at' => time(),
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-197-            ]);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-198-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-199-            if ($oldPending && $oldPending['token'] !== $newToken) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-200-                $studio->delete($oldPending['token']);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-201-            }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-202-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-203-            return response()->json([
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-204-                'status' => 'success',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-205-                'token' => $newToken,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141:206:                'preview_url' => route('admin.photo-studio.preview', [
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-207-                    'type' => $type,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-208-                    'token' => $newToken,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-209-                ]),
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-210-                'expires_in' => self::PREVIEW_LIFETIME,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-211-            ]);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-212-        } catch (Throwable $exception) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-213-            if ($newToken) {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-214-                $studio->delete($newToken);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-215-            }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-216-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-217-            report($exception);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-218-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-219-            return response()->json([
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-220-                'status' => 'error',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-221-                'message' => 'Photo processing failed. Please try another photo.',
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-222-            ], 422);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-223-        }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-224-    }
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-225-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-226-    /**
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-227-     * Display a preview only to the Admin session that created it.
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-228-     */
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-229-    public function showPreview(
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-230-        string $type,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-231-        string $token,
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-232-        PhotoStudioService $studio
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-233-    ): BinaryFileResponse {
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-234-        $this->authorizePhotoStudio($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-235-        $this->sessionKey($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-236-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-237-        $pending = $this->pendingPreview($type);
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-238-
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-239-        abort_unless(
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-240-            $pending && hash_equals($pending['token'], $token),
-app/Http/Controllers/Admin/PhotoStudioController.php.bak-download-20261116-150141-241-            404
+app/Http/Controllers/Admin/StaffController.php-321-                    StaffDetails::create([
+app/Http/Controllers/Admin/StaffController.php-322-                        'staff_id' => $staff->id,
+app/Http/Controllers/Admin/StaffController.php-323-                        'language_id' => $language->id,
+app/Http/Controllers/Admin/StaffController.php-324-                        'full_name' => $request->input('full_name_' . $code),
+app/Http/Controllers/Admin/StaffController.php-325-                        'contact_number' => $request->input('contact_number_' . $code),
+app/Http/Controllers/Admin/StaffController.php-326-                        'remarks' => $request->input('remark_' . $code),
+app/Http/Controllers/Admin/StaffController.php-327-                    ]);
+app/Http/Controllers/Admin/StaffController.php-328-                }
+app/Http/Controllers/Admin/StaffController.php-329-            });
+app/Http/Controllers/Admin/StaffController.php-330-
+app/Http/Controllers/Admin/StaffController.php-331-            if ($photoToken !== '') {
+app/Http/Controllers/Admin/StaffController.php-332-                try {
+app/Http/Controllers/Admin/StaffController.php:333:                    $photoStudio->completeAcceptedPreview('staff', $photoToken, (int) $user->id);
+app/Http/Controllers/Admin/StaffController.php-334-                } catch (Throwable $cleanupException) {
+app/Http/Controllers/Admin/StaffController.php-335-                    report($cleanupException);
+app/Http/Controllers/Admin/StaffController.php-336-                }
+app/Http/Controllers/Admin/StaffController.php-337-            }
+app/Http/Controllers/Admin/StaffController.php-338-
+app/Http/Controllers/Admin/StaffController.php-339-            return Redirect::route('admin.staffs')
+app/Http/Controllers/Admin/StaffController.php-340-                ->with('type', 'success')
+app/Http/Controllers/Admin/StaffController.php-341-                ->with('message', 'Staff has been created successfully.');
+app/Http/Controllers/Admin/StaffController.php-342-        } catch (Throwable $exception) {
+app/Http/Controllers/Admin/StaffController.php-343-            if ($newPhotoPath && is_file($newPhotoPath)) {
+app/Http/Controllers/Admin/StaffController.php-344-                @unlink($newPhotoPath);
+app/Http/Controllers/Admin/StaffController.php-345-            }
+app/Http/Controllers/Admin/StaffController.php-346-
+app/Http/Controllers/Admin/StaffController.php-347-            report($exception);
+app/Http/Controllers/Admin/StaffController.php-348-
+app/Http/Controllers/Admin/StaffController.php-349-            return Redirect::back()
+app/Http/Controllers/Admin/StaffController.php-350-                ->withInput()
+app/Http/Controllers/Admin/StaffController.php-351-                ->with('type', 'error')
+--
+app/Http/Controllers/Admin/StaffController.php-432-            $rules['remark_' . $code] = 'nullable|string|max:111';
+app/Http/Controllers/Admin/StaffController.php-433-        }
+app/Http/Controllers/Admin/StaffController.php-434-
+app/Http/Controllers/Admin/StaffController.php-435-        $request->validate($rules);
+app/Http/Controllers/Admin/StaffController.php-436-
+app/Http/Controllers/Admin/StaffController.php-437-        $photoDeleted = $request->input('photo_deleted') === '1';
+app/Http/Controllers/Admin/StaffController.php-438-        $photoToken = $photoDeleted ? '' : trim((string) $request->input('photo_studio_token', ''));
+app/Http/Controllers/Admin/StaffController.php-439-        $newPhotoPath = null;
+app/Http/Controllers/Admin/StaffController.php-440-        $photoName = null;
+app/Http/Controllers/Admin/StaffController.php-441-
+app/Http/Controllers/Admin/StaffController.php-442-        try {
+app/Http/Controllers/Admin/StaffController.php-443-            if ($photoToken !== '') {
+app/Http/Controllers/Admin/StaffController.php:444:                $imageFile = $photoStudio->getAcceptedUpload(
+app/Http/Controllers/Admin/StaffController.php-445-                    'staff',
+app/Http/Controllers/Admin/StaffController.php-446-                    $photoToken,
+app/Http/Controllers/Admin/StaffController.php-447-                    (int) $user->id
+app/Http/Controllers/Admin/StaffController.php-448-                );
+app/Http/Controllers/Admin/StaffController.php-449-
+app/Http/Controllers/Admin/StaffController.php-450-                $extension = strtolower($imageFile->getClientOriginalExtension());
+app/Http/Controllers/Admin/StaffController.php-451-
+app/Http/Controllers/Admin/StaffController.php-452-                if (!in_array($extension, ['jpg', 'jpeg', 'png'], true)) {
+app/Http/Controllers/Admin/StaffController.php-453-                    throw new \RuntimeException('Only JPEG and PNG photos are supported.');
+app/Http/Controllers/Admin/StaffController.php-454-                }
+app/Http/Controllers/Admin/StaffController.php-455-
+app/Http/Controllers/Admin/StaffController.php-456-                $photoName = 'staff_' . time() . '_' . $user->office_id . '_' .
+app/Http/Controllers/Admin/StaffController.php-457-                    $staff->id . '_' . bin2hex(random_bytes(8)) . '.' . $extension;
+app/Http/Controllers/Admin/StaffController.php-458-
+app/Http/Controllers/Admin/StaffController.php-459-                $newPhotoPath = $this->storeNormalizedStaffPhoto(
+app/Http/Controllers/Admin/StaffController.php-460-                    $imageFile,
+app/Http/Controllers/Admin/StaffController.php-461-                    public_path('uploads/staffs'),
+app/Http/Controllers/Admin/StaffController.php-462-                    $photoName
+--
+app/Http/Controllers/Admin/StaffController.php-487-                        ],
+app/Http/Controllers/Admin/StaffController.php-488-                        [
+app/Http/Controllers/Admin/StaffController.php-489-                            'full_name' => $request->input('full_name_' . $code),
+app/Http/Controllers/Admin/StaffController.php-490-                            'contact_number' => $request->input('contact_number_' . $code),
+app/Http/Controllers/Admin/StaffController.php-491-                            'remarks' => $request->input('remark_' . $code),
+app/Http/Controllers/Admin/StaffController.php-492-                        ]
+app/Http/Controllers/Admin/StaffController.php-493-                    );
+app/Http/Controllers/Admin/StaffController.php-494-                }
+app/Http/Controllers/Admin/StaffController.php-495-            });
+app/Http/Controllers/Admin/StaffController.php-496-
+app/Http/Controllers/Admin/StaffController.php-497-            if ($photoToken !== '') {
+app/Http/Controllers/Admin/StaffController.php-498-                try {
+app/Http/Controllers/Admin/StaffController.php:499:                    $photoStudio->completeAcceptedPreview('staff', $photoToken, (int) $user->id);
+app/Http/Controllers/Admin/StaffController.php-500-                } catch (Throwable $cleanupException) {
+app/Http/Controllers/Admin/StaffController.php-501-                    report($cleanupException);
+app/Http/Controllers/Admin/StaffController.php-502-                }
+app/Http/Controllers/Admin/StaffController.php-503-            }
+app/Http/Controllers/Admin/StaffController.php-504-
+app/Http/Controllers/Admin/StaffController.php-505-            return Redirect::route('admin.staffs')
+app/Http/Controllers/Admin/StaffController.php-506-                ->with('type', 'success')
+app/Http/Controllers/Admin/StaffController.php-507-                ->with('message', 'Staff has been updated successfully.');
+app/Http/Controllers/Admin/StaffController.php-508-
+app/Http/Controllers/Admin/StaffController.php-509-        } catch (Throwable $exception) {
+app/Http/Controllers/Admin/StaffController.php-510-            if ($newPhotoPath && is_file($newPhotoPath)) {
+app/Http/Controllers/Admin/StaffController.php-511-                @unlink($newPhotoPath);
+app/Http/Controllers/Admin/StaffController.php-512-            }
+app/Http/Controllers/Admin/StaffController.php-513-
+app/Http/Controllers/Admin/StaffController.php-514-            report($exception);
+app/Http/Controllers/Admin/StaffController.php-515-
+app/Http/Controllers/Admin/StaffController.php-516-            return Redirect::back()
+app/Http/Controllers/Admin/StaffController.php-517-                ->withInput()
+
+===== PHOTO STUDIO TEST CONFIGURATION =====
+2:<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+3:         xsi:noNamespaceSchemaLocation="./vendor/phpunit/phpunit/phpunit.xsd"
+7:    <testsuites>
+8:        <testsuite name="Unit">
+10:        </testsuite>
+11:        <testsuite name="Feature">
+13:        </testsuite>
+14:    </testsuites>
+31:</phpunit>
+tests/Unit/CircularAdminControllerAuthorizationTest.php
+tests/Unit/ExampleTest.php
+tests/Unit/RestrictAdminRolesTest.php
+tests/Unit/AccessListControllerAuthorizationTest.php
+tests/Feature/ChatbotQueueJobsTest.php
+tests/Feature/ChatbotKnowledgeControllerQueueTest.php
+tests/Feature/ChatbotKnowledgeIndexerTest.php
+tests/Feature/PasswordResetOtpTest.php
+tests/Feature/ChatbotInternalProviderAccessTest.php
+tests/Feature/PublicChatbotControllerTest.php
+tests/Feature/ContactEmailRoutingTest.php
+tests/Feature/CircularAdminManagementTest.php
+tests/Feature/UserAccountEmailTest.php
+tests/Feature/ExampleTest.php
+tests/Feature/OfficeProfileEmailSyncTest.php
+tests/Feature/ChatbotProviderTest.php
+tests/Feature/ChatbotDocumentExtractorTest.php
+tests/Feature/ChatbotWebsiteIndexerTest.php
 doradmin@dorweb:/var/www/dor$
