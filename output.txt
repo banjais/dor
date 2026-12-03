@@ -1,651 +1,2084 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor && {
-  echo "===== CONTROLLER: PREVIEW FLOW ====="
-  sed -n '100,320p' app/Http/Controllers/Admin/PhotoStudioController.php
+  echo "===== PYTHON PHOTO STUDIO REGRESSION TESTS ====="
+  sudo -u www-data env HOME=/var/www NUMBA_CACHE_DIR=/tmp/dor-numba-cache \
+    /opt/dor-photo-venv/bin/python -m unittest discover \
+    -s tests/PhotoStudio -p 'test_*.py' -v
 
   echo
-  echo "===== CONTROLLER: ACCEPTED PREVIEW SAVE FLOW ====="
-  grep -R -n -A 18 -B 12 "getAcceptedUpload\|completeAcceptedPreview" \
-    app/Http/Controllers --include='*.php'
+  echo "===== LARAVEL TEST SUITE ====="
+  php artisan test
 
   echo
-  echo "===== PHOTO STUDIO TEST CONFIGURATION ====="
-  grep -n -E "phpunit|testsuite|TestCase" phpunit.xml
-  find tests -maxdepth 3 -type f -name '*Test.php' | head -30
+  echo "===== JAVASCRIPT SYNTAX ====="
+  node --check public/assets/admin/js/photo-studio.js
+
+  echo
+  echo "===== PHP SYNTAX ====="
+  php -l app/Services/PhotoStudio/PhotoStudioService.php
+  php -l app/Http/Controllers/Admin/PhotoStudioController.php
+
+  echo
+  echo "===== PHOTO STUDIO DIFF CHECK ====="
+  git diff --check -- \
+    app/Services/PhotoStudio/PhotoStudioService.php \
+    app/Http/Controllers/Admin/PhotoStudioController.php \
+    public/assets/admin/js/photo-studio.js \
+    resources/views/admin/photo_studio/controls.blade.php
 }
-===== CONTROLLER: PREVIEW FLOW =====
-            (int) $pending['user_id'] !== (int) $user->id ||
-            !is_numeric($pending['created_at']) ||
-            (time() - (int) $pending['created_at']) > self::PREVIEW_LIFETIME ||
-            (int) $pending['created_at'] > time()
-        ) {
-            return null;
-        }
+===== PYTHON PHOTO STUDIO REGRESSION TESTS =====
+[sudo] password for doradmin:
+test_office_chief_enhancement_is_conservative (test_smart_framing.EnhancementTest.test_office_chief_enhancement_is_conservative) ... ok
+test_assessment_does_not_modify_original (test_smart_framing.QualityAssessmentTest.test_assessment_does_not_modify_original) ... ok
+test_blurred_photo_is_warning_not_automatic_rejection (test_smart_framing.QualityAssessmentTest.test_blurred_photo_is_warning_not_automatic_rejection) ... ok
+test_detailed_photo_is_good (test_smart_framing.QualityAssessmentTest.test_detailed_photo_is_good) ... ok
+test_small_dimensions_alone_do_not_make_photo_poor (test_smart_framing.QualityAssessmentTest.test_small_dimensions_alone_do_not_make_photo_poor) ... ok
+test_uniform_photo_is_poor_with_exact_warning (test_smart_framing.QualityAssessmentTest.test_uniform_photo_is_poor_with_exact_warning) ... ok
+test_empty_mask_uses_safe_fallback (test_smart_framing.SmartFramingTest.test_empty_mask_uses_safe_fallback) ... ok
+test_full_frame_mask_uses_safe_fallback (test_smart_framing.SmartFramingTest.test_full_frame_mask_uses_safe_fallback) ... ok
+test_original_image_is_not_modified (test_smart_framing.SmartFramingTest.test_original_image_is_not_modified) ... /var/www/dor/tests/PhotoStudio/test_smart_framing.py:64: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  self.assertEqual(list(original.getdata()), list(before.getdata()))
+ok
+test_rectangular_fallback_fills_square_without_blank_edges (test_smart_framing.SmartFramingTest.test_rectangular_fallback_fills_square_without_blank_edges) ... ok
+test_subject_is_enlarged_into_balanced_square (test_smart_framing.SmartFramingTest.test_subject_is_enlarged_into_balanced_square) ... ok
 
-        return $pending;
-    }
+----------------------------------------------------------------------
+Ran 11 tests in 0.815s
 
-    /**
-     * Generate a private AI preview for Staff or Office Chief.
-     */
-    public function createPreview(Request $request, string $type, PhotoStudioService $studio)
-    {
-        $this->sessionKey($type);
+OK
 
-        $operation = (string) $request->input('operation', 'add');
-        $recordId = $request->input('record_id', $request->input('existing_photo_id'));
-        $recordId = is_numeric($recordId) ? (int) $recordId : null;
-        $user = $this->authorizePhotoStudio($type, $operation, $recordId);
+===== LARAVEL TEST SUITE =====
 
-        $rules = [
-            'attachment' => 'nullable|file|mimes:jpg,jpeg,png|max:1024',
-            'existing_photo_id' => 'nullable|integer',
-            'record_id' => 'nullable|integer',
-            'operation' => 'required|in:add,update',
-        ];
+   WARN  Your XML configuration validates against a deprecated schema. Migrate your XML configuration using "--migrate-configuration"!
 
-        if ($operation === 'add') {
-            $rules['attachment'] = 'required|file|mimes:jpg,jpeg,png|max:1024';
-        } else {
-            $rules['existing_photo_id'] = 'nullable|integer';
-        }
+   PASS  Tests\Unit\AccessListControllerAuthorizationTest
+  ✓ super admin is authorized for acl mutations                                                  0.13s
+  ✓ role three is denied acl mutation authorization                                              0.01s
+  ✓ office admin is denied acl mutation authorization                                            0.01s
+  ✓ circular admin is denied acl mutation authorization                                          0.01s
+  ✓ future role is denied acl mutation authorization                                             0.01s
 
-        $validator = Validator::make($request->all(), $rules);
+   PASS  Tests\Unit\CircularAdminControllerAuthorizationTest
+  ✓ super admin can manage circular admin accounts                                               0.02s
+  ✓ office admin with assigned office can manage accounts                                        0.01s
+  ✓ office admin without assigned office is blocked                                              0.01s
+  ✓ circular admin is blocked from account management                                            0.01s
 
-        if ($validator->fails()) {
-            return response()->json([
-                'status' => 'error',
-                'message' => $validator->errors()->first(),
-            ], 422);
-        }
+   PASS  Tests\Unit\ExampleTest
+  ✓ example
 
-        $upload = $request->file('attachment');
+   FAIL  Tests\Unit\RestrictAdminRolesTest
+  ⨯ office admin can access circular admin management                                            0.02s
+  ⨯ circular admin cannot access account management                                              0.01s
+  ⨯ circular admin can view circulars                                                            0.01s
+  ⨯ office admin cannot access generic user management                                           0.01s
+  ⨯ office admin can access office profile                                                       0.01s
+  ⨯ super admin retains existing route access                                                    0.01s
+  ✓ non super admin roles are blocked from legacy acl paths                                      0.01s
+  ✓ non super admin roles are blocked from user type and module paths                            0.01s
+  ⨯ super admin can access legacy acl path                                                       0.01s
 
-        if (!$upload && $operation === 'update') {
-            $sourceRecordId = (int) ($request->input('existing_photo_id') ?: $recordId);
-            $folder = $type === 'office_chief'
-                ? 'office_chiefs'
-                : ($type === 'home_officer' ? 'pages' : 'staffs');
+   FAIL  Tests\Feature\ChatbotDocumentExtractorTest
+  ⨯ docx extracts english and nepali text
+  ⨯ xlsx extracts shared and inline cell values
+  ⨯ pptx extracts slide text in order
+  ⨯ suspicious zip compression ratio is rejected
+  ⨯ digital pdf extracts english and nepali text
+  ⨯ scanned pdf uses english and nepali ocr
+  ⨯ unsupported legacy doc is not processed
+  ⨯ unapproved storage disk is rejected
+  ⨯ missing document returns safe failure
 
-            if ($type === 'office_chief') {
-                $chief = OfficeChief::findOrFail($sourceRecordId);
+   FAIL  Tests\Feature\ChatbotInternalProviderAccessTest
+  ⨯ role 12 and role 13 cannot access internal provider management
+  ⨯ guest is redirected to admin login
+  ⨯ super admin can create internal provider with encrypted api key
 
-            if (
-                (int) $user->user_type_id === 12 &&
-                (int) $chief->office_id !== (int) $user->office_id
-            ) {
-                abort(403);
-            }
+   FAIL  Tests\Feature\ChatbotKnowledgeControllerQueueTest
+  ⨯ super admin upload queues file for indexing
+  ⨯ super admin reindex queues existing file
+  ⨯ role 12 cannot reindex knowledge source
 
-            $filename = (string) $chief->photo;
+   FAIL  Tests\Feature\ChatbotKnowledgeIndexerTest
+  ⨯ document is extracted and indexed into chunks
+  ⨯ identical document is not indexed twice
+  ⨯ updated document replaces old chunks
+  ⨯ failed extraction preserves previous successful index
+  ⨯ chunking preserves nepali unicode and splits long text
+  ⨯ source office is authoritative when indexing
+  ⨯ source office mismatch is rejected
+  ⨯ disabled source cannot be indexed
+  ⨯ missing required fields are rejected
+  ⨯ retriever returns public indexed content with source citation
+  ⨯ retriever includes general public source for any office
+  ⨯ retriever includes other active offices as fallback
+  ⨯ retriever excludes private disabled unindexed and inactive content
+  ⨯ retriever prioritizes current office and marks fallback correctly
+  ⨯ retriever excludes content when its office becomes inactive
+  ⨯ retriever never returns circular sources even if marked public
+  ⨯ circular source is rejected before document extraction
 
-            if (
-                $filename === '' ||
-                basename($filename) !== $filename ||
-                str_contains($filename, '/') ||
-                str_contains($filename, '\\')
-            ) {
-                abort(422, 'The current photo is not a valid image file.');
-            }
+   FAIL  Tests\Feature\ChatbotProviderTest
+  ⨯ external api off blocks request before http                                                  0.05s
+  ⨯ internal ai off blocks request before http                                                   0.04s
+  ⨯ external provider returns successful response when enabled                                   0.04s
+  ⨯ registry skips rate limited provider until quota reset                                       0.03s
+  ⨯ router fails over after rate limit and logs without api key                                  0.03s
+  ⨯ internal provider does not hide legacy external gemini                                       0.04s
+  ⨯ gpu provider is preferred and cpu is fallback                                                0.03s
+  ⨯ gpu failure falls back to cpu provider                                                       0.04s
+  ⨯ gpu disabled excludes gpu provider even in gpu mode                                          0.03s
+  ⨯ auto mode routes complex questions to gpu and simple questions to cpu                        0.03s
+  ⨯ internal success does not call external provider                                             0.03s
+  ⨯ internal failure uses external only when super admin enabled it                              0.04s
+  ⨯ internal failure does not call external when super admin disabled it                         0.03s
 
-            $directory = realpath(public_path('uploads/office_chiefs'));
-            $source = $directory
-                ? realpath($directory . DIRECTORY_SEPARATOR . $filename)
-                : false;
+   PASS  Tests\Feature\ChatbotQueueJobsTest
+  ✓ all chatbot jobs use the chatbot queue                                                       0.02s
+  ✓ all chatbot jobs have three attempts and long timeout                                        0.01s
+  ✓ office sync job has office specific unique id                                                0.01s
+  ✓ knowledge source job has source specific unique id                                           0.01s
+  ✓ global website job runs full index                                                           0.01s
+  ✓ global website job fails when records fail                                                   0.01s
+  ✓ office sync job runs only the requested office                                               0.01s
 
-            if (
-                !$directory ||
-                !$source ||
-                dirname($source) !== $directory ||
-                !is_file($source) ||
-                !is_readable($source)
-            ) {
-                abort(422, 'The current photo could not be safely accessed.');
-            }
+   FAIL  Tests\Feature\ChatbotWebsiteIndexerTest
+  ⨯ office sync only reconciles documents for that office
+  ⨯ inactive office sync deactivates its documents
+  ⨯ empty scan does not deactivate existing documents
+  ⨯ failed scan does not deactivate existing documents
+  ⨯ successful scan deactivates documents missing from website
 
-            $size = filesize($source);
-            $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($source);
-            $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+   FAIL  Tests\Feature\CircularAdminManagementTest
+  ⨯ super admin can create circular admin for selected office
+  ⨯ office admin can create account only for own office
+  ⨯ office admin cannot submit another office id
+  ⨯ office admin cannot edit another offices account
+  ⨯ office admin cannot change status of another offices account
+  ⨯ super admin can edit and change account status
+  ⨯ office admin sees only circular admin accounts from own office
+  ⨯ circular admin rejects duplicate account email
+  ⨯ circular admin cannot access circular admin account management
 
-            if (
-                $size === false ||
-                $size > 1024 * 1024 ||
-                !in_array($mime, ['image/jpeg', 'image/png'], true) ||
-                !in_array($extension, ['jpg', 'jpeg', 'png'], true)
-            ) {
-                abort(422, 'The current photo must be a JPEG or PNG image not exceeding 1 MB.');
-            }
+   FAIL  Tests\Feature\ContactEmailRoutingTest
+  ⨯ contact form routes to current office with selected cc and bcc
+  ⨯ disabled grms bcc is excluded while selected dg bcc is sent
+  ⨯ no bcc is sent when no contact bcc option is selected
+  ⨯ contact form test mode sends only to configured test recipient
+  ⨯ contact form shows failure when mailer returns null
+  ⨯ contact form shows failure when mail transport throws exception
+  ⨯ contact form does not send when office primary email is empty
+  ⨯ contact form does not send when office primary email is invalid
 
-                $upload = new UploadedFile($source, $filename, $mime, UPLOAD_ERR_OK, true);
-            } else {
-                if ($type === 'home_officer') {
-                    $record = Home::where('office_id', $user->office_id)
-                        ->findOrFail($sourceRecordId);
-                    abort_unless(in_array($record->home_url, [
-                        'message-from-director-general',
-                        'dor-spoke-person',
-                        'general-info',
-                        'information-officer',
-                        'grievance-hearing-officer',
-                        'additional-officer',
-                    ], true), 403);
-                    $filename = (string) $record->home_attachment;
-                } else {
-                    $record = Staff::where('office_id', $user->office_id)
-                        ->where('is_deleted', '0')
-                        ->findOrFail($sourceRecordId);
-                    $filename = (string) ($record->photo ?: $record->attachment);
-                }
+   FAIL  Tests\Feature\ExampleTest
+  ⨯ root redirects to admin home                                                                 0.01s
 
-                $filename = basename($filename);
-                abort_if($filename === '' || $filename === '.' || $filename === '..', 422);
+   FAIL  Tests\Feature\OfficeProfileEmailSyncTest
+  ⨯ primary email is synchronized to office admin login
+  ⨯ alternative email is used when primary email is blank
+  ⨯ existing login email is preserved when both profile emails are blank
+  ⨯ duplicate active account email rejects and rolls back profile update
+  ⨯ only authenticated office admin account is synchronized
 
-                $directory = realpath(public_path('uploads/' . $folder));
-                $source = $directory
-                    ? realpath($directory . DIRECTORY_SEPARATOR . $filename)
-                    : false;
+   FAIL  Tests\Feature\PasswordResetOtpTest
+  ⨯ super admin office admin and circular admin can request otp
+  ⨯ test mode without valid recipient blocks otp delivery
+  ⨯ test mode sends otp only to configured test recipient
+  ⨯ failed email delivery preserves previous otp
+  ⨯ successful resend invalidates previous otp
+  ⨯ inactive and deleted accounts cannot request otp
+  ⨯ email lookup is case insensitive
+  ⨯ project admin cannot request otp
+  ⨯ office admin can receive otp at unique office alternative email
+  ⨯ alternative email is rejected when office has multiple active admins
+  ⨯ head office alternative email fallback is rejected
+  ⨯ duplicate alternative email across offices is rejected
+  ⨯ valid otp resets password and invalidates otp
+  ⨯ expired otp cannot reset password
+  ⨯ five invalid attempts lock the otp
 
-                abort_unless(
-                    $directory && $source &&
-                    dirname($source) === $directory &&
-                    is_file($source) && is_readable($source),
-                    422,
-                    'The current photo could not be safely accessed.'
-                );
+   FAIL  Tests\Feature\PublicChatbotControllerTest
+  ⨯ no source matches does not call any ai or cache
+  ⨯ cache hit returns answer without calling ai
+  ⨯ source match uses internal first router and caches answer
+  ⨯ inactive office subdomain is rejected before search
+  ⨯ circular questions are blocked before retrieval cache or ai
+PHP Warning:  file_put_contents(/var/www/dor/.phpunit.result.cache): Failed to open stream: Permission denied in /var/www/dor/vendor/phpunit/phpunit/src/Runner/ResultCache/DefaultResultCache.php on line 153
 
-                $size = filesize($source);
-                $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($source);
-                $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+   FAIL  Tests\Feature\UserAccountEmailTest
+  ⨯ super admin can create user with separate account email
+  ⨯ add user rejects duplicate account email
+  ⨯ edit user can keep own account email and change username
+  ⨯ edit user rejects another accounts email
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Unit\RestrictAdminRolesTest > office admin can access circu…  BadMethodCallException
+  Method Mockery_0_Illuminate_Auth_AuthManager::id() does not exist on this mock object
 
-                abort_unless(
-                    $size !== false && $size <= 1024 * 1024 &&
-                    in_array($mime, ['image/jpeg', 'image/png'], true) &&
-                    in_array($extension, ['jpg', 'jpeg', 'png'], true),
-                    422,
-                    'The current photo must be a JPEG or PNG image not exceeding 1 MB.'
-                );
+  at vendor/laravel/framework/src/Illuminate/Support/Facades/Facade.php:364
+    360▕         if (! $instance) {
+    361▕             throw new RuntimeException('A facade root has not been set.');
+    362▕         }
+    363▕
+  ➜ 364▕         return $instance->$method(...$args);
+    365▕     }
+    366▕ }
+    367▕
 
-                $upload = new UploadedFile($source, $filename, $mime, UPLOAD_ERR_OK, true);
-            }
-        }
+      +1 vendor frames
+  2   app/Http/Middleware/RestrictAdminRoles.php:76
+  3   tests/Unit/RestrictAdminRolesTest.php:30
 
-        if (!$upload) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Please select a photo.',
-            ], 422);
-        }
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Unit\RestrictAdminRolesTest > circular admin cannot access account management
+  Failed asserting that exception of type "Mockery\Exception\BadMethodCallException" matches expected exception "Symfony\Component\HttpKernel\Exception\HttpException". Message was: "Method Mockery_0_Illuminate_Auth_AuthManager::id() does not exist on this mock object" at
+/var/www/dor/vendor/laravel/framework/src/Illuminate/Support/Facades/Facade.php:364
+/var/www/dor/app/Http/Middleware/RestrictAdminRoles.php:76
+/var/www/dor/tests/Unit/RestrictAdminRolesTest.php:30
+/var/www/dor/tests/Unit/RestrictAdminRolesTest.php:47
+.
 
-        $oldPending = $this->pendingPreview($type);
-        $newToken = null;
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Unit\RestrictAdminRolesTest > circular admin can view circu…  BadMethodCallException
+  Method Mockery_0_Illuminate_Auth_AuthManager::id() does not exist on this mock object
 
-        try {
-            $framing = 'head_neck';
+  at vendor/laravel/framework/src/Illuminate/Support/Facades/Facade.php:364
+    360▕         if (! $instance) {
+    361▕             throw new RuntimeException('A facade root has not been set.');
+    362▕         }
+    363▕
+  ➜ 364▕         return $instance->$method(...$args);
+    365▕     }
+    366▕ }
+    367▕
 
-            $profile = 'office_chief';
+      +1 vendor frames
+  2   app/Http/Middleware/RestrictAdminRoles.php:76
+  3   tests/Unit/RestrictAdminRolesTest.php:30
 
-            $newToken = $studio->createPreview(
-                $upload,
-                $framing,
-                $profile
-            );
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Unit\RestrictAdminRolesTest > office admin cannot access generic user management
+  Failed asserting that exception of type "Mockery\Exception\BadMethodCallException" matches expected exception "Symfony\Component\HttpKernel\Exception\HttpException". Message was: "Method Mockery_0_Illuminate_Auth_AuthManager::id() does not exist on this mock object" at
+/var/www/dor/vendor/laravel/framework/src/Illuminate/Support/Facades/Facade.php:364
+/var/www/dor/app/Http/Middleware/RestrictAdminRoles.php:76
+/var/www/dor/tests/Unit/RestrictAdminRolesTest.php:30
+/var/www/dor/tests/Unit/RestrictAdminRolesTest.php:61
+.
 
-            $studio->getPreviewPath($newToken);
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Unit\RestrictAdminRolesTest > office admin can access offic…  BadMethodCallException
+  Method Mockery_0_Illuminate_Auth_AuthManager::id() does not exist on this mock object
 
-            Session::put($this->sessionKey($type), [
-                'token' => $newToken,
-                'user_id' => (int) $user->id,
-                'created_at' => time(),
-                'operation' => $operation,
-                'record_id' => $recordId,
-            ]);
+  at vendor/laravel/framework/src/Illuminate/Support/Facades/Facade.php:364
+    360▕         if (! $instance) {
+    361▕             throw new RuntimeException('A facade root has not been set.');
+    362▕         }
+    363▕
+  ➜ 364▕         return $instance->$method(...$args);
+    365▕     }
+    366▕ }
+    367▕
 
-            if ($oldPending && $oldPending['token'] !== $newToken) {
-                $studio->delete($oldPending['token']);
-            }
+      +1 vendor frames
+  2   app/Http/Middleware/RestrictAdminRoles.php:76
+  3   tests/Unit/RestrictAdminRolesTest.php:30
 
-            return response()->json([
-                'status' => 'success',
-                'token' => $newToken,
-                'preview_url' => route('admin.photo-studio.preview', [
-                    'type' => $type,
-                    'token' => $newToken,
-                ]),
-                'expires_in' => self::PREVIEW_LIFETIME,
-            ]);
-        } catch (Throwable $exception) {
-            if ($newToken) {
-                $studio->delete($newToken);
-            }
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Unit\RestrictAdminRolesTest > super admin retains existing…   BadMethodCallException
+  Method Mockery_0_Illuminate_Auth_AuthManager::id() does not exist on this mock object
 
-            report($exception);
+  at vendor/laravel/framework/src/Illuminate/Support/Facades/Facade.php:364
+    360▕         if (! $instance) {
+    361▕             throw new RuntimeException('A facade root has not been set.');
+    362▕         }
+    363▕
+  ➜ 364▕         return $instance->$method(...$args);
+    365▕     }
+    366▕ }
+    367▕
 
-            $faceNotDetectedMessage = "No human face detected. Please upload a valid photo.";
+      +1 vendor frames
+  2   app/Http/Middleware/RestrictAdminRoles.php:76
+  3   tests/Unit/RestrictAdminRolesTest.php:30
 
-            return response()->json([
-                'status' => 'error',
-                'message' => $exception->getMessage() === $faceNotDetectedMessage
-                    ? $faceNotDetectedMessage
-                    : 'Photo processing failed. Please try another photo.',
-            ], 422);
-        }
-    }
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Unit\RestrictAdminRolesTest > super admin can access legacy…  BadMethodCallException
+  Method Mockery_0_Illuminate_Auth_AuthManager::id() does not exist on this mock object
 
-    /**
-     * Display a preview only to the Admin session that created it.
-     */
-    /**
+  at vendor/laravel/framework/src/Illuminate/Support/Facades/Facade.php:364
+    360▕         if (! $instance) {
+    361▕             throw new RuntimeException('A facade root has not been set.');
+    362▕         }
+    363▕
+  ➜ 364▕         return $instance->$method(...$args);
+    365▕     }
+    366▕ }
+    367▕
 
-===== CONTROLLER: ACCEPTED PREVIEW SAVE FLOW =====
-app/Http/Controllers/Admin/OfficeChiefController.php-280-            );
-app/Http/Controllers/Admin/OfficeChiefController.php-281-
-app/Http/Controllers/Admin/OfficeChiefController.php-282-            return Redirect::back()->withInput()->withErrors($validator);
-app/Http/Controllers/Admin/OfficeChiefController.php-283-        }
-app/Http/Controllers/Admin/OfficeChiefController.php-284-
-app/Http/Controllers/Admin/OfficeChiefController.php-285-        $imageFile = null;
-app/Http/Controllers/Admin/OfficeChiefController.php-286-        $destinationPath = public_path('uploads/office_chiefs');
-app/Http/Controllers/Admin/OfficeChiefController.php-287-        $photoName = null;
-app/Http/Controllers/Admin/OfficeChiefController.php-288-        $newPhotoPath = null;
-app/Http/Controllers/Admin/OfficeChiefController.php-289-
-app/Http/Controllers/Admin/OfficeChiefController.php-290-        try {
-app/Http/Controllers/Admin/OfficeChiefController.php-291-            if ($photoStudioToken !== '') {
-app/Http/Controllers/Admin/OfficeChiefController.php:292:                $imageFile = $photoStudio->getAcceptedUpload(
-app/Http/Controllers/Admin/OfficeChiefController.php-293-                    'office_chief',
-app/Http/Controllers/Admin/OfficeChiefController.php-294-                    $photoStudioToken,
-app/Http/Controllers/Admin/OfficeChiefController.php-295-                    $authUserId
-app/Http/Controllers/Admin/OfficeChiefController.php-296-                );
-app/Http/Controllers/Admin/OfficeChiefController.php-297-            }
-app/Http/Controllers/Admin/OfficeChiefController.php-298-
-app/Http/Controllers/Admin/OfficeChiefController.php-299-            if ($imageFile) {
-app/Http/Controllers/Admin/OfficeChiefController.php-300-                $extension = strtolower($imageFile->getClientOriginalExtension());
-app/Http/Controllers/Admin/OfficeChiefController.php-301-                $photoName = 'chief_' . time() . '_' . $officeId . '_' .
-app/Http/Controllers/Admin/OfficeChiefController.php-302-                    $authUserId . '_' . bin2hex(random_bytes(8)) . '.' . $extension;
-app/Http/Controllers/Admin/OfficeChiefController.php-303-
-app/Http/Controllers/Admin/OfficeChiefController.php-304-                $newPhotoPath = $this->storeNormalizedOfficeChiefPhoto(
-app/Http/Controllers/Admin/OfficeChiefController.php-305-                    $imageFile,
-app/Http/Controllers/Admin/OfficeChiefController.php-306-                    $destinationPath,
-app/Http/Controllers/Admin/OfficeChiefController.php-307-                    $photoName
-app/Http/Controllers/Admin/OfficeChiefController.php-308-                );
-app/Http/Controllers/Admin/OfficeChiefController.php-309-            }
-app/Http/Controllers/Admin/OfficeChiefController.php-310-
---
-app/Http/Controllers/Admin/OfficeChiefController.php-335-                        'language_id' => $language->id,
-app/Http/Controllers/Admin/OfficeChiefController.php-336-                        'chief_id' => $staff->id,
-app/Http/Controllers/Admin/OfficeChiefController.php-337-                    ];
-app/Http/Controllers/Admin/OfficeChiefController.php-338-                }
-app/Http/Controllers/Admin/OfficeChiefController.php-339-
-app/Http/Controllers/Admin/OfficeChiefController.php-340-                if (!empty($insertArray)) {
-app/Http/Controllers/Admin/OfficeChiefController.php-341-                    OfficeChiefDetail::insert($insertArray);
-app/Http/Controllers/Admin/OfficeChiefController.php-342-                }
-app/Http/Controllers/Admin/OfficeChiefController.php-343-            });
-app/Http/Controllers/Admin/OfficeChiefController.php-344-
-app/Http/Controllers/Admin/OfficeChiefController.php-345-            if ($photoStudioToken !== '') {
-app/Http/Controllers/Admin/OfficeChiefController.php-346-                try {
-app/Http/Controllers/Admin/OfficeChiefController.php:347:                    $photoStudio->completeAcceptedPreview(
-app/Http/Controllers/Admin/OfficeChiefController.php-348-                        'office_chief',
-app/Http/Controllers/Admin/OfficeChiefController.php-349-                        $photoStudioToken,
-app/Http/Controllers/Admin/OfficeChiefController.php-350-                        $authUserId
-app/Http/Controllers/Admin/OfficeChiefController.php-351-                    );
-app/Http/Controllers/Admin/OfficeChiefController.php-352-                } catch (Throwable $cleanupException) {
-app/Http/Controllers/Admin/OfficeChiefController.php-353-                    report($cleanupException);
-app/Http/Controllers/Admin/OfficeChiefController.php-354-                }
-app/Http/Controllers/Admin/OfficeChiefController.php-355-            }
-app/Http/Controllers/Admin/OfficeChiefController.php-356-
-app/Http/Controllers/Admin/OfficeChiefController.php-357-            return Redirect::route('admin.office_chiefs')
-app/Http/Controllers/Admin/OfficeChiefController.php-358-                ->with('type', 'success')
-app/Http/Controllers/Admin/OfficeChiefController.php-359-                ->with('message', 'Office chief has been created successfully.');
-app/Http/Controllers/Admin/OfficeChiefController.php-360-        } catch (Throwable $exception) {
-app/Http/Controllers/Admin/OfficeChiefController.php-361-            if ($newPhotoPath && is_file($newPhotoPath)) {
-app/Http/Controllers/Admin/OfficeChiefController.php-362-                @unlink($newPhotoPath);
-app/Http/Controllers/Admin/OfficeChiefController.php-363-            }
-app/Http/Controllers/Admin/OfficeChiefController.php-364-
-app/Http/Controllers/Admin/OfficeChiefController.php-365-            report($exception);
---
-app/Http/Controllers/Admin/OfficeChiefController.php-452-        $oldPhoto = $staff->photo;
-app/Http/Controllers/Admin/OfficeChiefController.php-453-        $newPhotoPath = null;
-app/Http/Controllers/Admin/OfficeChiefController.php-454-        $newPhotoName = null;
-app/Http/Controllers/Admin/OfficeChiefController.php-455-
-app/Http/Controllers/Admin/OfficeChiefController.php-456-        try {
-app/Http/Controllers/Admin/OfficeChiefController.php-457-            if ($photoStudioToken) {
-app/Http/Controllers/Admin/OfficeChiefController.php-458-                if ($imageFile) {
-app/Http/Controllers/Admin/OfficeChiefController.php-459-                    throw new \RuntimeException(
-app/Http/Controllers/Admin/OfficeChiefController.php-460-                        'Please use the accepted Photo Studio preview or upload a new photo, not both.'
-app/Http/Controllers/Admin/OfficeChiefController.php-461-                    );
-app/Http/Controllers/Admin/OfficeChiefController.php-462-                }
-app/Http/Controllers/Admin/OfficeChiefController.php-463-
-app/Http/Controllers/Admin/OfficeChiefController.php:464:                $imageFile = $photoStudio->getAcceptedUpload(
-app/Http/Controllers/Admin/OfficeChiefController.php-465-                    'office_chief',
-app/Http/Controllers/Admin/OfficeChiefController.php-466-                    (string) $photoStudioToken,
-app/Http/Controllers/Admin/OfficeChiefController.php-467-                    $authUser->id
-app/Http/Controllers/Admin/OfficeChiefController.php-468-                );
-app/Http/Controllers/Admin/OfficeChiefController.php-469-            }
-app/Http/Controllers/Admin/OfficeChiefController.php-470-
-app/Http/Controllers/Admin/OfficeChiefController.php-471-            if ($imageFile) {
-app/Http/Controllers/Admin/OfficeChiefController.php-472-                $extension = strtolower($imageFile->getClientOriginalExtension());
-app/Http/Controllers/Admin/OfficeChiefController.php-473-
-app/Http/Controllers/Admin/OfficeChiefController.php-474-                if (!in_array($extension, ['jpg', 'jpeg', 'png'], true)) {
-app/Http/Controllers/Admin/OfficeChiefController.php-475-                    throw new \RuntimeException('Only JPEG and PNG photos are supported.');
-app/Http/Controllers/Admin/OfficeChiefController.php-476-                }
-app/Http/Controllers/Admin/OfficeChiefController.php-477-
-app/Http/Controllers/Admin/OfficeChiefController.php-478-                $newPhotoName = 'chief_' . time() . '_' . $staff->office_id . '_' .
-app/Http/Controllers/Admin/OfficeChiefController.php-479-                    $authUser->id . '_' . bin2hex(random_bytes(8)) . '.' . $extension;
-app/Http/Controllers/Admin/OfficeChiefController.php-480-
-app/Http/Controllers/Admin/OfficeChiefController.php-481-                $newPhotoPath = $this->storeNormalizedOfficeChiefPhoto(
-app/Http/Controllers/Admin/OfficeChiefController.php-482-                    $imageFile,
---
-app/Http/Controllers/Admin/OfficeChiefController.php-523-                            'full_name' => $request->get(
-app/Http/Controllers/Admin/OfficeChiefController.php-524-                                'full_name_' . $language->language_code
-app/Http/Controllers/Admin/OfficeChiefController.php-525-                            ),
-app/Http/Controllers/Admin/OfficeChiefController.php-526-                            'language_id' => $language->id,
-app/Http/Controllers/Admin/OfficeChiefController.php-527-                            'chief_id' => $staff->id,
-app/Http/Controllers/Admin/OfficeChiefController.php-528-                        ]);
-app/Http/Controllers/Admin/OfficeChiefController.php-529-                    }
-app/Http/Controllers/Admin/OfficeChiefController.php-530-                }
-app/Http/Controllers/Admin/OfficeChiefController.php-531-            });
-app/Http/Controllers/Admin/OfficeChiefController.php-532-
-app/Http/Controllers/Admin/OfficeChiefController.php-533-            if ($photoStudioToken) {
-app/Http/Controllers/Admin/OfficeChiefController.php-534-                try {
-app/Http/Controllers/Admin/OfficeChiefController.php:535:                    $photoStudio->completeAcceptedPreview(
-app/Http/Controllers/Admin/OfficeChiefController.php-536-                        'office_chief',
-app/Http/Controllers/Admin/OfficeChiefController.php-537-                        (string) $photoStudioToken,
-app/Http/Controllers/Admin/OfficeChiefController.php-538-                        $authUser->id
-app/Http/Controllers/Admin/OfficeChiefController.php-539-                    );
-app/Http/Controllers/Admin/OfficeChiefController.php-540-                } catch (Throwable $cleanupException) {
-app/Http/Controllers/Admin/OfficeChiefController.php-541-                    report($cleanupException);
-app/Http/Controllers/Admin/OfficeChiefController.php-542-                }
-app/Http/Controllers/Admin/OfficeChiefController.php-543-            }
-app/Http/Controllers/Admin/OfficeChiefController.php-544-
-app/Http/Controllers/Admin/OfficeChiefController.php-545-            // Keep the previous photo file for the future one-time enhancement process.
-app/Http/Controllers/Admin/OfficeChiefController.php-546-
-app/Http/Controllers/Admin/OfficeChiefController.php-547-            return Redirect::route('admin.office_chiefs')
-app/Http/Controllers/Admin/OfficeChiefController.php-548-                ->with('type', 'success')
-app/Http/Controllers/Admin/OfficeChiefController.php-549-                ->with('message', 'Chief has been Updated Successfully!!');
-app/Http/Controllers/Admin/OfficeChiefController.php-550-        } catch (Throwable $exception) {
-app/Http/Controllers/Admin/OfficeChiefController.php-551-            if ($newPhotoPath && is_file($newPhotoPath)) {
-app/Http/Controllers/Admin/OfficeChiefController.php-552-                @unlink($newPhotoPath);
-app/Http/Controllers/Admin/OfficeChiefController.php-553-            }
---
-app/Http/Controllers/Admin/HomeController.php-379-                    // dd(0);
-app/Http/Controllers/Admin/HomeController.php-380-                    if ($isFlashBox && $flashBoardAutoFitToken) {
-app/Http/Controllers/Admin/HomeController.php-381-                        $this->deleteFlashBoardImageIfUnused(
-app/Http/Controllers/Admin/HomeController.php-382-                            'uploads/ckfiles/flash/' . $flashBoardAutoFitToken . '.jpg'
-app/Http/Controllers/Admin/HomeController.php-383-                        );
-app/Http/Controllers/Admin/HomeController.php-384-                    }
-app/Http/Controllers/Admin/HomeController.php-385-                    $message = 'Home with url <b>' . $homeUrl . '</b> is already exist';
-app/Http/Controllers/Admin/HomeController.php-386-                    return Redirect::back()->withInput()
-app/Http/Controllers/Admin/HomeController.php-387-                        ->with('type', 'error')
-app/Http/Controllers/Admin/HomeController.php-388-                        ->with('message', $message);
-app/Http/Controllers/Admin/HomeController.php-389-                } else {
-app/Http/Controllers/Admin/HomeController.php-390-                    $imageFile = $isFlashBox ? null : ($photoToken
-app/Http/Controllers/Admin/HomeController.php:391:                        ? $photoStudio->getAcceptedUpload('home_officer', $photoToken, (int) Auth::id())
-app/Http/Controllers/Admin/HomeController.php-392-                        : $request->file('attachment'));
-app/Http/Controllers/Admin/HomeController.php-393-                    $destinationPath  = 'uploads/pages/';
-app/Http/Controllers/Admin/HomeController.php-394-                    $rEFileTypes      = "/^\.(jpg|jpeg|gif|png){1}$/i";
-app/Http/Controllers/Admin/HomeController.php-395-                    $maximum_filesize = 5 * 1024 * 1024;
-app/Http/Controllers/Admin/HomeController.php-396-
-app/Http/Controllers/Admin/HomeController.php-397-                    if ($imageFile) {
-app/Http/Controllers/Admin/HomeController.php-398-                        $filename       = $imageFile->getClientOriginalName();
-app/Http/Controllers/Admin/HomeController.php-399-                        $extension      = strrchr($filename, '.');
-app/Http/Controllers/Admin/HomeController.php-400-                        $size           = $imageFile->getSize();
-app/Http/Controllers/Admin/HomeController.php-401-                        $new_image_name = "pages" . "_" . time();
-app/Http/Controllers/Admin/HomeController.php-402-
-app/Http/Controllers/Admin/HomeController.php-403-                        if ($size <= $maximum_filesize && preg_match($rEFileTypes, $extension)) {
-app/Http/Controllers/Admin/HomeController.php-404-                            $attachment = $imageFile->move($destinationPath, $new_image_name . $extension);
-app/Http/Controllers/Admin/HomeController.php-405-                        } else if (preg_match($rEFileTypes, $extension) == false) {
-app/Http/Controllers/Admin/HomeController.php-406-                            Session::flash('attachment-error', 'Warning : Invalid Image File!');
-app/Http/Controllers/Admin/HomeController.php-407-                        } else if ($size > $maximum_filesize) {
-app/Http/Controllers/Admin/HomeController.php-408-                            Session::flash('attachment-error', "  Warning : The attachment is not uploaded. It shouldn't be more than 1MB!");
-app/Http/Controllers/Admin/HomeController.php-409-                        }
---
-app/Http/Controllers/Admin/HomeController.php-468-                                'language_id'            => $language->id,
-app/Http/Controllers/Admin/HomeController.php-469-                                'home_heading'           => $request->get('home_heading_' . $language->id),
-app/Http/Controllers/Admin/HomeController.php-470-                                'officer_name'            => trim($request->get('officer_name_' . $language->id)),
-app/Http/Controllers/Admin/HomeController.php-471-                                'home_description'       => $request->get('home_description_' . $language->id),
-app/Http/Controllers/Admin/HomeController.php-472-                                'home_page_title'        => $request->get('home_page_title_' . $language->id),
-app/Http/Controllers/Admin/HomeController.php-473-                                'created_at'             => date("Y-m-d H:i:s"),
-app/Http/Controllers/Admin/HomeController.php-474-                                'updated_at'             => date("Y-m-d H:i:s"),
-app/Http/Controllers/Admin/HomeController.php-475-                            ];
-app/Http/Controllers/Admin/HomeController.php-476-                        }
-app/Http/Controllers/Admin/HomeController.php-477-                        DB::table('home_detail')->insert($insertArray);
-app/Http/Controllers/Admin/HomeController.php-478-
-app/Http/Controllers/Admin/HomeController.php-479-                        if ($photoToken) {
-app/Http/Controllers/Admin/HomeController.php:480:                            $photoStudio->completeAcceptedPreview(
-app/Http/Controllers/Admin/HomeController.php-481-                                'home_officer',
-app/Http/Controllers/Admin/HomeController.php-482-                                $photoToken,
-app/Http/Controllers/Admin/HomeController.php-483-                                (int) Auth::id()
-app/Http/Controllers/Admin/HomeController.php-484-                            );
-app/Http/Controllers/Admin/HomeController.php-485-                        }
-app/Http/Controllers/Admin/HomeController.php-486-
-app/Http/Controllers/Admin/HomeController.php-487-                        if ($flashBoardAutoFitToken) {
-app/Http/Controllers/Admin/HomeController.php-488-                            $flashBoardPreview->clearAccepted($flashBoardAutoFitToken);
-app/Http/Controllers/Admin/HomeController.php-489-                        }
-app/Http/Controllers/Admin/HomeController.php-490-
-app/Http/Controllers/Admin/HomeController.php-491-                        $this->syncChatbotOffice((int) $objectHome->office_id);
-app/Http/Controllers/Admin/HomeController.php-492-
-app/Http/Controllers/Admin/HomeController.php-493-                        return Redirect::route('admin.homes')
-app/Http/Controllers/Admin/HomeController.php-494-                            ->with('type', 'success')
-app/Http/Controllers/Admin/HomeController.php-495-                            ->with('message', 'Home content with heading "' . $request->get('home_heading_' . $language->id) . '" is added successfully.');
-app/Http/Controllers/Admin/HomeController.php-496-                    }
-app/Http/Controllers/Admin/HomeController.php-497-                }
-app/Http/Controllers/Admin/HomeController.php-498-            }
---
-app/Http/Controllers/Admin/HomeController.php-784-                        $this->deleteFlashBoardImageIfUnused(
-app/Http/Controllers/Admin/HomeController.php-785-                            'uploads/ckfiles/flash/' . $flashBoardAutoFitToken . '.jpg'
-app/Http/Controllers/Admin/HomeController.php-786-                        );
-app/Http/Controllers/Admin/HomeController.php-787-                    }
-app/Http/Controllers/Admin/HomeController.php-788-                    $message = 'Home with url <b>' . $homeUrl . '</b> is already exist';
-app/Http/Controllers/Admin/HomeController.php-789-                    return Redirect::back()->withInput()
-app/Http/Controllers/Admin/HomeController.php-790-                        ->with('type', 'error')
-app/Http/Controllers/Admin/HomeController.php-791-                        ->with('message', $message);
-app/Http/Controllers/Admin/HomeController.php-792-                } else {
-app/Http/Controllers/Admin/HomeController.php-793-                    $logo = null;
-app/Http/Controllers/Admin/HomeController.php-794-                    if (!$isFlashBox) {
-app/Http/Controllers/Admin/HomeController.php-795-                    $imageFile = $photoToken
-app/Http/Controllers/Admin/HomeController.php:796:                        ? $photoStudio->getAcceptedUpload('home_officer', $photoToken, (int) Auth::id())
-app/Http/Controllers/Admin/HomeController.php-797-                        : $request->file('attachment');
-app/Http/Controllers/Admin/HomeController.php-798-                    $destinationPath  = 'uploads/pages/';
-app/Http/Controllers/Admin/HomeController.php-799-                    $rEFileTypes      = "/^\.(jpg|jpeg|gif|png){1}$/i";
-app/Http/Controllers/Admin/HomeController.php-800-                    $maximum_filesize = 5 * 1024 * 1024;
-app/Http/Controllers/Admin/HomeController.php-801-
-app/Http/Controllers/Admin/HomeController.php-802-                    if ($imageFile) {
-app/Http/Controllers/Admin/HomeController.php-803-                        $filename       = $imageFile->getClientOriginalName();
-app/Http/Controllers/Admin/HomeController.php-804-                        $extension      = strrchr($filename, '.');
-app/Http/Controllers/Admin/HomeController.php-805-                        $size           = $imageFile->getSize();
-app/Http/Controllers/Admin/HomeController.php-806-                        $new_image_name = "pages_" . date("YmdHis") . "_" . bin2hex(random_bytes(6));
-app/Http/Controllers/Admin/HomeController.php-807-
-app/Http/Controllers/Admin/HomeController.php-808-                        if ($size <= $maximum_filesize && preg_match($rEFileTypes, $extension)) {
-app/Http/Controllers/Admin/HomeController.php-809-                            $attachment = $imageFile->move($destinationPath, $new_image_name . $extension);
-app/Http/Controllers/Admin/HomeController.php-810-                        } else if (preg_match($rEFileTypes, $extension) == false) {
-app/Http/Controllers/Admin/HomeController.php-811-                            Session::flash('attachment-error', 'Warning : Invalid Image File!');
-app/Http/Controllers/Admin/HomeController.php-812-                        } else if ($size > $maximum_filesize) {
-app/Http/Controllers/Admin/HomeController.php-813-                            Session::flash('attachment-error', "  Warning : The attachment is not uploaded. It shouldn't be more than 1MB!");
-app/Http/Controllers/Admin/HomeController.php-814-                        }
---
-app/Http/Controllers/Admin/HomeController.php-884-                                ];
-app/Http/Controllers/Admin/HomeController.php-885-                            }
-app/Http/Controllers/Admin/HomeController.php-886-                        }
-app/Http/Controllers/Admin/HomeController.php-887-                        if (count($insertArray) > 0) {
-app/Http/Controllers/Admin/HomeController.php-888-                            DB::table('home_detail')->insert($insertArray);
-app/Http/Controllers/Admin/HomeController.php-889-                        }
-app/Http/Controllers/Admin/HomeController.php-890-                    }
-app/Http/Controllers/Admin/HomeController.php-891-                    // return Redirect::route('admin.homes')
-app/Http/Controllers/Admin/HomeController.php-892-                    //     ->with('type', 'success')
-app/Http/Controllers/Admin/HomeController.php-893-                    //     ->with('message', 'Home content with heading "' . $request->get('home_heading_' . $language->id) . '" is updated successfully.');
-app/Http/Controllers/Admin/HomeController.php-894-
-app/Http/Controllers/Admin/HomeController.php-895-                    if ($photoToken) {
-app/Http/Controllers/Admin/HomeController.php:896:                        $photoStudio->completeAcceptedPreview(
-app/Http/Controllers/Admin/HomeController.php-897-                            'home_officer',
-app/Http/Controllers/Admin/HomeController.php-898-                            $photoToken,
-app/Http/Controllers/Admin/HomeController.php-899-                            (int) Auth::id()
-app/Http/Controllers/Admin/HomeController.php-900-                        );
-app/Http/Controllers/Admin/HomeController.php-901-                    }
-app/Http/Controllers/Admin/HomeController.php-902-
-app/Http/Controllers/Admin/HomeController.php-903-                    if ($flashBoardAutoFitToken) {
-app/Http/Controllers/Admin/HomeController.php-904-                        $flashBoardPreview->clearAccepted($flashBoardAutoFitToken);
-app/Http/Controllers/Admin/HomeController.php-905-                    }
-app/Http/Controllers/Admin/HomeController.php-906-
-app/Http/Controllers/Admin/HomeController.php-907-                    if ($isFlashBox && $oldFlashBoardCover !== trim((string) $objectHome->data_1)) {
-app/Http/Controllers/Admin/HomeController.php-908-                        $this->deleteFlashBoardImageIfUnused($oldFlashBoardCover);
-app/Http/Controllers/Admin/HomeController.php-909-                    }
-app/Http/Controllers/Admin/HomeController.php-910-
-app/Http/Controllers/Admin/HomeController.php-911-                    $this->syncChatbotOffice((int) $objectHome->office_id);
-app/Http/Controllers/Admin/HomeController.php-912-
-app/Http/Controllers/Admin/HomeController.php-913-                    $redirect = $isFlashBox
-app/Http/Controllers/Admin/HomeController.php-914-                        ? Redirect::to('/admin/home/edit/' . $objectHome->id)
---
-app/Http/Controllers/Admin/StaffController.php-274-            $rules['contact_number_' . $code] = ['required', 'regex:/^[0-9]+$/', 'max:100'];
-app/Http/Controllers/Admin/StaffController.php-275-            $rules['remark_' . $code] = 'nullable|string|max:111';
-app/Http/Controllers/Admin/StaffController.php-276-        }
-app/Http/Controllers/Admin/StaffController.php-277-
-app/Http/Controllers/Admin/StaffController.php-278-        $request->validate($rules);
-app/Http/Controllers/Admin/StaffController.php-279-
-app/Http/Controllers/Admin/StaffController.php-280-        $photoToken = trim((string) $request->input('photo_studio_token', ''));
-app/Http/Controllers/Admin/StaffController.php-281-        $newPhotoPath = null;
-app/Http/Controllers/Admin/StaffController.php-282-        $photoName = null;
-app/Http/Controllers/Admin/StaffController.php-283-
-app/Http/Controllers/Admin/StaffController.php-284-        try {
-app/Http/Controllers/Admin/StaffController.php-285-            if ($photoToken !== '') {
-app/Http/Controllers/Admin/StaffController.php:286:                $imageFile = $photoStudio->getAcceptedUpload('staff', $photoToken, (int) $user->id);
-app/Http/Controllers/Admin/StaffController.php-287-                $extension = strtolower($imageFile->getClientOriginalExtension());
-app/Http/Controllers/Admin/StaffController.php-288-
-app/Http/Controllers/Admin/StaffController.php-289-                if (!in_array($extension, ['jpg', 'jpeg', 'png'], true)) {
-app/Http/Controllers/Admin/StaffController.php-290-                    throw new \RuntimeException('Only JPEG and PNG photos are supported.');
-app/Http/Controllers/Admin/StaffController.php-291-                }
-app/Http/Controllers/Admin/StaffController.php-292-
-app/Http/Controllers/Admin/StaffController.php-293-                $photoName = 'staff_' . time() . '_' . $user->office_id . '_' .
-app/Http/Controllers/Admin/StaffController.php-294-                    $user->id . '_' . bin2hex(random_bytes(8)) . '.' . $extension;
-app/Http/Controllers/Admin/StaffController.php-295-
-app/Http/Controllers/Admin/StaffController.php-296-                $newPhotoPath = $this->storeNormalizedStaffPhoto(
-app/Http/Controllers/Admin/StaffController.php-297-                    $imageFile,
-app/Http/Controllers/Admin/StaffController.php-298-                    public_path('uploads/staffs'),
-app/Http/Controllers/Admin/StaffController.php-299-                    $photoName
-app/Http/Controllers/Admin/StaffController.php-300-                );
-app/Http/Controllers/Admin/StaffController.php-301-            }
-app/Http/Controllers/Admin/StaffController.php-302-
-app/Http/Controllers/Admin/StaffController.php-303-            DB::transaction(function () use ($request, $languages, $user, $photoName) {
-app/Http/Controllers/Admin/StaffController.php-304-                $staff = new Staff();
---
-app/Http/Controllers/Admin/StaffController.php-321-                    StaffDetails::create([
-app/Http/Controllers/Admin/StaffController.php-322-                        'staff_id' => $staff->id,
-app/Http/Controllers/Admin/StaffController.php-323-                        'language_id' => $language->id,
-app/Http/Controllers/Admin/StaffController.php-324-                        'full_name' => $request->input('full_name_' . $code),
-app/Http/Controllers/Admin/StaffController.php-325-                        'contact_number' => $request->input('contact_number_' . $code),
-app/Http/Controllers/Admin/StaffController.php-326-                        'remarks' => $request->input('remark_' . $code),
-app/Http/Controllers/Admin/StaffController.php-327-                    ]);
-app/Http/Controllers/Admin/StaffController.php-328-                }
-app/Http/Controllers/Admin/StaffController.php-329-            });
-app/Http/Controllers/Admin/StaffController.php-330-
-app/Http/Controllers/Admin/StaffController.php-331-            if ($photoToken !== '') {
-app/Http/Controllers/Admin/StaffController.php-332-                try {
-app/Http/Controllers/Admin/StaffController.php:333:                    $photoStudio->completeAcceptedPreview('staff', $photoToken, (int) $user->id);
-app/Http/Controllers/Admin/StaffController.php-334-                } catch (Throwable $cleanupException) {
-app/Http/Controllers/Admin/StaffController.php-335-                    report($cleanupException);
-app/Http/Controllers/Admin/StaffController.php-336-                }
-app/Http/Controllers/Admin/StaffController.php-337-            }
-app/Http/Controllers/Admin/StaffController.php-338-
-app/Http/Controllers/Admin/StaffController.php-339-            return Redirect::route('admin.staffs')
-app/Http/Controllers/Admin/StaffController.php-340-                ->with('type', 'success')
-app/Http/Controllers/Admin/StaffController.php-341-                ->with('message', 'Staff has been created successfully.');
-app/Http/Controllers/Admin/StaffController.php-342-        } catch (Throwable $exception) {
-app/Http/Controllers/Admin/StaffController.php-343-            if ($newPhotoPath && is_file($newPhotoPath)) {
-app/Http/Controllers/Admin/StaffController.php-344-                @unlink($newPhotoPath);
-app/Http/Controllers/Admin/StaffController.php-345-            }
-app/Http/Controllers/Admin/StaffController.php-346-
-app/Http/Controllers/Admin/StaffController.php-347-            report($exception);
-app/Http/Controllers/Admin/StaffController.php-348-
-app/Http/Controllers/Admin/StaffController.php-349-            return Redirect::back()
-app/Http/Controllers/Admin/StaffController.php-350-                ->withInput()
-app/Http/Controllers/Admin/StaffController.php-351-                ->with('type', 'error')
---
-app/Http/Controllers/Admin/StaffController.php-432-            $rules['remark_' . $code] = 'nullable|string|max:111';
-app/Http/Controllers/Admin/StaffController.php-433-        }
-app/Http/Controllers/Admin/StaffController.php-434-
-app/Http/Controllers/Admin/StaffController.php-435-        $request->validate($rules);
-app/Http/Controllers/Admin/StaffController.php-436-
-app/Http/Controllers/Admin/StaffController.php-437-        $photoDeleted = $request->input('photo_deleted') === '1';
-app/Http/Controllers/Admin/StaffController.php-438-        $photoToken = $photoDeleted ? '' : trim((string) $request->input('photo_studio_token', ''));
-app/Http/Controllers/Admin/StaffController.php-439-        $newPhotoPath = null;
-app/Http/Controllers/Admin/StaffController.php-440-        $photoName = null;
-app/Http/Controllers/Admin/StaffController.php-441-
-app/Http/Controllers/Admin/StaffController.php-442-        try {
-app/Http/Controllers/Admin/StaffController.php-443-            if ($photoToken !== '') {
-app/Http/Controllers/Admin/StaffController.php:444:                $imageFile = $photoStudio->getAcceptedUpload(
-app/Http/Controllers/Admin/StaffController.php-445-                    'staff',
-app/Http/Controllers/Admin/StaffController.php-446-                    $photoToken,
-app/Http/Controllers/Admin/StaffController.php-447-                    (int) $user->id
-app/Http/Controllers/Admin/StaffController.php-448-                );
-app/Http/Controllers/Admin/StaffController.php-449-
-app/Http/Controllers/Admin/StaffController.php-450-                $extension = strtolower($imageFile->getClientOriginalExtension());
-app/Http/Controllers/Admin/StaffController.php-451-
-app/Http/Controllers/Admin/StaffController.php-452-                if (!in_array($extension, ['jpg', 'jpeg', 'png'], true)) {
-app/Http/Controllers/Admin/StaffController.php-453-                    throw new \RuntimeException('Only JPEG and PNG photos are supported.');
-app/Http/Controllers/Admin/StaffController.php-454-                }
-app/Http/Controllers/Admin/StaffController.php-455-
-app/Http/Controllers/Admin/StaffController.php-456-                $photoName = 'staff_' . time() . '_' . $user->office_id . '_' .
-app/Http/Controllers/Admin/StaffController.php-457-                    $staff->id . '_' . bin2hex(random_bytes(8)) . '.' . $extension;
-app/Http/Controllers/Admin/StaffController.php-458-
-app/Http/Controllers/Admin/StaffController.php-459-                $newPhotoPath = $this->storeNormalizedStaffPhoto(
-app/Http/Controllers/Admin/StaffController.php-460-                    $imageFile,
-app/Http/Controllers/Admin/StaffController.php-461-                    public_path('uploads/staffs'),
-app/Http/Controllers/Admin/StaffController.php-462-                    $photoName
---
-app/Http/Controllers/Admin/StaffController.php-487-                        ],
-app/Http/Controllers/Admin/StaffController.php-488-                        [
-app/Http/Controllers/Admin/StaffController.php-489-                            'full_name' => $request->input('full_name_' . $code),
-app/Http/Controllers/Admin/StaffController.php-490-                            'contact_number' => $request->input('contact_number_' . $code),
-app/Http/Controllers/Admin/StaffController.php-491-                            'remarks' => $request->input('remark_' . $code),
-app/Http/Controllers/Admin/StaffController.php-492-                        ]
-app/Http/Controllers/Admin/StaffController.php-493-                    );
-app/Http/Controllers/Admin/StaffController.php-494-                }
-app/Http/Controllers/Admin/StaffController.php-495-            });
-app/Http/Controllers/Admin/StaffController.php-496-
-app/Http/Controllers/Admin/StaffController.php-497-            if ($photoToken !== '') {
-app/Http/Controllers/Admin/StaffController.php-498-                try {
-app/Http/Controllers/Admin/StaffController.php:499:                    $photoStudio->completeAcceptedPreview('staff', $photoToken, (int) $user->id);
-app/Http/Controllers/Admin/StaffController.php-500-                } catch (Throwable $cleanupException) {
-app/Http/Controllers/Admin/StaffController.php-501-                    report($cleanupException);
-app/Http/Controllers/Admin/StaffController.php-502-                }
-app/Http/Controllers/Admin/StaffController.php-503-            }
-app/Http/Controllers/Admin/StaffController.php-504-
-app/Http/Controllers/Admin/StaffController.php-505-            return Redirect::route('admin.staffs')
-app/Http/Controllers/Admin/StaffController.php-506-                ->with('type', 'success')
-app/Http/Controllers/Admin/StaffController.php-507-                ->with('message', 'Staff has been updated successfully.');
-app/Http/Controllers/Admin/StaffController.php-508-
-app/Http/Controllers/Admin/StaffController.php-509-        } catch (Throwable $exception) {
-app/Http/Controllers/Admin/StaffController.php-510-            if ($newPhotoPath && is_file($newPhotoPath)) {
-app/Http/Controllers/Admin/StaffController.php-511-                @unlink($newPhotoPath);
-app/Http/Controllers/Admin/StaffController.php-512-            }
-app/Http/Controllers/Admin/StaffController.php-513-
-app/Http/Controllers/Admin/StaffController.php-514-            report($exception);
-app/Http/Controllers/Admin/StaffController.php-515-
-app/Http/Controllers/Admin/StaffController.php-516-            return Redirect::back()
-app/Http/Controllers/Admin/StaffController.php-517-                ->withInput()
+      +1 vendor frames
+  2   app/Http/Middleware/RestrictAdminRoles.php:76
+  3   tests/Unit/RestrictAdminRolesTest.php:30
 
-===== PHOTO STUDIO TEST CONFIGURATION =====
-2:<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-3:         xsi:noNamespaceSchemaLocation="./vendor/phpunit/phpunit/phpunit.xsd"
-7:    <testsuites>
-8:        <testsuite name="Unit">
-10:        </testsuite>
-11:        <testsuite name="Feature">
-13:        </testsuite>
-14:    </testsuites>
-31:</phpunit>
-tests/Unit/CircularAdminControllerAuthorizationTest.php
-tests/Unit/ExampleTest.php
-tests/Unit/RestrictAdminRolesTest.php
-tests/Unit/AccessListControllerAuthorizationTest.php
-tests/Feature/ChatbotQueueJobsTest.php
-tests/Feature/ChatbotKnowledgeControllerQueueTest.php
-tests/Feature/ChatbotKnowledgeIndexerTest.php
-tests/Feature/PasswordResetOtpTest.php
-tests/Feature/ChatbotInternalProviderAccessTest.php
-tests/Feature/PublicChatbotControllerTest.php
-tests/Feature/ContactEmailRoutingTest.php
-tests/Feature/CircularAdminManagementTest.php
-tests/Feature/UserAccountEmailTest.php
-tests/Feature/ExampleTest.php
-tests/Feature/OfficeProfileEmailSyncTest.php
-tests/Feature/ChatbotProviderTest.php
-tests/Feature/ChatbotDocumentExtractorTest.php
-tests/Feature/ChatbotWebsiteIndexerTest.php
-doradmin@dorweb:/var/www/dor$
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotDocumentExtractorTest > docx extracts engli…  UnableToCreateDirectory
+  Unable to create a directory at /var/www/dor/storage/framework/testing/disks/local. mkdir(): Permission denied
+
+  at vendor/league/flysystem/src/UnableToCreateDirectory.php:18
+     14▕
+     15▕     public static function atLocation(string $dirname, string $errorMessage = '', ?Throwable $previous = null): UnableToCreateDirectory
+     16▕     {
+     17▕         $message = "Unable to create a directory at {$dirname}. {$errorMessage}";
+  ➜  18▕         $e = new static(rtrim($message), 0, $previous);
+     19▕         $e->location = $dirname;
+     20▕         $e->reason = $errorMessage;
+     21▕
+     22▕         return $e;
+
+      +7 vendor frames
+  8   tests/Feature/ChatbotDocumentExtractorTest.php:18
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotDocumentExtractorTest > xlsx extracts share…  UnableToCreateDirectory
+  Unable to create a directory at /var/www/dor/storage/framework/testing/disks/local. mkdir(): Permission denied
+
+  at vendor/league/flysystem/src/UnableToCreateDirectory.php:18
+     14▕
+     15▕     public static function atLocation(string $dirname, string $errorMessage = '', ?Throwable $previous = null): UnableToCreateDirectory
+     16▕     {
+     17▕         $message = "Unable to create a directory at {$dirname}. {$errorMessage}";
+  ➜  18▕         $e = new static(rtrim($message), 0, $previous);
+     19▕         $e->location = $dirname;
+     20▕         $e->reason = $errorMessage;
+     21▕
+     22▕         return $e;
+
+      +7 vendor frames
+  8   tests/Feature/ChatbotDocumentExtractorTest.php:18
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotDocumentExtractorTest > pptx extracts slide…  UnableToCreateDirectory
+  Unable to create a directory at /var/www/dor/storage/framework/testing/disks/local. mkdir(): Permission denied
+
+  at vendor/league/flysystem/src/UnableToCreateDirectory.php:18
+     14▕
+     15▕     public static function atLocation(string $dirname, string $errorMessage = '', ?Throwable $previous = null): UnableToCreateDirectory
+     16▕     {
+     17▕         $message = "Unable to create a directory at {$dirname}. {$errorMessage}";
+  ➜  18▕         $e = new static(rtrim($message), 0, $previous);
+     19▕         $e->location = $dirname;
+     20▕         $e->reason = $errorMessage;
+     21▕
+     22▕         return $e;
+
+      +7 vendor frames
+  8   tests/Feature/ChatbotDocumentExtractorTest.php:18
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotDocumentExtractorTest > suspicious zip comp…  UnableToCreateDirectory
+  Unable to create a directory at /var/www/dor/storage/framework/testing/disks/local. mkdir(): Permission denied
+
+  at vendor/league/flysystem/src/UnableToCreateDirectory.php:18
+     14▕
+     15▕     public static function atLocation(string $dirname, string $errorMessage = '', ?Throwable $previous = null): UnableToCreateDirectory
+     16▕     {
+     17▕         $message = "Unable to create a directory at {$dirname}. {$errorMessage}";
+  ➜  18▕         $e = new static(rtrim($message), 0, $previous);
+     19▕         $e->location = $dirname;
+     20▕         $e->reason = $errorMessage;
+     21▕
+     22▕         return $e;
+
+      +7 vendor frames
+  8   tests/Feature/ChatbotDocumentExtractorTest.php:18
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotDocumentExtractorTest > digital pdf extract…  UnableToCreateDirectory
+  Unable to create a directory at /var/www/dor/storage/framework/testing/disks/local. mkdir(): Permission denied
+
+  at vendor/league/flysystem/src/UnableToCreateDirectory.php:18
+     14▕
+     15▕     public static function atLocation(string $dirname, string $errorMessage = '', ?Throwable $previous = null): UnableToCreateDirectory
+     16▕     {
+     17▕         $message = "Unable to create a directory at {$dirname}. {$errorMessage}";
+  ➜  18▕         $e = new static(rtrim($message), 0, $previous);
+     19▕         $e->location = $dirname;
+     20▕         $e->reason = $errorMessage;
+     21▕
+     22▕         return $e;
+
+      +7 vendor frames
+  8   tests/Feature/ChatbotDocumentExtractorTest.php:18
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotDocumentExtractorTest > scanned pdf uses en…  UnableToCreateDirectory
+  Unable to create a directory at /var/www/dor/storage/framework/testing/disks/local. mkdir(): Permission denied
+
+  at vendor/league/flysystem/src/UnableToCreateDirectory.php:18
+     14▕
+     15▕     public static function atLocation(string $dirname, string $errorMessage = '', ?Throwable $previous = null): UnableToCreateDirectory
+     16▕     {
+     17▕         $message = "Unable to create a directory at {$dirname}. {$errorMessage}";
+  ➜  18▕         $e = new static(rtrim($message), 0, $previous);
+     19▕         $e->location = $dirname;
+     20▕         $e->reason = $errorMessage;
+     21▕
+     22▕         return $e;
+
+      +7 vendor frames
+  8   tests/Feature/ChatbotDocumentExtractorTest.php:18
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotDocumentExtractorTest > unsupported legacy…   UnableToCreateDirectory
+  Unable to create a directory at /var/www/dor/storage/framework/testing/disks/local. mkdir(): Permission denied
+
+  at vendor/league/flysystem/src/UnableToCreateDirectory.php:18
+     14▕
+     15▕     public static function atLocation(string $dirname, string $errorMessage = '', ?Throwable $previous = null): UnableToCreateDirectory
+     16▕     {
+     17▕         $message = "Unable to create a directory at {$dirname}. {$errorMessage}";
+  ➜  18▕         $e = new static(rtrim($message), 0, $previous);
+     19▕         $e->location = $dirname;
+     20▕         $e->reason = $errorMessage;
+     21▕
+     22▕         return $e;
+
+      +7 vendor frames
+  8   tests/Feature/ChatbotDocumentExtractorTest.php:18
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotDocumentExtractorTest > unapproved storage…   UnableToCreateDirectory
+  Unable to create a directory at /var/www/dor/storage/framework/testing/disks/local. mkdir(): Permission denied
+
+  at vendor/league/flysystem/src/UnableToCreateDirectory.php:18
+     14▕
+     15▕     public static function atLocation(string $dirname, string $errorMessage = '', ?Throwable $previous = null): UnableToCreateDirectory
+     16▕     {
+     17▕         $message = "Unable to create a directory at {$dirname}. {$errorMessage}";
+  ➜  18▕         $e = new static(rtrim($message), 0, $previous);
+     19▕         $e->location = $dirname;
+     20▕         $e->reason = $errorMessage;
+     21▕
+     22▕         return $e;
+
+      +7 vendor frames
+  8   tests/Feature/ChatbotDocumentExtractorTest.php:18
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotDocumentExtractorTest > missing document re…  UnableToCreateDirectory
+  Unable to create a directory at /var/www/dor/storage/framework/testing/disks/local. mkdir(): Permission denied
+
+  at vendor/league/flysystem/src/UnableToCreateDirectory.php:18
+     14▕
+     15▕     public static function atLocation(string $dirname, string $errorMessage = '', ?Throwable $previous = null): UnableToCreateDirectory
+     16▕     {
+     17▕         $message = "Unable to create a directory at {$dirname}. {$errorMessage}";
+  ➜  18▕         $e = new static(rtrim($message), 0, $previous);
+     19▕         $e->location = $dirname;
+     20▕         $e->reason = $errorMessage;
+     21▕
+     22▕         return $e;
+
+      +7 vendor frames
+  8   tests/Feature/ChatbotDocumentExtractorTest.php:18
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotInternalProviderAccessTest > role 12 and role 13 can…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_users' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_users` (`id` bigint unsigned not null auto_increment primary key, `name` varchar(255) null, `email` varchar(255) null, `email_address` varchar(255) null, `username` varchar(255) not null, `password` varchar(255) not null, `office_id` bigint unsigned null, `project_id` bigint unsigned null, `user_type_id` bigint unsigned not null, `is_active` tinyint(1) not null default '1', `is_deleted` tinyint(1) not null default '0', `created_by` bigint unsigned null, `updated_by` bigint unsigned null, `deleted_at` timestamp null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotInternalProviderAccessTest.php:18
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotInternalProviderAccessTest > guest is redirected to…   QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_users' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_users` (`id` bigint unsigned not null auto_increment primary key, `name` varchar(255) null, `email` varchar(255) null, `email_address` varchar(255) null, `username` varchar(255) not null, `password` varchar(255) not null, `office_id` bigint unsigned null, `project_id` bigint unsigned null, `user_type_id` bigint unsigned not null, `is_active` tinyint(1) not null default '1', `is_deleted` tinyint(1) not null default '0', `created_by` bigint unsigned null, `updated_by` bigint unsigned null, `deleted_at` timestamp null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotInternalProviderAccessTest.php:18
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotInternalProviderAccessTest > super admin can create…   QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_users' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_users` (`id` bigint unsigned not null auto_increment primary key, `name` varchar(255) null, `email` varchar(255) null, `email_address` varchar(255) null, `username` varchar(255) not null, `password` varchar(255) not null, `office_id` bigint unsigned null, `project_id` bigint unsigned null, `user_type_id` bigint unsigned not null, `is_active` tinyint(1) not null default '1', `is_deleted` tinyint(1) not null default '0', `created_by` bigint unsigned null, `updated_by` bigint unsigned null, `deleted_at` timestamp null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotInternalProviderAccessTest.php:18
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeControllerQueueTest > super admin upload qu…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_users' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_users` (`id` bigint unsigned not null auto_increment primary key, `name` varchar(255) null, `email` varchar(255) null, `email_address` varchar(255) null, `username` varchar(255) not null, `password` varchar(255) not null, `office_id` bigint unsigned null, `project_id` bigint unsigned null, `user_type_id` bigint unsigned not null, `is_active` tinyint(1) not null default '1', `is_deleted` tinyint(1) not null default '0', `created_by` bigint unsigned null, `updated_by` bigint unsigned null, `deleted_at` timestamp null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeControllerQueueTest.php:20
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeControllerQueueTest > super admin reindex q…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_users' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_users` (`id` bigint unsigned not null auto_increment primary key, `name` varchar(255) null, `email` varchar(255) null, `email_address` varchar(255) null, `username` varchar(255) not null, `password` varchar(255) not null, `office_id` bigint unsigned null, `project_id` bigint unsigned null, `user_type_id` bigint unsigned not null, `is_active` tinyint(1) not null default '1', `is_deleted` tinyint(1) not null default '0', `created_by` bigint unsigned null, `updated_by` bigint unsigned null, `deleted_at` timestamp null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeControllerQueueTest.php:20
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeControllerQueueTest > role 12 cannot reinde…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_users' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_users` (`id` bigint unsigned not null auto_increment primary key, `name` varchar(255) null, `email` varchar(255) null, `email_address` varchar(255) null, `username` varchar(255) not null, `password` varchar(255) not null, `office_id` bigint unsigned null, `project_id` bigint unsigned null, `user_type_id` bigint unsigned not null, `is_active` tinyint(1) not null default '1', `is_deleted` tinyint(1) not null default '0', `created_by` bigint unsigned null, `updated_by` bigint unsigned null, `deleted_at` timestamp null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeControllerQueueTest.php:20
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > document is extracted and ind…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > identical document is not ind…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > updated document replaces old…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > failed extraction preserves p…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > chunking preserves nepali uni…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > source office is authoritativ…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > source office mismatch is rej…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > disabled source cannot be ind…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > missing required fields are r…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > retriever returns public inde…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > retriever includes general pu…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > retriever includes other acti…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > retriever excludes private di…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > retriever prioritizes current…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > retriever excludes content wh…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > retriever never returns circu…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotKnowledgeIndexerTest > circular source is rejected b…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotKnowledgeIndexerTest.php:23
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotProviderTest > external api off blocks request befor…  QueryException
+  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'directory_enabled' in 'INSERT INTO' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: insert into `pndc_chatbot_settings` (`scope`, `enabled`, `bot_name`, `welcome_message`, `offline_message`, `response_language`, `position`, `panel_color`, `header_color`, `user_message_color`, `bot_message_color`, `text_color`, `ai_provider`, `ai_model`, `api_format`, `website_base_url`, `website_index_enabled`, `directory_enabled`, `internal_ai_enabled`, `hardware_mode`, `gpu_enabled`, `supported_by_visible`, `provider_info_visible`, `external_api_enabled`, `primary_enabled`, `secondary_enabled`, `fallback_enabled`, `cache_enabled`, `cache_exact_match_enabled`, `cache_ttl_minutes`, `voice_enabled`, `speech_input_enabled`, `voice_output_enabled`, `voice_type`, `voice_speed`, `updated_at`, `created_at`) values (global, 0, DoR Assistant, ?, ?, both, bottom_right, #FFFFFF, #142D4E, #1769AA, #F1F4F7, #263238, openai, gpt-4o-mini, openai_compatible, https://dor.gov.np, 1, 0, 0, cpu, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1440, 0, 0, 0, female, 1, 2026-12-03 23:16:53, 2026-12-03 23:16:53))
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +22 vendor frames
+  23  app/Models/ChatbotSetting.php:64
+  24  tests/Feature/ChatbotProviderTest.php:155
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotProviderTest > internal ai off blocks request before…  QueryException
+  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'directory_enabled' in 'INSERT INTO' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: insert into `pndc_chatbot_settings` (`scope`, `enabled`, `bot_name`, `welcome_message`, `offline_message`, `response_language`, `position`, `panel_color`, `header_color`, `user_message_color`, `bot_message_color`, `text_color`, `ai_provider`, `ai_model`, `api_format`, `website_base_url`, `website_index_enabled`, `directory_enabled`, `internal_ai_enabled`, `hardware_mode`, `gpu_enabled`, `supported_by_visible`, `provider_info_visible`, `external_api_enabled`, `primary_enabled`, `secondary_enabled`, `fallback_enabled`, `cache_enabled`, `cache_exact_match_enabled`, `cache_ttl_minutes`, `voice_enabled`, `speech_input_enabled`, `voice_output_enabled`, `voice_type`, `voice_speed`, `updated_at`, `created_at`) values (global, 0, DoR Assistant, ?, ?, both, bottom_right, #FFFFFF, #142D4E, #1769AA, #F1F4F7, #263238, openai, gpt-4o-mini, openai_compatible, https://dor.gov.np, 1, 0, 0, cpu, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1440, 0, 0, 0, female, 1, 2026-12-03 23:16:53, 2026-12-03 23:16:53))
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +22 vendor frames
+  23  app/Models/ChatbotSetting.php:64
+  24  tests/Feature/ChatbotProviderTest.php:178
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotProviderTest > external provider returns successful…   QueryException
+  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'directory_enabled' in 'INSERT INTO' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: insert into `pndc_chatbot_settings` (`scope`, `enabled`, `bot_name`, `welcome_message`, `offline_message`, `response_language`, `position`, `panel_color`, `header_color`, `user_message_color`, `bot_message_color`, `text_color`, `ai_provider`, `ai_model`, `api_format`, `website_base_url`, `website_index_enabled`, `directory_enabled`, `internal_ai_enabled`, `hardware_mode`, `gpu_enabled`, `supported_by_visible`, `provider_info_visible`, `external_api_enabled`, `primary_enabled`, `secondary_enabled`, `fallback_enabled`, `cache_enabled`, `cache_exact_match_enabled`, `cache_ttl_minutes`, `voice_enabled`, `speech_input_enabled`, `voice_output_enabled`, `voice_type`, `voice_speed`, `updated_at`, `created_at`) values (global, 0, DoR Assistant, ?, ?, both, bottom_right, #FFFFFF, #142D4E, #1769AA, #F1F4F7, #263238, openai, gpt-4o-mini, openai_compatible, https://dor.gov.np, 1, 0, 0, cpu, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1440, 0, 0, 0, female, 1, 2026-12-03 23:16:53, 2026-12-03 23:16:53))
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +22 vendor frames
+  23  app/Models/ChatbotSetting.php:64
+  24  tests/Feature/ChatbotProviderTest.php:201
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotProviderTest > registry skips rate limited provider…   QueryException
+  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'directory_enabled' in 'INSERT INTO' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: insert into `pndc_chatbot_settings` (`scope`, `enabled`, `bot_name`, `welcome_message`, `offline_message`, `response_language`, `position`, `panel_color`, `header_color`, `user_message_color`, `bot_message_color`, `text_color`, `ai_provider`, `ai_model`, `api_format`, `website_base_url`, `website_index_enabled`, `directory_enabled`, `internal_ai_enabled`, `hardware_mode`, `gpu_enabled`, `supported_by_visible`, `provider_info_visible`, `external_api_enabled`, `primary_enabled`, `secondary_enabled`, `fallback_enabled`, `cache_enabled`, `cache_exact_match_enabled`, `cache_ttl_minutes`, `voice_enabled`, `speech_input_enabled`, `voice_output_enabled`, `voice_type`, `voice_speed`, `updated_at`, `created_at`) values (global, 0, DoR Assistant, ?, ?, both, bottom_right, #FFFFFF, #142D4E, #1769AA, #F1F4F7, #263238, openai, gpt-4o-mini, openai_compatible, https://dor.gov.np, 1, 0, 0, cpu, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1440, 0, 0, 0, female, 1, 2026-12-03 23:16:53, 2026-12-03 23:16:53))
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +22 vendor frames
+  23  app/Models/ChatbotSetting.php:64
+  24  tests/Feature/ChatbotProviderTest.php:239
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotProviderTest > router fails over after rate limit an…  QueryException
+  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'directory_enabled' in 'INSERT INTO' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: insert into `pndc_chatbot_settings` (`scope`, `enabled`, `bot_name`, `welcome_message`, `offline_message`, `response_language`, `position`, `panel_color`, `header_color`, `user_message_color`, `bot_message_color`, `text_color`, `ai_provider`, `ai_model`, `api_format`, `website_base_url`, `website_index_enabled`, `directory_enabled`, `internal_ai_enabled`, `hardware_mode`, `gpu_enabled`, `supported_by_visible`, `provider_info_visible`, `external_api_enabled`, `primary_enabled`, `secondary_enabled`, `fallback_enabled`, `cache_enabled`, `cache_exact_match_enabled`, `cache_ttl_minutes`, `voice_enabled`, `speech_input_enabled`, `voice_output_enabled`, `voice_type`, `voice_speed`, `updated_at`, `created_at`) values (global, 0, DoR Assistant, ?, ?, both, bottom_right, #FFFFFF, #142D4E, #1769AA, #F1F4F7, #263238, openai, gpt-4o-mini, openai_compatible, https://dor.gov.np, 1, 0, 0, cpu, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1440, 0, 0, 0, female, 1, 2026-12-03 23:16:54, 2026-12-03 23:16:54))
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +22 vendor frames
+  23  app/Models/ChatbotSetting.php:64
+  24  tests/Feature/ChatbotProviderTest.php:281
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotProviderTest > internal provider does not hide legac…  QueryException
+  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'directory_enabled' in 'INSERT INTO' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: insert into `pndc_chatbot_settings` (`scope`, `enabled`, `bot_name`, `welcome_message`, `offline_message`, `response_language`, `position`, `panel_color`, `header_color`, `user_message_color`, `bot_message_color`, `text_color`, `ai_provider`, `ai_model`, `api_format`, `website_base_url`, `website_index_enabled`, `directory_enabled`, `internal_ai_enabled`, `hardware_mode`, `gpu_enabled`, `supported_by_visible`, `provider_info_visible`, `external_api_enabled`, `primary_enabled`, `secondary_enabled`, `fallback_enabled`, `cache_enabled`, `cache_exact_match_enabled`, `cache_ttl_minutes`, `voice_enabled`, `speech_input_enabled`, `voice_output_enabled`, `voice_type`, `voice_speed`, `updated_at`, `created_at`) values (global, 0, DoR Assistant, ?, ?, both, bottom_right, #FFFFFF, #142D4E, #1769AA, #F1F4F7, #263238, openai, gpt-4o-mini, openai_compatible, https://dor.gov.np, 1, 0, 0, cpu, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1440, 0, 0, 0, female, 1, 2026-12-03 23:16:54, 2026-12-03 23:16:54))
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +22 vendor frames
+  23  app/Models/ChatbotSetting.php:64
+  24  tests/Feature/ChatbotProviderTest.php:347
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotProviderTest > gpu provider is preferred and cpu is…   QueryException
+  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'directory_enabled' in 'INSERT INTO' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: insert into `pndc_chatbot_settings` (`scope`, `enabled`, `bot_name`, `welcome_message`, `offline_message`, `response_language`, `position`, `panel_color`, `header_color`, `user_message_color`, `bot_message_color`, `text_color`, `ai_provider`, `ai_model`, `api_format`, `website_base_url`, `website_index_enabled`, `directory_enabled`, `internal_ai_enabled`, `hardware_mode`, `gpu_enabled`, `supported_by_visible`, `provider_info_visible`, `external_api_enabled`, `primary_enabled`, `secondary_enabled`, `fallback_enabled`, `cache_enabled`, `cache_exact_match_enabled`, `cache_ttl_minutes`, `voice_enabled`, `speech_input_enabled`, `voice_output_enabled`, `voice_type`, `voice_speed`, `updated_at`, `created_at`) values (global, 0, DoR Assistant, ?, ?, both, bottom_right, #FFFFFF, #142D4E, #1769AA, #F1F4F7, #263238, openai, gpt-4o-mini, openai_compatible, https://dor.gov.np, 1, 0, 0, cpu, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1440, 0, 0, 0, female, 1, 2026-12-03 23:16:54, 2026-12-03 23:16:54))
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +22 vendor frames
+  23  app/Models/ChatbotSetting.php:64
+  24  tests/Feature/ChatbotProviderTest.php:415
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotProviderTest > gpu failure falls back to cpu provide…  QueryException
+  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'directory_enabled' in 'INSERT INTO' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: insert into `pndc_chatbot_settings` (`scope`, `enabled`, `bot_name`, `welcome_message`, `offline_message`, `response_language`, `position`, `panel_color`, `header_color`, `user_message_color`, `bot_message_color`, `text_color`, `ai_provider`, `ai_model`, `api_format`, `website_base_url`, `website_index_enabled`, `directory_enabled`, `internal_ai_enabled`, `hardware_mode`, `gpu_enabled`, `supported_by_visible`, `provider_info_visible`, `external_api_enabled`, `primary_enabled`, `secondary_enabled`, `fallback_enabled`, `cache_enabled`, `cache_exact_match_enabled`, `cache_ttl_minutes`, `voice_enabled`, `speech_input_enabled`, `voice_output_enabled`, `voice_type`, `voice_speed`, `updated_at`, `created_at`) values (global, 0, DoR Assistant, ?, ?, both, bottom_right, #FFFFFF, #142D4E, #1769AA, #F1F4F7, #263238, openai, gpt-4o-mini, openai_compatible, https://dor.gov.np, 1, 0, 0, cpu, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1440, 0, 0, 0, female, 1, 2026-12-03 23:16:54, 2026-12-03 23:16:54))
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +22 vendor frames
+  23  app/Models/ChatbotSetting.php:64
+  24  tests/Feature/ChatbotProviderTest.php:415
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotProviderTest > gpu disabled excludes gpu provider ev…  QueryException
+  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'directory_enabled' in 'INSERT INTO' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: insert into `pndc_chatbot_settings` (`scope`, `enabled`, `bot_name`, `welcome_message`, `offline_message`, `response_language`, `position`, `panel_color`, `header_color`, `user_message_color`, `bot_message_color`, `text_color`, `ai_provider`, `ai_model`, `api_format`, `website_base_url`, `website_index_enabled`, `directory_enabled`, `internal_ai_enabled`, `hardware_mode`, `gpu_enabled`, `supported_by_visible`, `provider_info_visible`, `external_api_enabled`, `primary_enabled`, `secondary_enabled`, `fallback_enabled`, `cache_enabled`, `cache_exact_match_enabled`, `cache_ttl_minutes`, `voice_enabled`, `speech_input_enabled`, `voice_output_enabled`, `voice_type`, `voice_speed`, `updated_at`, `created_at`) values (global, 0, DoR Assistant, ?, ?, both, bottom_right, #FFFFFF, #142D4E, #1769AA, #F1F4F7, #263238, openai, gpt-4o-mini, openai_compatible, https://dor.gov.np, 1, 0, 0, cpu, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1440, 0, 0, 0, female, 1, 2026-12-03 23:16:54, 2026-12-03 23:16:54))
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +22 vendor frames
+  23  app/Models/ChatbotSetting.php:64
+  24  tests/Feature/ChatbotProviderTest.php:415
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotProviderTest > auto mode routes complex questions to…  QueryException
+  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'directory_enabled' in 'INSERT INTO' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: insert into `pndc_chatbot_settings` (`scope`, `enabled`, `bot_name`, `welcome_message`, `offline_message`, `response_language`, `position`, `panel_color`, `header_color`, `user_message_color`, `bot_message_color`, `text_color`, `ai_provider`, `ai_model`, `api_format`, `website_base_url`, `website_index_enabled`, `directory_enabled`, `internal_ai_enabled`, `hardware_mode`, `gpu_enabled`, `supported_by_visible`, `provider_info_visible`, `external_api_enabled`, `primary_enabled`, `secondary_enabled`, `fallback_enabled`, `cache_enabled`, `cache_exact_match_enabled`, `cache_ttl_minutes`, `voice_enabled`, `speech_input_enabled`, `voice_output_enabled`, `voice_type`, `voice_speed`, `updated_at`, `created_at`) values (global, 0, DoR Assistant, ?, ?, both, bottom_right, #FFFFFF, #142D4E, #1769AA, #F1F4F7, #263238, openai, gpt-4o-mini, openai_compatible, https://dor.gov.np, 1, 0, 0, cpu, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1440, 0, 0, 0, female, 1, 2026-12-03 23:16:54, 2026-12-03 23:16:54))
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +22 vendor frames
+  23  app/Models/ChatbotSetting.php:64
+  24  tests/Feature/ChatbotProviderTest.php:415
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotProviderTest > internal success does not call extern…  QueryException
+  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'directory_enabled' in 'INSERT INTO' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: insert into `pndc_chatbot_settings` (`scope`, `enabled`, `bot_name`, `welcome_message`, `offline_message`, `response_language`, `position`, `panel_color`, `header_color`, `user_message_color`, `bot_message_color`, `text_color`, `ai_provider`, `ai_model`, `api_format`, `website_base_url`, `website_index_enabled`, `directory_enabled`, `internal_ai_enabled`, `hardware_mode`, `gpu_enabled`, `supported_by_visible`, `provider_info_visible`, `external_api_enabled`, `primary_enabled`, `secondary_enabled`, `fallback_enabled`, `cache_enabled`, `cache_exact_match_enabled`, `cache_ttl_minutes`, `voice_enabled`, `speech_input_enabled`, `voice_output_enabled`, `voice_type`, `voice_speed`, `updated_at`, `created_at`) values (global, 0, DoR Assistant, ?, ?, both, bottom_right, #FFFFFF, #142D4E, #1769AA, #F1F4F7, #263238, openai, gpt-4o-mini, openai_compatible, https://dor.gov.np, 1, 0, 0, cpu, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1440, 0, 0, 0, female, 1, 2026-12-03 23:16:54, 2026-12-03 23:16:54))
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +22 vendor frames
+  23  app/Models/ChatbotSetting.php:64
+  24  tests/Feature/ChatbotProviderTest.php:415
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotProviderTest > internal failure uses external only w…  QueryException
+  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'directory_enabled' in 'INSERT INTO' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: insert into `pndc_chatbot_settings` (`scope`, `enabled`, `bot_name`, `welcome_message`, `offline_message`, `response_language`, `position`, `panel_color`, `header_color`, `user_message_color`, `bot_message_color`, `text_color`, `ai_provider`, `ai_model`, `api_format`, `website_base_url`, `website_index_enabled`, `directory_enabled`, `internal_ai_enabled`, `hardware_mode`, `gpu_enabled`, `supported_by_visible`, `provider_info_visible`, `external_api_enabled`, `primary_enabled`, `secondary_enabled`, `fallback_enabled`, `cache_enabled`, `cache_exact_match_enabled`, `cache_ttl_minutes`, `voice_enabled`, `speech_input_enabled`, `voice_output_enabled`, `voice_type`, `voice_speed`, `updated_at`, `created_at`) values (global, 0, DoR Assistant, ?, ?, both, bottom_right, #FFFFFF, #142D4E, #1769AA, #F1F4F7, #263238, openai, gpt-4o-mini, openai_compatible, https://dor.gov.np, 1, 0, 0, cpu, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1440, 0, 0, 0, female, 1, 2026-12-03 23:16:54, 2026-12-03 23:16:54))
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +22 vendor frames
+  23  app/Models/ChatbotSetting.php:64
+  24  tests/Feature/ChatbotProviderTest.php:415
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotProviderTest > internal failure does not call extern…  QueryException
+  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'directory_enabled' in 'INSERT INTO' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: insert into `pndc_chatbot_settings` (`scope`, `enabled`, `bot_name`, `welcome_message`, `offline_message`, `response_language`, `position`, `panel_color`, `header_color`, `user_message_color`, `bot_message_color`, `text_color`, `ai_provider`, `ai_model`, `api_format`, `website_base_url`, `website_index_enabled`, `directory_enabled`, `internal_ai_enabled`, `hardware_mode`, `gpu_enabled`, `supported_by_visible`, `provider_info_visible`, `external_api_enabled`, `primary_enabled`, `secondary_enabled`, `fallback_enabled`, `cache_enabled`, `cache_exact_match_enabled`, `cache_ttl_minutes`, `voice_enabled`, `speech_input_enabled`, `voice_output_enabled`, `voice_type`, `voice_speed`, `updated_at`, `created_at`) values (global, 0, DoR Assistant, ?, ?, both, bottom_right, #FFFFFF, #142D4E, #1769AA, #F1F4F7, #263238, openai, gpt-4o-mini, openai_compatible, https://dor.gov.np, 1, 0, 0, cpu, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1440, 0, 0, 0, female, 1, 2026-12-03 23:16:54, 2026-12-03 23:16:54))
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +22 vendor frames
+  23  app/Models/ChatbotSetting.php:64
+  24  tests/Feature/ChatbotProviderTest.php:415
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotWebsiteIndexerTest > office sync only reconciles doc…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotWebsiteIndexerTest.php:76
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotWebsiteIndexerTest > inactive office sync deactivate…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotWebsiteIndexerTest.php:76
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotWebsiteIndexerTest > empty scan does not deactivate…   QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotWebsiteIndexerTest.php:76
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotWebsiteIndexerTest > failed scan does not deactivate…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotWebsiteIndexerTest.php:76
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ChatbotWebsiteIndexerTest > successful scan deactivates doc…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ChatbotWebsiteIndexerTest.php:76
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\CircularAdminManagementTest > super admin can create circul…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/CircularAdminManagementTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\CircularAdminManagementTest > office admin can create accou…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/CircularAdminManagementTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\CircularAdminManagementTest > office admin cannot submit an…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/CircularAdminManagementTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\CircularAdminManagementTest > office admin cannot edit anot…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/CircularAdminManagementTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\CircularAdminManagementTest > office admin cannot change st…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/CircularAdminManagementTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\CircularAdminManagementTest > super admin can edit and chan…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/CircularAdminManagementTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\CircularAdminManagementTest > office admin sees only circul…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/CircularAdminManagementTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\CircularAdminManagementTest > circular admin rejects duplic…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/CircularAdminManagementTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\CircularAdminManagementTest > circular admin cannot access…   QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/CircularAdminManagementTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ContactEmailRoutingTest > contact form routes to current of…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ContactEmailRoutingTest.php:22
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ContactEmailRoutingTest > disabled grms bcc is excluded whi…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ContactEmailRoutingTest.php:22
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ContactEmailRoutingTest > no bcc is sent when no contact bc…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ContactEmailRoutingTest.php:22
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ContactEmailRoutingTest > contact form test mode sends only…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ContactEmailRoutingTest.php:22
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ContactEmailRoutingTest > contact form shows failure when m…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ContactEmailRoutingTest.php:22
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ContactEmailRoutingTest > contact form shows failure when m…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ContactEmailRoutingTest.php:22
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ContactEmailRoutingTest > contact form does not send when o…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ContactEmailRoutingTest.php:22
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ContactEmailRoutingTest > contact form does not send when o…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ContactEmailRoutingTest.php:22
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\ExampleTest > root redirects to admin home                    QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/ExampleTest.php:14
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\OfficeProfileEmailSyncTest > primary email is synchronized…   QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/OfficeProfileEmailSyncTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\OfficeProfileEmailSyncTest > alternative email is used when…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/OfficeProfileEmailSyncTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\OfficeProfileEmailSyncTest > existing login email is preser…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/OfficeProfileEmailSyncTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\OfficeProfileEmailSyncTest > duplicate active account email…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/OfficeProfileEmailSyncTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\OfficeProfileEmailSyncTest > only authenticated office admi…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/OfficeProfileEmailSyncTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PasswordResetOtpTest > super admin office admin and circula…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PasswordResetOtpTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PasswordResetOtpTest > test mode without valid recipient bl…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PasswordResetOtpTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PasswordResetOtpTest > test mode sends otp only to configur…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PasswordResetOtpTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PasswordResetOtpTest > failed email delivery preserves prev…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PasswordResetOtpTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PasswordResetOtpTest > successful resend invalidates previo…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PasswordResetOtpTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PasswordResetOtpTest > inactive and deleted accounts cannot…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PasswordResetOtpTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PasswordResetOtpTest > email lookup is case insensitive       QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PasswordResetOtpTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PasswordResetOtpTest > project admin cannot request otp       QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PasswordResetOtpTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PasswordResetOtpTest > office admin can receive otp at uniq…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PasswordResetOtpTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PasswordResetOtpTest > alternative email is rejected when o…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PasswordResetOtpTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PasswordResetOtpTest > head office alternative email fallba…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PasswordResetOtpTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PasswordResetOtpTest > duplicate alternative email across o…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PasswordResetOtpTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PasswordResetOtpTest > valid otp resets password and invali…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PasswordResetOtpTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PasswordResetOtpTest > expired otp cannot reset password      QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PasswordResetOtpTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PasswordResetOtpTest > five invalid attempts lock the otp     QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PasswordResetOtpTest.php:24
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PublicChatbotControllerTest > no source matches does not ca…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PublicChatbotControllerTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PublicChatbotControllerTest > cache hit returns answer with…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PublicChatbotControllerTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PublicChatbotControllerTest > source match uses internal fi…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PublicChatbotControllerTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PublicChatbotControllerTest > inactive office subdomain is…   QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PublicChatbotControllerTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\PublicChatbotControllerTest > circular questions are blocke…  QueryException
+  SQLSTATE[23000]: Integrity constraint violation: 1451 Cannot delete or update a parent row: a foreign key constraint fails (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: drop table if exists `pndc_office`)
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/PublicChatbotControllerTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\UserAccountEmailTest > super admin can create user with sep…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/UserAccountEmailTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\UserAccountEmailTest > add user rejects duplicate account e…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/UserAccountEmailTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\UserAccountEmailTest > edit user can keep own account email…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/UserAccountEmailTest.php:21
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────
+   FAILED  Tests\Feature\UserAccountEmailTest > edit user rejects another accounts e…  QueryException
+  SQLSTATE[42S01]: Base table or view already exists: 1050 Table 'pndc_configuration' already exists (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: create table `pndc_configuration` (`id` bigint unsigned not null auto_increment primary key, `configuration_name` varchar(255) not null, `configuration_value` text null) default character set utf8mb4 collate 'utf8mb4_unicode_ci')
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+    860▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    861▕                 ? UniqueConstraintViolationException::class
+    862▕                 : QueryException::class;
+    863▕
+  ➜ 864▕             $exception = new $exceptionType(
+    865▕                 $this->getNameWithReadWriteType(),
+    866▕                 $query,
+    867▕                 $this->prepareBindings($bindings),
+    868▕                 $e,
+
+      +10 vendor frames
+  11  tests/Feature/UserAccountEmailTest.php:21
+
+
+  Tests:    104 failed, 19 passed (96 assertions)
+  Duration: 2.02s
+
+Connection to 192.168.20.67 closed.
+doradmin@HMIS-ICT-SDE:~$
