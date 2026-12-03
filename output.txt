@@ -1,8 +1,60 @@
-doradmin@dorweb:/var/www/dor$ cd /var/www/dor && git diff -- resources/views/home/admin/add.blade.php resources/views/home/admin/extra_data.blade.php app/Http/Controllers/Admin/HomeController.php
+doradmin@dorweb:/var/www/dor$ cd /var/www/dor && python3 - <<'PY'
+from pathlib import Path
+
+controller = Path("app/Http/Controllers/Admin/HomeController.php")
+view = Path("resources/views/home/admin/extra_data.blade.php")
+
+c = controller.read_text()
+v = view.read_text()
+
+old_c = """                    if (!$isFlashBox) {
+                        $objectHome->data_3 = trim($request->get('data_3'));
+                        $objectHome->data_4 = trim($request->get('data_4'));
+                    }"""
+
+new_c = """                    if (!$isFlashBox) {
+                        if (in_array($objectHome->home_url, ['grievance-hearing-officer', 'additional-officer'], true)) {
+                            $objectHome->data_3_title = 'Phone Number';
+                            $objectHome->data_4_title = 'Email Address';
+                        }
+                        $objectHome->data_3 = trim($request->get('data_3'));
+                        $objectHome->data_4 = trim($request->get('data_4'));
+                    }"""
+
+old_v3 = "@if ($the_home->data_3_title)"
+new_v3 = "@if (in_array($code, ['grievance-hearing-officer', 'additional-officer'], true) || $the_home->data_3_title)"
+old_v4 = "@if ($the_home->data_4_title)"
+new_v4 = "@if (in_array($code, ['grievance-hearing-officer', 'additional-officer'], true) || $the_home->data_4_title)"
+
+assert c.count(old_c) == 1, "Controller target not unique"
+assert v.count(old_v3) == 1, "data_3 condition not unique"
+assert v.count(old_v4) == 1, "data_4 condition not unique"
+
+c = c.replace(old_c, new_c, 1)
+v = v.replace(old_v3, new_v3, 1)
+v = v.replace(old_v4, new_v4, 1)
+v = v.replace("{{ $the_home->data_3_title }}", "{{ $the_home->data_3_title ?: 'Phone Number' }}", 1)
+v = v.replace("{{ $the_home->data_4_title }}", "{{ $the_home->data_4_title ?: 'Email Address' }}", 1)
+
+controller.write_text(c)
+view.write_text(v)
+
+print("SUCCESS: Contact Officer Edit fields and titles updated.")
+PY
+SUCCESS: Contact Officer Edit fields and titles updated.
+doradmin@dorweb:/var/www/dor$ cd /var/www/dor && php -l app/Http/Controllers/Admin/HomeController.php && php artisan view:cache && php artisan view:clear && git diff -- app/Http/Controllers/Admin/HomeController.php resources/views/home/admin/extra_data.blade.php
+No syntax errors detected in app/Http/Controllers/Admin/HomeController.php
+
+
+   INFO  Blade templates cached successfully.
+
+
+   INFO  Compiled views cleared successfully.
+
 diff --git a/app/Http/Controllers/Admin/HomeController.php b/app/Http/Controllers/Admin/HomeController.php
 old mode 100644
 new mode 100755
-index ce12d7e..0d5351e
+index ce12d7e..0b2bd4c
 --- a/app/Http/Controllers/Admin/HomeController.php
 +++ b/app/Http/Controllers/Admin/HomeController.php
 @@ -13,10 +13,12 @@ use App\Models\Home;
@@ -312,7 +364,18 @@ index ce12d7e..0d5351e
 
                          if ($size <= $maximum_filesize && preg_match($rEFileTypes, $extension)) {
                              $attachment = $imageFile->move($destinationPath, $new_image_name . $extension);
-@@ -702,7 +853,10 @@ class HomeController extends ConfigurationController
+@@ -679,6 +830,10 @@ class HomeController extends ConfigurationController
+                     $objectHome->data_1 = trim($request->get('data_1'));
+                     $objectHome->data_2 = trim($request->get('data_2'));
+                     if (!$isFlashBox) {
++                        if (in_array($objectHome->home_url, ['grievance-hearing-officer', 'additional-officer'], true)) {
++                            $objectHome->data_3_title = 'Phone Number';
++                            $objectHome->data_4_title = 'Email Address';
++                        }
+                         $objectHome->data_3 = trim($request->get('data_3'));
+                         $objectHome->data_4 = trim($request->get('data_4'));
+                     }
+@@ -702,7 +857,10 @@ class HomeController extends ConfigurationController
                          $insertArray = array();
                          foreach ($languages as $language) {
                              $detailId         = $request->get('detail_id_' . $language->id);
@@ -324,7 +387,7 @@ index ce12d7e..0d5351e
                              // dd(count($objectHomeDetail));
                              if ($objectHomeDetail) {
                                  $objectHomeDetail->home_heading           = trim($request->get('home_heading_' . $language->id));
-@@ -742,15 +896,39 @@ class HomeController extends ConfigurationController
+@@ -742,15 +900,39 @@ class HomeController extends ConfigurationController
                          );
                      }
 
@@ -366,7 +429,7 @@ index ce12d7e..0d5351e
              return Redirect::back()->withInput()
                  ->with('type', 'error')
                  ->with('message', 'Content is not updated.');
-@@ -761,6 +939,35 @@ class HomeController extends ConfigurationController
+@@ -761,6 +943,35 @@ class HomeController extends ConfigurationController
       * home delete action admin panel
       * @return JSON
       */
@@ -402,7 +465,7 @@ index ce12d7e..0d5351e
      public function deleteHome(Request $request)
      {
          $homeId                 = $request->get('id');
-@@ -768,6 +975,7 @@ class HomeController extends ConfigurationController
+@@ -768,6 +979,7 @@ class HomeController extends ConfigurationController
          $objectHome->is_active  = '0';
          $objectHome->is_deleted = '1';
          $objectHome->save();
@@ -410,7 +473,7 @@ index ce12d7e..0d5351e
 
          if ($objectHome->id) {
              $data['type']    = "success";
-@@ -801,6 +1009,7 @@ class HomeController extends ConfigurationController
+@@ -801,6 +1013,7 @@ class HomeController extends ConfigurationController
              $feedback['message'] = 'The home has been deactivated successfully';
              $feedback['icon']    = '<i class="icon-check-empty"></i>';
          }
@@ -418,7 +481,7 @@ index ce12d7e..0d5351e
          exit(json_encode($feedback));
      }
 
-@@ -845,7 +1054,9 @@ class HomeController extends ConfigurationController
+@@ -845,7 +1058,9 @@ class HomeController extends ConfigurationController
 
 
          if ($viewAccess) {
@@ -429,7 +492,7 @@ index ce12d7e..0d5351e
              /* $newss = Ticker::with(['details' => function($query) {
                  $query->where('language_id', 2);
              }])
-@@ -862,6 +1073,7 @@ class HomeController extends ConfigurationController
+@@ -862,6 +1077,7 @@ class HomeController extends ConfigurationController
 
              return view('home.admin.ticker_list')
                  ->with('newss', $newss)
@@ -437,7 +500,7 @@ index ce12d7e..0d5351e
                  ->with('abs_site_url', $this->abs_site_url)
                  ->with('rel_site_url', $this->rel_site_url)
                  ->with('site_name', $this->site_name)
-@@ -884,7 +1096,7 @@ class HomeController extends ConfigurationController
+@@ -884,7 +1100,7 @@ class HomeController extends ConfigurationController
              $officeId   = Auth::user()->office_id;
              $addAccess  = UserAccessControlModel::getAccessAddByModuleAndUserMapId(31, Auth::User()->id);
              $editAccess = UserAccessControlModel::getAccessUpdateByModuleAndUserMapId(31, Auth::User()->id);
@@ -446,7 +509,7 @@ index ce12d7e..0d5351e
 
              // dd($objectHome);
 
-@@ -892,7 +1104,7 @@ class HomeController extends ConfigurationController
+@@ -892,7 +1108,7 @@ class HomeController extends ConfigurationController
                  // dd($objectHome[0]->office_id);
                  if ($objectHome[0]->office_id == $officeId) {
                      $languages = Language::getActiveLanguages();
@@ -455,7 +518,7 @@ index ce12d7e..0d5351e
                      //var_dump($homes);exit;
                      return view('home.admin.ticker_edit')
                          ->with('newss', $homes)
-@@ -926,6 +1138,16 @@ class HomeController extends ConfigurationController
+@@ -926,6 +1142,16 @@ class HomeController extends ConfigurationController
      }
      public function editNewsTicker($id, Request $request)
      {
@@ -472,7 +535,7 @@ index ce12d7e..0d5351e
 
          Session::forget('class');
          Session::forget('message');
-@@ -948,7 +1170,7 @@ class HomeController extends ConfigurationController
+@@ -948,7 +1174,7 @@ class HomeController extends ConfigurationController
                  return Redirect::back()->withInput()->withErrors($validator);
              } else {
 
@@ -481,7 +544,7 @@ index ce12d7e..0d5351e
                  $objectNews->is_active             = $request->get('is_active');
 
                  $objectNews->updated_by = Auth::user()->id;
-@@ -960,7 +1182,10 @@ class HomeController extends ConfigurationController
+@@ -960,7 +1186,10 @@ class HomeController extends ConfigurationController
                      $insertArray = array();
                      foreach ($languages as $language) {
                          $detailId = $request->get('detail_id_' . $language->id);
@@ -493,7 +556,7 @@ index ce12d7e..0d5351e
                          if ($objectNewsDetail) {
                              $objectNewsDetail->ticker_title           = trim($request->get('ticker_heading_' . $language->id));
                              $objectNewsDetail->ticker_des      = trim($request->get('ticker_description_' . $language->id));
-@@ -987,6 +1212,11 @@ class HomeController extends ConfigurationController
+@@ -987,6 +1216,11 @@ class HomeController extends ConfigurationController
      public function addNewsTicker(Request $request)
      {
          $authUser = Auth::user();
@@ -505,7 +568,7 @@ index ce12d7e..0d5351e
          $languages = Language::getActiveLanguages();
          Session::forget('class');
          Session::forget('message');
-@@ -1044,8 +1274,17 @@ class HomeController extends ConfigurationController
+@@ -1044,8 +1278,17 @@ class HomeController extends ConfigurationController
 
      public function deleteNewsTicker(Request $request)
      {
@@ -525,7 +588,7 @@ index ce12d7e..0d5351e
          $objectNews->is_active  = '0';
          $objectNews->is_delete = '1';
          $objectNews->save();
-@@ -1062,8 +1301,17 @@ class HomeController extends ConfigurationController
+@@ -1062,8 +1305,17 @@ class HomeController extends ConfigurationController
      }
      public function changeNewsTickerStatus(Request $request)
      {
@@ -545,7 +608,7 @@ index ce12d7e..0d5351e
          if ($objectNews->is_active == '0') {
              $objectNews->is_active = '1';
              $objectNews->save();
-@@ -1079,4 +1327,183 @@ class HomeController extends ConfigurationController
+@@ -1079,4 +1331,183 @@ class HomeController extends ConfigurationController
          }
          exit(json_encode($feedback));
      }
@@ -729,55 +792,10 @@ index ce12d7e..0d5351e
 +    }
 +
  }
-diff --git a/resources/views/home/admin/add.blade.php b/resources/views/home/admin/add.blade.php
-old mode 100644
-new mode 100755
-index e5c9c9a..70341d7
---- a/resources/views/home/admin/add.blade.php
-+++ b/resources/views/home/admin/add.blade.php
-@@ -83,14 +83,14 @@
-                                                 <div class="control-group">
-                                                     <label class="control-label">{{ $the_home->data_3_title }}</label>
-                                                     <div class="controls">
--                                                        <input type="text" name="data_3" class="span8"
-+                                                        <input type="text" name="data_3" class="span8 flash-board-update-name-input" maxlength="80"
-                                                             value="{{ old('data_3', $the_home->data_3) }}">
-                                                     </div>
-                                                 </div>
-                                                 <div class="control-group">
-                                                     <label class="control-label">{{ $the_home->data_4_title }}</label>
-                                                     <div class="controls">
--                                                        <input type="text" name="data_4" class="span8"
-+                                                        <input type="text" name="data_4" class="span8 flash-board-update-name-input" maxlength="80"
-                                                             value="{{ old('data_4', $the_home->data_4) }}">
-                                                     </div>
-                                                 </div>
-@@ -120,6 +120,21 @@
-                                         @endforeach
-                                     @endif
-
-+                                    @if(isset($addurl) && in_array($addurl, ['grievance-hearing-officer', 'additional-officer'], true))
-+                                        <div class="control-group">
-+                                            <label class="control-label">Phone Number</label>
-+                                            <div class="controls">
-+                                                <input type="text" name="data_3" value="{{ old('data_3') }}" class="span8" maxlength="80" />
-+                                            </div>
-+                                        </div>
-+                                        <div class="control-group">
-+                                            <label class="control-label">Email Address</label>
-+                                            <div class="controls">
-+                                                <input type="email" name="data_4" value="{{ old('data_4') }}" class="span8" maxlength="150" />
-+                                            </div>
-+                                        </div>
-+                                    @endif
-+
-                                     @foreach ($languages as $language)
-                                         <div class="control-group">
-                                             <label class="control-label">Home Description (
 diff --git a/resources/views/home/admin/extra_data.blade.php b/resources/views/home/admin/extra_data.blade.php
 old mode 100644
 new mode 100755
-index 6938dca..a608a18
+index 6938dca..2068b50
 --- a/resources/views/home/admin/extra_data.blade.php
 +++ b/resources/views/home/admin/extra_data.blade.php
 @@ -9,7 +9,7 @@
@@ -798,18 +816,27 @@ index 6938dca..a608a18
          <div class="control-group">
              <label class="control-label">{{ $the_home->data_2_title }} </label>
              <div class="controls">
-@@ -32,7 +32,7 @@
+@@ -28,20 +28,20 @@
+     @endif
+ @endif
+
+-@if ($the_home->data_3_title)
++@if (in_array($code, ['grievance-hearing-officer', 'additional-officer'], true) || $the_home->data_3_title)
      <div class="control-group">
-         <label class="control-label">{{ $the_home->data_3_title }} </label>
+-        <label class="control-label">{{ $the_home->data_3_title }} </label>
++        <label class="control-label">{{ $the_home->data_3_title ?: 'Phone Number' }} </label>
          <div class="controls">
 -            <input type="text" name="data_3" class="span8" value="{{ $the_home->data_3 }}" />
 +            <input type="text" name="data_3" class="span8{{ $isLiveFlashBox ? ' flash-board-update-name-input' : '' }}" @if($isLiveFlashBox) maxlength="80" @endif value="{{ $the_home->data_3 }}" />
          </div>
      </div>
  @endif
-@@ -41,7 +41,7 @@
+
+-@if ($the_home->data_4_title)
++@if (in_array($code, ['grievance-hearing-officer', 'additional-officer'], true) || $the_home->data_4_title)
      <div class="control-group">
-         <label class="control-label">{{ $the_home->data_4_title }} </label>
+-        <label class="control-label">{{ $the_home->data_4_title }} </label>
++        <label class="control-label">{{ $the_home->data_4_title ?: 'Email Address' }} </label>
          <div class="controls">
 -            <input type="text" name="data_4" class="span8" value="{{ $the_home->data_4 }}" />
 +            <input type="text" name="data_4" class="span8{{ $isLiveFlashBox ? ' flash-board-update-name-input' : '' }}" @if($isLiveFlashBox) maxlength="80" @endif value="{{ $the_home->data_4 }}" />
