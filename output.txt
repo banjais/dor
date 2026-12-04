@@ -1,883 +1,1528 @@
-doradmin@dorweb:/var/www/dor$ cd /var/www/dor && {
-  echo "===== PREVIEW SESSION STORAGE ====="
-  sed -n '210,325p' app/Http/Controllers/Admin/PhotoStudioController.php
+doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-  echo
-  echo "===== ROLE RESTRICTION MIDDLEWARE ====="
-  grep -R -n -A100 -B10 'class RestrictAdminRoles' app/Http/Middleware
+echo "===== PHOTO STUDIO CONFIG ====="
+cat config/photo-studio.php
 
-  echo
-  echo "===== ROUTE MIDDLEWARE REGISTRATION ====="
-  grep -R -n -E 'RestrictAdminRoles|restrict.admin.roles' app/Providers bootstrap app/Http
-}
-===== PREVIEW SESSION STORAGE =====
-                        'general-info',
-                        'information-officer',
-                        'grievance-hearing-officer',
-                        'additional-officer',
-                    ], true), 403);
-                    $filename = (string) $record->home_attachment;
-                } else {
-                    $record = Staff::where('office_id', $user->office_id)
-                        ->where('is_deleted', '0')
-                        ->findOrFail($sourceRecordId);
-                    $filename = (string) ($record->photo ?: $record->attachment);
-                }
+echo
+echo "===== PYTHON ENVIRONMENT CHECK ====="
+/opt/dor-photo-venv/bin/python --version
+/opt/dor-photo-venv/bin/python -m pip show rembg opencv-python-headless opencv-python onnxruntime pillow numpy 2>/dev/null
 
-                $filename = basename($filename);
-                abort_if($filename === '' || $filename === '.' || $filename === '..', 422);
+echo
+echo "===== PHOTO PROCESSING FLOW ====="
+grep -n -E 'straighten\(|head_neck_crop\(|enhance\(|remove\(|new_session|alpha_matting|Image\.open|save\(|output|profile' \
+    app/Services/PhotoStudio/process_photo.py
 
-                $directory = realpath(public_path('uploads/' . $folder));
-                $source = $directory
-                    ? realpath($directory . DIRECTORY_SEPARATOR . $filename)
-                    : false;
+echo
+echo "===== PHP SERVICE EXECUTION ====="
+sed -n '1,155p' app/Services/PhotoStudio/PhotoStudioService.php
 
-                abort_unless(
-                    $directory && $source &&
-                    dirname($source) === $directory &&
-                    is_file($source) && is_readable($source),
-                    422,
-                    'The current photo could not be safely accessed.'
-                );
+echo
+echo "===== REMAINING PYTHON SCRIPT ====="
+sed -n '240,520p' app/Services/PhotoStudio/process_photo.py
+===== PHOTO STUDIO CONFIG =====
+<?php
 
-                $size = filesize($source);
-                $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($source);
-                $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+return [
+    /*
+    |--------------------------------------------------------------------------
+    | Local Python executable for the Photo Studio AI processor
+    |--------------------------------------------------------------------------
+    */
+    'python' => env('PHOTO_STUDIO_PYTHON'),
+];
 
-                abort_unless(
-                    $size !== false && $size <= 1024 * 1024 &&
-                    in_array($mime, ['image/jpeg', 'image/png'], true) &&
-                    in_array($extension, ['jpg', 'jpeg', 'png'], true),
-                    422,
-                    'The current photo must be a JPEG or PNG image not exceeding 1 MB.'
-                );
+===== PYTHON ENVIRONMENT CHECK =====
+Python 3.12.3
+Name: rembg
+Version: 2.0.69
+Summary: Remove image background
+Home-page: https://github.com/danielgatis/rembg
+Author: Daniel Gatis
+Author-email: danielgatis@gmail.com
+License:
+Location: /opt/dor-photo-venv/lib/python3.12/site-packages
+Requires: jsonschema, numpy, opencv-python-headless, pillow, pooch, pymatting, scikit-image, scipy, tqdm
+Required-by:
+---
+Name: opencv-python-headless
+Version: 5.0.0.93
+Summary: Wrapper package for OpenCV python bindings.
+Home-page: https://github.com/opencv/opencv-python
+Author:
+Author-email:
+License: Apache 2.0
+Location: /opt/dor-photo-venv/lib/python3.12/site-packages
+Requires: numpy
+Required-by: rembg
+---
+Name: onnxruntime
+Version: 1.23.2
+Summary: ONNX Runtime is a runtime accelerator for Machine Learning models
+Home-page: https://onnxruntime.ai
+Author: Microsoft Corporation
+Author-email: onnxruntime@microsoft.com
+License: MIT License
+Location: /opt/dor-photo-venv/lib/python3.12/site-packages
+Requires: coloredlogs, flatbuffers, numpy, packaging, protobuf, sympy
+Required-by:
+---
+Name: pillow
+Version: 12.3.0
+Summary: Python Imaging Library (fork)
+Home-page: https://python-pillow.github.io
+Author:
+Author-email: Jeffrey 'Alex' Clark <aclark@aclark.net>
+License-Expression: MIT-CMU
+Location: /opt/dor-photo-venv/lib/python3.12/site-packages
+Requires:
+Required-by: ImageIO, PyMatting, rembg, scikit-image
+---
+Name: numpy
+Version: 2.2.6
+Summary: Fundamental package for array computing in Python
+Home-page: https://numpy.org
+Author: Travis E. Oliphant et al.
+Author-email:
+License: Copyright (c) 2005-2024, NumPy Developers.
+ All rights reserved.
 
-                $upload = new UploadedFile($source, $filename, $mime, UPLOAD_ERR_OK, true);
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the following conditions are
+ met:
+
+     * Redistributions of source code must retain the above copyright
+        notice, this list of conditions and the following disclaimer.
+
+     * Redistributions in binary form must reproduce the above
+        copyright notice, this list of conditions and the following
+        disclaimer in the documentation and/or other materials provided
+        with the distribution.
+
+     * Neither the name of the NumPy Developers nor the names of any
+        contributors may be used to endorse or promote products derived
+        from this software without specific prior written permission.
+
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+ "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+ LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+ A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+ OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+ SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+ LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+ ----
+
+ The NumPy repository and source distributions bundle several libraries that are
+ compatibly licensed.  We list these here.
+
+ Name: lapack-lite
+ Files: numpy/linalg/lapack_lite/*
+ License: BSD-3-Clause
+   For details, see numpy/linalg/lapack_lite/LICENSE.txt
+
+ Name: dragon4
+ Files: numpy/_core/src/multiarray/dragon4.c
+ License: MIT
+   For license text, see numpy/_core/src/multiarray/dragon4.c
+
+ Name: libdivide
+ Files: numpy/_core/include/numpy/libdivide/*
+ License: Zlib
+   For license text, see numpy/_core/include/numpy/libdivide/LICENSE.txt
+
+
+ Note that the following files are vendored in the repository and sdist but not
+ installed in built numpy packages:
+
+ Name: Meson
+ Files: vendored-meson/meson/*
+ License: Apache 2.0
+   For license text, see vendored-meson/meson/COPYING
+
+ Name: spin
+ Files: .spin/cmds.py
+ License: BSD-3
+   For license text, see .spin/LICENSE
+
+ Name: tempita
+ Files: numpy/_build_utils/tempita/*
+ License: MIT
+   For details, see numpy/_build_utils/tempita/LICENCE.txt
+
+ ----
+
+ This binary distribution of NumPy also bundles the following software:
+
+
+ Name: OpenBLAS
+ Files: numpy.libs/libscipy_openblas*.so
+ Description: bundled as a dynamically linked library
+ Availability: https://github.com/OpenMathLib/OpenBLAS/
+ License: BSD-3-Clause
+   Copyright (c) 2011-2014, The OpenBLAS Project
+   All rights reserved.
+
+   Redistribution and use in source and binary forms, with or without
+   modification, are permitted provided that the following conditions are
+   met:
+
+      1. Redistributions of source code must retain the above copyright
+         notice, this list of conditions and the following disclaimer.
+
+      2. Redistributions in binary form must reproduce the above copyright
+         notice, this list of conditions and the following disclaimer in
+         the documentation and/or other materials provided with the
+         distribution.
+      3. Neither the name of the OpenBLAS project nor the names of
+         its contributors may be used to endorse or promote products
+         derived from this software without specific prior written
+         permission.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+   AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+   IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+   ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+   LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+   USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+ Name: LAPACK
+ Files: numpy.libs/libscipy_openblas*.so
+ Description: bundled in OpenBLAS
+ Availability: https://github.com/OpenMathLib/OpenBLAS/
+ License: BSD-3-Clause-Attribution
+   Copyright (c) 1992-2013 The University of Tennessee and The University
+                           of Tennessee Research Foundation.  All rights
+                           reserved.
+   Copyright (c) 2000-2013 The University of California Berkeley. All
+                           rights reserved.
+   Copyright (c) 2006-2013 The University of Colorado Denver.  All rights
+                           reserved.
+
+   $COPYRIGHT$
+
+   Additional copyrights may follow
+
+   $HEADER$
+
+   Redistribution and use in source and binary forms, with or without
+   modification, are permitted provided that the following conditions are
+   met:
+
+   - Redistributions of source code must retain the above copyright
+     notice, this list of conditions and the following disclaimer.
+
+   - Redistributions in binary form must reproduce the above copyright
+     notice, this list of conditions and the following disclaimer listed
+     in this license in the documentation and/or other materials
+     provided with the distribution.
+
+   - Neither the name of the copyright holders nor the names of its
+     contributors may be used to endorse or promote products derived from
+     this software without specific prior written permission.
+
+   The copyright holders provide no reassurances that the source code
+   provided does not infringe any patent, copyright, or any other
+   intellectual property rights of third parties.  The copyright holders
+   disclaim any liability to any recipient for claims brought against
+   recipient by any third party for infringement of that parties
+   intellectual property rights.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+   "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+   LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+   A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+   OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+   SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+   LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+   DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+   THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+   (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+ Name: GCC runtime library
+ Files: numpy.libs/libgfortran*.so
+ Description: dynamically linked to files compiled with gcc
+ Availability: https://gcc.gnu.org/git/?p=gcc.git;a=tree;f=libgfortran
+ License: GPL-3.0-with-GCC-exception
+   Copyright (C) 2002-2017 Free Software Foundation, Inc.
+
+   Libgfortran is free software; you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation; either version 3, or (at your option)
+   any later version.
+
+   Libgfortran is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+   GNU General Public License for more details.
+
+   Under Section 7 of GPL version 3, you are granted additional
+   permissions described in the GCC Runtime Library Exception, version
+   3.1, as published by the Free Software Foundation.
+
+   You should have received a copy of the GNU General Public License and
+   a copy of the GCC Runtime Library Exception along with this program;
+   see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
+   <http://www.gnu.org/licenses/>.
+
+ ----
+
+ Full text of license texts referred to above follows (that they are
+ listed below does not necessarily imply the conditions apply to the
+ present binary release):
+
+ ----
+
+ GCC RUNTIME LIBRARY EXCEPTION
+
+ Version 3.1, 31 March 2009
+
+ Copyright (C) 2009 Free Software Foundation, Inc. <http://fsf.org/>
+
+ Everyone is permitted to copy and distribute verbatim copies of this
+ license document, but changing it is not allowed.
+
+ This GCC Runtime Library Exception ("Exception") is an additional
+ permission under section 7 of the GNU General Public License, version
+ 3 ("GPLv3"). It applies to a given file (the "Runtime Library") that
+ bears a notice placed by the copyright holder of the file stating that
+ the file is governed by GPLv3 along with this Exception.
+
+ When you use GCC to compile a program, GCC may combine portions of
+ certain GCC header files and runtime libraries with the compiled
+ program. The purpose of this Exception is to allow compilation of
+ non-GPL (including proprietary) programs to use, in this way, the
+ header files and runtime libraries covered by this Exception.
+
+ 0. Definitions.
+
+ A file is an "Independent Module" if it either requires the Runtime
+ Library for execution after a Compilation Process, or makes use of an
+ interface provided by the Runtime Library, but is not otherwise based
+ on the Runtime Library.
+
+ "GCC" means a version of the GNU Compiler Collection, with or without
+ modifications, governed by version 3 (or a specified later version) of
+ the GNU General Public License (GPL) with the option of using any
+ subsequent versions published by the FSF.
+
+ "GPL-compatible Software" is software whose conditions of propagation,
+ modification and use would permit combination with GCC in accord with
+ the license of GCC.
+
+ "Target Code" refers to output from any compiler for a real or virtual
+ target processor architecture, in executable form or suitable for
+ input to an assembler, loader, linker and/or execution
+ phase. Notwithstanding that, Target Code does not include data in any
+ format that is used as a compiler intermediate representation, or used
+ for producing a compiler intermediate representation.
+
+ The "Compilation Process" transforms code entirely represented in
+ non-intermediate languages designed for human-written code, and/or in
+ Java Virtual Machine byte code, into Target Code. Thus, for example,
+ use of source code generators and preprocessors need not be considered
+ part of the Compilation Process, since the Compilation Process can be
+ understood as starting with the output of the generators or
+ preprocessors.
+
+ A Compilation Process is "Eligible" if it is done using GCC, alone or
+ with other GPL-compatible software, or if it is done without using any
+ work based on GCC. For example, using non-GPL-compatible Software to
+ optimize any GCC intermediate representations would not qualify as an
+ Eligible Compilation Process.
+
+ 1. Grant of Additional Permission.
+
+ You have permission to propagate a work of Target Code formed by
+ combining the Runtime Library with Independent Modules, even if such
+ propagation would otherwise violate the terms of GPLv3, provided that
+ all Target Code was generated by Eligible Compilation Processes. You
+ may then convey such a combination under terms of your choice,
+ consistent with the licensing of the Independent Modules.
+
+ 2. No Weakening of GCC Copyleft.
+
+ The availability of this Exception does not imply any general
+ presumption that third-party software is unaffected by the copyleft
+ requirements of the license of GCC.
+
+ ----
+
+                     GNU GENERAL PUBLIC LICENSE
+                        Version 3, 29 June 2007
+
+  Copyright (C) 2007 Free Software Foundation, Inc. <http://fsf.org/>
+  Everyone is permitted to copy and distribute verbatim copies
+  of this license document, but changing it is not allowed.
+
+                             Preamble
+
+   The GNU General Public License is a free, copyleft license for
+ software and other kinds of works.
+
+   The licenses for most software and other practical works are designed
+ to take away your freedom to share and change the works.  By contrast,
+ the GNU General Public License is intended to guarantee your freedom to
+ share and change all versions of a program--to make sure it remains free
+ software for all its users.  We, the Free Software Foundation, use the
+ GNU General Public License for most of our software; it applies also to
+ any other work released this way by its authors.  You can apply it to
+ your programs, too.
+
+   When we speak of free software, we are referring to freedom, not
+ price.  Our General Public Licenses are designed to make sure that you
+ have the freedom to distribute copies of free software (and charge for
+ them if you wish), that you receive source code or can get it if you
+ want it, that you can change the software or use pieces of it in new
+ free programs, and that you know you can do these things.
+
+   To protect your rights, we need to prevent others from denying you
+ these rights or asking you to surrender the rights.  Therefore, you have
+ certain responsibilities if you distribute copies of the software, or if
+ you modify it: responsibilities to respect the freedom of others.
+
+   For example, if you distribute copies of such a program, whether
+ gratis or for a fee, you must pass on to the recipients the same
+ freedoms that you received.  You must make sure that they, too, receive
+ or can get the source code.  And you must show them these terms so they
+ know their rights.
+
+   Developers that use the GNU GPL protect your rights with two steps:
+ (1) assert copyright on the software, and (2) offer you this License
+ giving you legal permission to copy, distribute and/or modify it.
+
+   For the developers' and authors' protection, the GPL clearly explains
+ that there is no warranty for this free software.  For both users' and
+ authors' sake, the GPL requires that modified versions be marked as
+ changed, so that their problems will not be attributed erroneously to
+ authors of previous versions.
+
+   Some devices are designed to deny users access to install or run
+ modified versions of the software inside them, although the manufacturer
+ can do so.  This is fundamentally incompatible with the aim of
+ protecting users' freedom to change the software.  The systematic
+ pattern of such abuse occurs in the area of products for individuals to
+ use, which is precisely where it is most unacceptable.  Therefore, we
+ have designed this version of the GPL to prohibit the practice for those
+ products.  If such problems arise substantially in other domains, we
+ stand ready to extend this provision to those domains in future versions
+ of the GPL, as needed to protect the freedom of users.
+
+   Finally, every program is threatened constantly by software patents.
+ States should not allow patents to restrict development and use of
+ software on general-purpose computers, but in those that do, we wish to
+ avoid the special danger that patents applied to a free program could
+ make it effectively proprietary.  To prevent this, the GPL assures that
+ patents cannot be used to render the program non-free.
+
+   The precise terms and conditions for copying, distribution and
+ modification follow.
+
+                        TERMS AND CONDITIONS
+
+   0. Definitions.
+
+   "This License" refers to version 3 of the GNU General Public License.
+
+   "Copyright" also means copyright-like laws that apply to other kinds of
+ works, such as semiconductor masks.
+
+   "The Program" refers to any copyrightable work licensed under this
+ License.  Each licensee is addressed as "you".  "Licensees" and
+ "recipients" may be individuals or organizations.
+
+   To "modify" a work means to copy from or adapt all or part of the work
+ in a fashion requiring copyright permission, other than the making of an
+ exact copy.  The resulting work is called a "modified version" of the
+ earlier work or a work "based on" the earlier work.
+
+   A "covered work" means either the unmodified Program or a work based
+ on the Program.
+
+   To "propagate" a work means to do anything with it that, without
+ permission, would make you directly or secondarily liable for
+ infringement under applicable copyright law, except executing it on a
+ computer or modifying a private copy.  Propagation includes copying,
+ distribution (with or without modification), making available to the
+ public, and in some countries other activities as well.
+
+   To "convey" a work means any kind of propagation that enables other
+ parties to make or receive copies.  Mere interaction with a user through
+ a computer network, with no transfer of a copy, is not conveying.
+
+   An interactive user interface displays "Appropriate Legal Notices"
+ to the extent that it includes a convenient and prominently visible
+ feature that (1) displays an appropriate copyright notice, and (2)
+ tells the user that there is no warranty for the work (except to the
+ extent that warranties are provided), that licensees may convey the
+ work under this License, and how to view a copy of this License.  If
+ the interface presents a list of user commands or options, such as a
+ menu, a prominent item in the list meets this criterion.
+
+   1. Source Code.
+
+   The "source code" for a work means the preferred form of the work
+ for making modifications to it.  "Object code" means any non-source
+ form of a work.
+
+   A "Standard Interface" means an interface that either is an official
+ standard defined by a recognized standards body, or, in the case of
+ interfaces specified for a particular programming language, one that
+ is widely used among developers working in that language.
+
+   The "System Libraries" of an executable work include anything, other
+ than the work as a whole, that (a) is included in the normal form of
+ packaging a Major Component, but which is not part of that Major
+ Component, and (b) serves only to enable use of the work with that
+ Major Component, or to implement a Standard Interface for which an
+ implementation is available to the public in source code form.  A
+ "Major Component", in this context, means a major essential component
+ (kernel, window system, and so on) of the specific operating system
+ (if any) on which the executable work runs, or a compiler used to
+ produce the work, or an object code interpreter used to run it.
+
+   The "Corresponding Source" for a work in object code form means all
+ the source code needed to generate, install, and (for an executable
+ work) run the object code and to modify the work, including scripts to
+ control those activities.  However, it does not include the work's
+ System Libraries, or general-purpose tools or generally available free
+ programs which are used unmodified in performing those activities but
+ which are not part of the work.  For example, Corresponding Source
+ includes interface definition files associated with source files for
+ the work, and the source code for shared libraries and dynamically
+ linked subprograms that the work is specifically designed to require,
+ such as by intimate data communication or control flow between those
+ subprograms and other parts of the work.
+
+   The Corresponding Source need not include anything that users
+ can regenerate automatically from other parts of the Corresponding
+ Source.
+
+   The Corresponding Source for a work in source code form is that
+ same work.
+
+   2. Basic Permissions.
+
+   All rights granted under this License are granted for the term of
+ copyright on the Program, and are irrevocable provided the stated
+ conditions are met.  This License explicitly affirms your unlimited
+ permission to run the unmodified Program.  The output from running a
+ covered work is covered by this License only if the output, given its
+ content, constitutes a covered work.  This License acknowledges your
+ rights of fair use or other equivalent, as provided by copyright law.
+
+   You may make, run and propagate covered works that you do not
+ convey, without conditions so long as your license otherwise remains
+ in force.  You may convey covered works to others for the sole purpose
+ of having them make modifications exclusively for you, or provide you
+ with facilities for running those works, provided that you comply with
+ the terms of this License in conveying all material for which you do
+ not control copyright.  Those thus making or running the covered works
+ for you must do so exclusively on your behalf, under your direction
+ and control, on terms that prohibit them from making any copies of
+ your copyrighted material outside their relationship with you.
+
+   Conveying under any other circumstances is permitted solely under
+ the conditions stated below.  Sublicensing is not allowed; section 10
+ makes it unnecessary.
+
+   3. Protecting Users' Legal Rights From Anti-Circumvention Law.
+
+   No covered work shall be deemed part of an effective technological
+ measure under any applicable law fulfilling obligations under article
+ 11 of the WIPO copyright treaty adopted on 20 December 1996, or
+ similar laws prohibiting or restricting circumvention of such
+ measures.
+
+   When you convey a covered work, you waive any legal power to forbid
+ circumvention of technological measures to the extent such circumvention
+ is effected by exercising rights under this License with respect to
+ the covered work, and you disclaim any intention to limit operation or
+ modification of the work as a means of enforcing, against the work's
+ users, your or third parties' legal rights to forbid circumvention of
+ technological measures.
+
+   4. Conveying Verbatim Copies.
+
+   You may convey verbatim copies of the Program's source code as you
+ receive it, in any medium, provided that you conspicuously and
+ appropriately publish on each copy an appropriate copyright notice;
+ keep intact all notices stating that this License and any
+ non-permissive terms added in accord with section 7 apply to the code;
+ keep intact all notices of the absence of any warranty; and give all
+ recipients a copy of this License along with the Program.
+
+   You may charge any price or no price for each copy that you convey,
+ and you may offer support or warranty protection for a fee.
+
+   5. Conveying Modified Source Versions.
+
+   You may convey a work based on the Program, or the modifications to
+ produce it from the Program, in the form of source code under the
+ terms of section 4, provided that you also meet all of these conditions:
+
+     a) The work must carry prominent notices stating that you modified
+     it, and giving a relevant date.
+
+     b) The work must carry prominent notices stating that it is
+     released under this License and any conditions added under section
+     7.  This requirement modifies the requirement in section 4 to
+     "keep intact all notices".
+
+     c) You must license the entire work, as a whole, under this
+     License to anyone who comes into possession of a copy.  This
+     License will therefore apply, along with any applicable section 7
+     additional terms, to the whole of the work, and all its parts,
+     regardless of how they are packaged.  This License gives no
+     permission to license the work in any other way, but it does not
+     invalidate such permission if you have separately received it.
+
+     d) If the work has interactive user interfaces, each must display
+     Appropriate Legal Notices; however, if the Program has interactive
+     interfaces that do not display Appropriate Legal Notices, your
+     work need not make them do so.
+
+   A compilation of a covered work with other separate and independent
+ works, which are not by their nature extensions of the covered work,
+ and which are not combined with it such as to form a larger program,
+ in or on a volume of a storage or distribution medium, is called an
+ "aggregate" if the compilation and its resulting copyright are not
+ used to limit the access or legal rights of the compilation's users
+ beyond what the individual works permit.  Inclusion of a covered work
+ in an aggregate does not cause this License to apply to the other
+ parts of the aggregate.
+
+   6. Conveying Non-Source Forms.
+
+   You may convey a covered work in object code form under the terms
+ of sections 4 and 5, provided that you also convey the
+ machine-readable Corresponding Source under the terms of this License,
+ in one of these ways:
+
+     a) Convey the object code in, or embodied in, a physical product
+     (including a physical distribution medium), accompanied by the
+     Corresponding Source fixed on a durable physical medium
+     customarily used for software interchange.
+
+     b) Convey the object code in, or embodied in, a physical product
+     (including a physical distribution medium), accompanied by a
+     written offer, valid for at least three years and valid for as
+     long as you offer spare parts or customer support for that product
+     model, to give anyone who possesses the object code either (1) a
+     copy of the Corresponding Source for all the software in the
+     product that is covered by this License, on a durable physical
+     medium customarily used for software interchange, for a price no
+     more than your reasonable cost of physically performing this
+     conveying of source, or (2) access to copy the
+     Corresponding Source from a network server at no charge.
+
+     c) Convey individual copies of the object code with a copy of the
+     written offer to provide the Corresponding Source.  This
+     alternative is allowed only occasionally and noncommercially, and
+     only if you received the object code with such an offer, in accord
+     with subsection 6b.
+
+     d) Convey the object code by offering access from a designated
+     place (gratis or for a charge), and offer equivalent access to the
+     Corresponding Source in the same way through the same place at no
+     further charge.  You need not require recipients to copy the
+     Corresponding Source along with the object code.  If the place to
+     copy the object code is a network server, the Corresponding Source
+     may be on a different server (operated by you or a third party)
+     that supports equivalent copying facilities, provided you maintain
+     clear directions next to the object code saying where to find the
+     Corresponding Source.  Regardless of what server hosts the
+     Corresponding Source, you remain obligated to ensure that it is
+     available for as long as needed to satisfy these requirements.
+
+     e) Convey the object code using peer-to-peer transmission, provided
+     you inform other peers where the object code and Corresponding
+     Source of the work are being offered to the general public at no
+     charge under subsection 6d.
+
+   A separable portion of the object code, whose source code is excluded
+ from the Corresponding Source as a System Library, need not be
+ included in conveying the object code work.
+
+   A "User Product" is either (1) a "consumer product", which means any
+ tangible personal property which is normally used for personal, family,
+ or household purposes, or (2) anything designed or sold for incorporation
+ into a dwelling.  In determining whether a product is a consumer product,
+ doubtful cases shall be resolved in favor of coverage.  For a particular
+ product received by a particular user, "normally used" refers to a
+ typical or common use of that class of product, regardless of the status
+ of the particular user or of the way in which the particular user
+ actually uses, or expects or is expected to use, the product.  A product
+ is a consumer product regardless of whether the product has substantial
+ commercial, industrial or non-consumer uses, unless such uses represent
+ the only significant mode of use of the product.
+
+   "Installation Information" for a User Product means any methods,
+ procedures, authorization keys, or other information required to install
+ and execute modified versions of a covered work in that User Product from
+ a modified version of its Corresponding Source.  The information must
+ suffice to ensure that the continued functioning of the modified object
+ code is in no case prevented or interfered with solely because
+ modification has been made.
+
+   If you convey an object code work under this section in, or with, or
+ specifically for use in, a User Product, and the conveying occurs as
+ part of a transaction in which the right of possession and use of the
+ User Product is transferred to the recipient in perpetuity or for a
+ fixed term (regardless of how the transaction is characterized), the
+ Corresponding Source conveyed under this section must be accompanied
+ by the Installation Information.  But this requirement does not apply
+ if neither you nor any third party retains the ability to install
+ modified object code on the User Product (for example, the work has
+ been installed in ROM).
+
+   The requirement to provide Installation Information does not include a
+ requirement to continue to provide support service, warranty, or updates
+ for a work that has been modified or installed by the recipient, or for
+ the User Product in which it has been modified or installed.  Access to a
+ network may be denied when the modification itself materially and
+ adversely affects the operation of the network or violates the rules and
+ protocols for communication across the network.
+
+   Corresponding Source conveyed, and Installation Information provided,
+ in accord with this section must be in a format that is publicly
+ documented (and with an implementation available to the public in
+ source code form), and must require no special password or key for
+ unpacking, reading or copying.
+
+   7. Additional Terms.
+
+   "Additional permissions" are terms that supplement the terms of this
+ License by making exceptions from one or more of its conditions.
+ Additional permissions that are applicable to the entire Program shall
+ be treated as though they were included in this License, to the extent
+ that they are valid under applicable law.  If additional permissions
+ apply only to part of the Program, that part may be used separately
+ under those permissions, but the entire Program remains governed by
+ this License without regard to the additional permissions.
+
+   When you convey a copy of a covered work, you may at your option
+ remove any additional permissions from that copy, or from any part of
+ it.  (Additional permissions may be written to require their own
+ removal in certain cases when you modify the work.)  You may place
+ additional permissions on material, added by you to a covered work,
+ for which you have or can give appropriate copyright permission.
+
+   Notwithstanding any other provision of this License, for material you
+ add to a covered work, you may (if authorized by the copyright holders of
+ that material) supplement the terms of this License with terms:
+
+     a) Disclaiming warranty or limiting liability differently from the
+     terms of sections 15 and 16 of this License; or
+
+     b) Requiring preservation of specified reasonable legal notices or
+     author attributions in that material or in the Appropriate Legal
+     Notices displayed by works containing it; or
+
+     c) Prohibiting misrepresentation of the origin of that material, or
+     requiring that modified versions of such material be marked in
+     reasonable ways as different from the original version; or
+
+     d) Limiting the use for publicity purposes of names of licensors or
+     authors of the material; or
+
+     e) Declining to grant rights under trademark law for use of some
+     trade names, trademarks, or service marks; or
+
+     f) Requiring indemnification of licensors and authors of that
+     material by anyone who conveys the material (or modified versions of
+     it) with contractual assumptions of liability to the recipient, for
+     any liability that these contractual assumptions directly impose on
+     those licensors and authors.
+
+   All other non-permissive additional terms are considered "further
+ restrictions" within the meaning of section 10.  If the Program as you
+ received it, or any part of it, contains a notice stating that it is
+ governed by this License along with a term that is a further
+ restriction, you may remove that term.  If a license document contains
+ a further restriction but permits relicensing or conveying under this
+ License, you may add to a covered work material governed by the terms
+ of that license document, provided that the further restriction does
+ not survive such relicensing or conveying.
+
+   If you add terms to a covered work in accord with this section, you
+ must place, in the relevant source files, a statement of the
+ additional terms that apply to those files, or a notice indicating
+ where to find the applicable terms.
+
+   Additional terms, permissive or non-permissive, may be stated in the
+ form of a separately written license, or stated as exceptions;
+ the above requirements apply either way.
+
+   8. Termination.
+
+   You may not propagate or modify a covered work except as expressly
+ provided under this License.  Any attempt otherwise to propagate or
+ modify it is void, and will automatically terminate your rights under
+ this License (including any patent licenses granted under the third
+ paragraph of section 11).
+
+   However, if you cease all violation of this License, then your
+ license from a particular copyright holder is reinstated (a)
+ provisionally, unless and until the copyright holder explicitly and
+ finally terminates your license, and (b) permanently, if the copyright
+ holder fails to notify you of the violation by some reasonable means
+ prior to 60 days after the cessation.
+
+   Moreover, your license from a particular copyright holder is
+ reinstated permanently if the copyright holder notifies you of the
+ violation by some reasonable means, this is the first time you have
+ received notice of violation of this License (for any work) from that
+ copyright holder, and you cure the violation prior to 30 days after
+ your receipt of the notice.
+
+   Termination of your rights under this section does not terminate the
+ licenses of parties who have received copies or rights from you under
+ this License.  If your rights have been terminated and not permanently
+ reinstated, you do not qualify to receive new licenses for the same
+ material under section 10.
+
+   9. Acceptance Not Required for Having Copies.
+
+   You are not required to accept this License in order to receive or
+ run a copy of the Program.  Ancillary propagation of a covered work
+ occurring solely as a consequence of using peer-to-peer transmission
+ to receive a copy likewise does not require acceptance.  However,
+ nothing other than this License grants you permission to propagate or
+ modify any covered work.  These actions infringe copyright if you do
+ not accept this License.  Therefore, by modifying or propagating a
+ covered work, you indicate your acceptance of this License to do so.
+
+   10. Automatic Licensing of Downstream Recipients.
+
+   Each time you convey a covered work, the recipient automatically
+ receives a license from the original licensors, to run, modify and
+ propagate that work, subject to this License.  You are not responsible
+ for enforcing compliance by third parties with this License.
+
+   An "entity transaction" is a transaction transferring control of an
+ organization, or substantially all assets of one, or subdividing an
+ organization, or merging organizations.  If propagation of a covered
+ work results from an entity transaction, each party to that
+ transaction who receives a copy of the work also receives whatever
+ licenses to the work the party's predecessor in interest had or could
+ give under the previous paragraph, plus a right to possession of the
+ Corresponding Source of the work from the predecessor in interest, if
+ the predecessor has it or can get it with reasonable efforts.
+
+   You may not impose any further restrictions on the exercise of the
+ rights granted or affirmed under this License.  For example, you may
+ not impose a license fee, royalty, or other charge for exercise of
+ rights granted under this License, and you may not initiate litigation
+ (including a cross-claim or counterclaim in a lawsuit) alleging that
+ any patent claim is infringed by making, using, selling, offering for
+ sale, or importing the Program or any portion of it.
+
+   11. Patents.
+
+   A "contributor" is a copyright holder who authorizes use under this
+ License of the Program or a work on which the Program is based.  The
+ work thus licensed is called the contributor's "contributor version".
+
+   A contributor's "essential patent claims" are all patent claims
+ owned or controlled by the contributor, whether already acquired or
+ hereafter acquired, that would be infringed by some manner, permitted
+ by this License, of making, using, or selling its contributor version,
+ but do not include claims that would be infringed only as a
+ consequence of further modification of the contributor version.  For
+ purposes of this definition, "control" includes the right to grant
+ patent sublicenses in a manner consistent with the requirements of
+ this License.
+
+   Each contributor grants you a non-exclusive, worldwide, royalty-free
+ patent license under the contributor's essential patent claims, to
+ make, use, sell, offer for sale, import and otherwise run, modify and
+ propagate the contents of its contributor version.
+
+   In the following three paragraphs, a "patent license" is any express
+ agreement or commitment, however denominated, not to enforce a patent
+ (such as an express permission to practice a patent or covenant not to
+ sue for patent infringement).  To "grant" such a patent license to a
+ party means to make such an agreement or commitment not to enforce a
+ patent against the party.
+
+   If you convey a covered work, knowingly relying on a patent license,
+ and the Corresponding Source of the work is not available for anyone
+ to copy, free of charge and under the terms of this License, through a
+ publicly available network server or other readily accessible means,
+ then you must either (1) cause the Corresponding Source to be so
+ available, or (2) arrange to deprive yourself of the benefit of the
+ patent license for this particular work, or (3) arrange, in a manner
+ consistent with the requirements of this License, to extend the patent
+ license to downstream recipients.  "Knowingly relying" means you have
+ actual knowledge that, but for the patent license, your conveying the
+ covered work in a country, or your recipient's use of the covered work
+ in a country, would infringe one or more identifiable patents in that
+ country that you have reason to believe are valid.
+
+   If, pursuant to or in connection with a single transaction or
+ arrangement, you convey, or propagate by procuring conveyance of, a
+ covered work, and grant a patent license to some of the parties
+ receiving the covered work authorizing them to use, propagate, modify
+ or convey a specific copy of the covered work, then the patent license
+ you grant is automatically extended to all recipients of the covered
+ work and works based on it.
+
+   A patent license is "discriminatory" if it does not include within
+ the scope of its coverage, prohibits the exercise of, or is
+ conditioned on the non-exercise of one or more of the rights that are
+ specifically granted under this License.  You may not convey a covered
+ work if you are a party to an arrangement with a third party that is
+ in the business of distributing software, under which you make payment
+ to the third party based on the extent of your activity of conveying
+ the work, and under which the third party grants, to any of the
+ parties who would receive the covered work from you, a discriminatory
+ patent license (a) in connection with copies of the covered work
+ conveyed by you (or copies made from those copies), or (b) primarily
+ for and in connection with specific products or compilations that
+ contain the covered work, unless you entered into that arrangement,
+ or that patent license was granted, prior to 28 March 2007.
+
+   Nothing in this License shall be construed as excluding or limiting
+ any implied license or other defenses to infringement that may
+ otherwise be available to you under applicable patent law.
+
+   12. No Surrender of Others' Freedom.
+
+   If conditions are imposed on you (whether by court order, agreement or
+ otherwise) that contradict the conditions of this License, they do not
+ excuse you from the conditions of this License.  If you cannot convey a
+ covered work so as to satisfy simultaneously your obligations under this
+ License and any other pertinent obligations, then as a consequence you may
+ not convey it at all.  For example, if you agree to terms that obligate you
+ to collect a royalty for further conveying from those to whom you convey
+ the Program, the only way you could satisfy both those terms and this
+ License would be to refrain entirely from conveying the Program.
+
+   13. Use with the GNU Affero General Public License.
+
+   Notwithstanding any other provision of this License, you have
+ permission to link or combine any covered work with a work licensed
+ under version 3 of the GNU Affero General Public License into a single
+ combined work, and to convey the resulting work.  The terms of this
+ License will continue to apply to the part which is the covered work,
+ but the special requirements of the GNU Affero General Public License,
+ section 13, concerning interaction through a network will apply to the
+ combination as such.
+
+   14. Revised Versions of this License.
+
+   The Free Software Foundation may publish revised and/or new versions of
+ the GNU General Public License from time to time.  Such new versions will
+ be similar in spirit to the present version, but may differ in detail to
+ address new problems or concerns.
+
+   Each version is given a distinguishing version number.  If the
+ Program specifies that a certain numbered version of the GNU General
+ Public License "or any later version" applies to it, you have the
+ option of following the terms and conditions either of that numbered
+ version or of any later version published by the Free Software
+ Foundation.  If the Program does not specify a version number of the
+ GNU General Public License, you may choose any version ever published
+ by the Free Software Foundation.
+
+   If the Program specifies that a proxy can decide which future
+ versions of the GNU General Public License can be used, that proxy's
+ public statement of acceptance of a version permanently authorizes you
+ to choose that version for the Program.
+
+   Later license versions may give you additional or different
+ permissions.  However, no additional obligations are imposed on any
+ author or copyright holder as a result of your choosing to follow a
+ later version.
+
+   15. Disclaimer of Warranty.
+
+   THERE IS NO WARRANTY FOR THE PROGRAM, TO THE EXTENT PERMITTED BY
+ APPLICABLE LAW.  EXCEPT WHEN OTHERWISE STATED IN WRITING THE COPYRIGHT
+ HOLDERS AND/OR OTHER PARTIES PROVIDE THE PROGRAM "AS IS" WITHOUT WARRANTY
+ OF ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING, BUT NOT LIMITED TO,
+ THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ PURPOSE.  THE ENTIRE RISK AS TO THE QUALITY AND PERFORMANCE OF THE PROGRAM
+ IS WITH YOU.  SHOULD THE PROGRAM PROVE DEFECTIVE, YOU ASSUME THE COST OF
+ ALL NECESSARY SERVICING, REPAIR OR CORRECTION.
+
+   16. Limitation of Liability.
+
+   IN NO EVENT UNLESS REQUIRED BY APPLICABLE LAW OR AGREED TO IN WRITING
+ WILL ANY COPYRIGHT HOLDER, OR ANY OTHER PARTY WHO MODIFIES AND/OR CONVEYS
+ THE PROGRAM AS PERMITTED ABOVE, BE LIABLE TO YOU FOR DAMAGES, INCLUDING ANY
+ GENERAL, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES ARISING OUT OF THE
+ USE OR INABILITY TO USE THE PROGRAM (INCLUDING BUT NOT LIMITED TO LOSS OF
+ DATA OR DATA BEING RENDERED INACCURATE OR LOSSES SUSTAINED BY YOU OR THIRD
+ PARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER PROGRAMS),
+ EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE POSSIBILITY OF
+ SUCH DAMAGES.
+
+   17. Interpretation of Sections 15 and 16.
+
+   If the disclaimer of warranty and limitation of liability provided
+ above cannot be given local legal effect according to their terms,
+ reviewing courts shall apply local law that most closely approximates
+ an absolute waiver of all civil liability in connection with the
+ Program, unless a warranty or assumption of liability accompanies a
+ copy of the Program in return for a fee.
+
+                      END OF TERMS AND CONDITIONS
+
+             How to Apply These Terms to Your New Programs
+
+   If you develop a new program, and you want it to be of the greatest
+ possible use to the public, the best way to achieve this is to make it
+ free software which everyone can redistribute and change under these terms.
+
+   To do so, attach the following notices to the program.  It is safest
+ to attach them to the start of each source file to most effectively
+ state the exclusion of warranty; and each file should have at least
+ the "copyright" line and a pointer to where the full notice is found.
+
+     <one line to give the program's name and a brief idea of what it does.>
+     Copyright (C) <year>  <name of author>
+
+     This program is free software: you can redistribute it and/or modify
+     it under the terms of the GNU General Public License as published by
+     the Free Software Foundation, either version 3 of the License, or
+     (at your option) any later version.
+
+     This program is distributed in the hope that it will be useful,
+     but WITHOUT ANY WARRANTY; without even the implied warranty of
+     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+     GNU General Public License for more details.
+
+     You should have received a copy of the GNU General Public License
+     along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+ Also add information on how to contact you by electronic and paper mail.
+
+   If the program does terminal interaction, make it output a short
+ notice like this when it starts in an interactive mode:
+
+     <program>  Copyright (C) <year>  <name of author>
+     This program comes with ABSOLUTELY NO WARRANTY; for details type `show w'.
+     This is free software, and you are welcome to redistribute it
+     under certain conditions; type `show c' for details.
+
+ The hypothetical commands `show w' and `show c' should show the appropriate
+ parts of the General Public License.  Of course, your program's commands
+ might be different; for a GUI interface, you would use an "about box".
+
+   You should also get your employer (if you work as a programmer) or school,
+ if any, to sign a "copyright disclaimer" for the program, if necessary.
+ For more information on this, and how to apply and follow the GNU GPL, see
+ <http://www.gnu.org/licenses/>.
+
+   The GNU General Public License does not permit incorporating your program
+ into proprietary programs.  If your program is a subroutine library, you
+ may consider it more useful to permit linking proprietary applications with
+ the library.  If this is what you want to do, use the GNU Lesser General
+ Public License instead of this License.  But first, please read
+ <http://www.gnu.org/philosophy/why-not-lgpl.html>.
+
+ Name: libquadmath
+ Files: numpy.libs/libquadmath*.so
+ Description: dynamically linked to files compiled with gcc
+ Availability: https://gcc.gnu.org/git/?p=gcc.git;a=tree;f=libquadmath
+ License: LGPL-2.1-or-later
+
+     GCC Quad-Precision Math Library
+     Copyright (C) 2010-2019 Free Software Foundation, Inc.
+     Written by Francois-Xavier Coudert  <fxcoudert@gcc.gnu.org>
+
+     This file is part of the libquadmath library.
+     Libquadmath is free software; you can redistribute it and/or
+     modify it under the terms of the GNU Library General Public
+     License as published by the Free Software Foundation; either
+     version 2.1 of the License, or (at your option) any later version.
+
+     Libquadmath is distributed in the hope that it will be useful,
+     but WITHOUT ANY WARRANTY; without even the implied warranty of
+     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+     Lesser General Public License for more details.
+     https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+Location: /opt/dor-photo-venv/lib/python3.12/site-packages
+Requires:
+Required-by: ImageIO, numba, onnxruntime, opencv-python-headless, PyMatting, rembg, scikit-image, scipy, tifffile
+
+===== PHOTO PROCESSING FLOW =====
+14:from rembg import new_session, remove
+21:def straighten(image):
+84:def head_neck_crop(image):
+150:def enhance(image, profile="standard"):
+156:    if profile == "office_chief":
+190:    if profile == "office_chief":
+525:    parser.add_argument("--output", required=True)
+527:        "--profile",
+539:    destination = Path(args.output)
+550:    with Image.open(source) as original:
+568:    bgr, rotation, face_detected = straighten(bgr)
+573:        bgr, framing_applied = head_neck_crop(bgr)
+576:    bgr = enhance(bgr, args.profile)
+586:    Image.fromarray(processed_rgb).save(prepared, format="PNG")
+596:            session = new_session("u2net_human_seg")
+597:            if args.profile == "office_chief":
+600:                mask_bytes = remove(
+607:                with Image.open(BytesIO(mask_bytes)) as mask_result:
+621:                result_bytes = remove(
+627:                with Image.open(BytesIO(result_bytes)) as result:
+676:    final_image.save(
+691:        "profile": args.profile,
+708:            ] if args.profile == "office_chief" else [
+715:        "output_bytes": destination.stat().st_size
+
+===== PHP SERVICE EXECUTION =====
+<?php
+
+namespace App\Services\PhotoStudio;
+
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Session;
+use RuntimeException;
+use Symfony\Component\Process\Process;
+
+class PhotoStudioService
+{
+    private string $workspace;
+    private string $python;
+    private string $processor;
+    private string $numbaCache;
+
+    public function __construct()
+    {
+        $this->workspace = rtrim(sys_get_temp_dir(), '/')
+            . '/dor-photo-studio';
+
+        $this->python = (string) config('photo-studio.python');
+
+        if ($this->python === '' || !is_executable($this->python)) {
+            throw new RuntimeException('Photo Studio Python executable is not configured or executable.');
+        }
+        $this->processor = base_path(
+            'app/Services/PhotoStudio/process_photo.py'
+        );
+
+        if (!is_dir($this->workspace)) {
+            if (!mkdir($this->workspace, 0700, true) && !is_dir($this->workspace)) {
+                throw new RuntimeException('Private AI workspace could not be created.');
             }
         }
 
-        if (!$upload) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Please select a photo.',
-            ], 422);
+        chmod($this->workspace, 0700);
+
+        $this->numbaCache = $this->workspace . '/numba-cache';
+
+        if (!is_dir($this->numbaCache)) {
+            if (!mkdir($this->numbaCache, 0700, true) && !is_dir($this->numbaCache)) {
+                throw new RuntimeException('Private AI cache directory could not be created.');
+            }
         }
 
-        $oldPending = $this->pendingPreview($type);
-        $newToken = null;
-
-        try {
-            $framing = 'head_neck';
-
-            $profile = 'office_chief';
-
-            $previewResult = $studio->createPreview(
-                $upload,
-                $framing,
-                $profile
-            );
-
-            $newToken = $previewResult['token'];
-            $quality = $previewResult['quality'];
-
-            $studio->getPreviewPath($newToken);
-
-            Session::put($this->sessionKey($type), [
-                'token' => $newToken,
-                'quality_level' => $quality['level'],
-                'user_id' => (int) $user->id,
-                'created_at' => time(),
-                'operation' => $operation,
-                'record_id' => $recordId,
-            ]);
-
-            if ($oldPending && $oldPending['token'] !== $newToken) {
-                $studio->delete($oldPending['token']);
-            }
-
-            return response()->json([
-                'status' => 'success',
-                'token' => $newToken,
-                'preview_url' => route('admin.photo-studio.preview', [
-                    'type' => $type,
-                    'token' => $newToken,
-                ]),
-                'expires_in' => self::PREVIEW_LIFETIME,
-                'quality' => $quality,
-            ]);
-        } catch (Throwable $exception) {
-            if ($newToken) {
-                $studio->delete($newToken);
-            }
-
-            report($exception);
-
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Photo processing failed. Please try another photo.',
-            ], 422);
-        }
+        chmod($this->numbaCache, 0700);
     }
 
     /**
-     * Display a preview only to the Admin session that created it.
+     * Save an uploaded original privately and generate its AI preview.
+     * The original upload is never modified.
      */
-    /**
-     * Download the current original photo for an authorized record.
-     */
-    public function downloadExistingPhoto(string $type, int $recordId): BinaryFileResponse
-    {
+    public function createPreview(
+        UploadedFile $upload,
+        string $framing = 'full',
+        string $profile = 'standard'
+    ): array {
+        if (!in_array($framing, ['full', 'head_neck'], true)) {
+            throw new RuntimeException('Invalid photo framing option.');
+        }
 
-===== ROLE RESTRICTION MIDDLEWARE =====
-app/Http/Middleware/RestrictAdminRoles.php-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php-2-
-app/Http/Middleware/RestrictAdminRoles.php-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php-4-
-app/Http/Middleware/RestrictAdminRoles.php-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php-8-use Illuminate\Support\Facades\DB;
-app/Http/Middleware/RestrictAdminRoles.php-9-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php-10-
-app/Http/Middleware/RestrictAdminRoles.php:11:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php-12-{
-app/Http/Middleware/RestrictAdminRoles.php-13-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php-14-    {
-app/Http/Middleware/RestrictAdminRoles.php-15-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php-16-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php-17-        }
-app/Http/Middleware/RestrictAdminRoles.php-18-
-app/Http/Middleware/RestrictAdminRoles.php-19-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php-20-
-app/Http/Middleware/RestrictAdminRoles.php-21-        // Legacy ACL, User Type and Module administration is Super Admin only.
-app/Http/Middleware/RestrictAdminRoles.php-22-        $adminPath = trim($request->path(), '/');
-app/Http/Middleware/RestrictAdminRoles.php-23-        $superAdminOnlyPaths = [
-app/Http/Middleware/RestrictAdminRoles.php-24-            'admin/access-control',
-app/Http/Middleware/RestrictAdminRoles.php-25-            'admin/access-control-user',
-app/Http/Middleware/RestrictAdminRoles.php-26-            'admin/acess-control',
-app/Http/Middleware/RestrictAdminRoles.php-27-            'admin/acess-control-user',
-app/Http/Middleware/RestrictAdminRoles.php-28-            'admin/usertypes',
-app/Http/Middleware/RestrictAdminRoles.php-29-            'admin/usertype',
-app/Http/Middleware/RestrictAdminRoles.php-30-            'admin/module',
-app/Http/Middleware/RestrictAdminRoles.php-31-        ];
-app/Http/Middleware/RestrictAdminRoles.php-32-
-app/Http/Middleware/RestrictAdminRoles.php-33-        foreach ($superAdminOnlyPaths as $restrictedPath) {
-app/Http/Middleware/RestrictAdminRoles.php-34-            if (
-app/Http/Middleware/RestrictAdminRoles.php-35-                $adminPath === $restrictedPath ||
-app/Http/Middleware/RestrictAdminRoles.php-36-                str_starts_with($adminPath, $restrictedPath . '/')
-app/Http/Middleware/RestrictAdminRoles.php-37-            ) {
-app/Http/Middleware/RestrictAdminRoles.php-38-                abort_unless(
-app/Http/Middleware/RestrictAdminRoles.php-39-                    $roleId === 2,
-app/Http/Middleware/RestrictAdminRoles.php-40-                    403,
-app/Http/Middleware/RestrictAdminRoles.php-41-                    'You are not authorized to manage legacy access controls.'
-app/Http/Middleware/RestrictAdminRoles.php-42-                );
-app/Http/Middleware/RestrictAdminRoles.php-43-            }
-app/Http/Middleware/RestrictAdminRoles.php-44-        }
-app/Http/Middleware/RestrictAdminRoles.php-45-
-app/Http/Middleware/RestrictAdminRoles.php-46-        // Dedicated Contact Directory Admin: allow Directory routes only.
-app/Http/Middleware/RestrictAdminRoles.php-47-        if ($roleId === 18) {
-app/Http/Middleware/RestrictAdminRoles.php-48-            $user = Auth::user();
-app/Http/Middleware/RestrictAdminRoles.php-49-
-app/Http/Middleware/RestrictAdminRoles.php-50-            abort_unless(
-app/Http/Middleware/RestrictAdminRoles.php-51-                (string) $user->is_active === '1' && $user->deleted_at === null,
-app/Http/Middleware/RestrictAdminRoles.php-52-                403,
-app/Http/Middleware/RestrictAdminRoles.php-53-                'This account is inactive.'
-app/Http/Middleware/RestrictAdminRoles.php-54-            );
-app/Http/Middleware/RestrictAdminRoles.php-55-
-app/Http/Middleware/RestrictAdminRoles.php-56-            $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php-57-            $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php-58-
-app/Http/Middleware/RestrictAdminRoles.php-59-            if (
-app/Http/Middleware/RestrictAdminRoles.php-60-                in_array($routeName, [
-app/Http/Middleware/RestrictAdminRoles.php-61-                    'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php-62-                    'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php-63-                    'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php-64-                ], true)
-app/Http/Middleware/RestrictAdminRoles.php-65-                || ($routeName && str_starts_with($routeName, 'admin.contact-directory.'))
-app/Http/Middleware/RestrictAdminRoles.php-66-            ) {
-app/Http/Middleware/RestrictAdminRoles.php-67-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php-68-            }
-app/Http/Middleware/RestrictAdminRoles.php-69-
-app/Http/Middleware/RestrictAdminRoles.php-70-            abort(403, 'Contact Directory Admin access is limited to Contact Directory.');
-app/Http/Middleware/RestrictAdminRoles.php-71-        }
-app/Http/Middleware/RestrictAdminRoles.php-72-
-app/Http/Middleware/RestrictAdminRoles.php-73-        // An appointed Directory Admin receives only Directory-specific access.
-app/Http/Middleware/RestrictAdminRoles.php-74-        $isDirectoryAdmin = DB::table('contact_directory_admins as cda')
-app/Http/Middleware/RestrictAdminRoles.php-75-            ->join('users as u', 'u.id', '=', 'cda.user_id')
-app/Http/Middleware/RestrictAdminRoles.php-76-            ->where('cda.user_id', Auth::id())
-app/Http/Middleware/RestrictAdminRoles.php-77-            ->where('cda.is_active', 1)
-app/Http/Middleware/RestrictAdminRoles.php-78-            ->where('u.is_active', '1')
-app/Http/Middleware/RestrictAdminRoles.php-79-            ->whereNull('u.deleted_at')
-app/Http/Middleware/RestrictAdminRoles.php-80-            ->exists();
-app/Http/Middleware/RestrictAdminRoles.php-81-
-app/Http/Middleware/RestrictAdminRoles.php-82-        if ($isDirectoryAdmin) {
-app/Http/Middleware/RestrictAdminRoles.php-83-            $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php-84-            $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php-85-
-app/Http/Middleware/RestrictAdminRoles.php-86-            $directoryAdminAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php-87-                'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php-88-                'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php-89-                'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php-90-                'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php-91-                'admin.contact-directory.index',
-app/Http/Middleware/RestrictAdminRoles.php-92-            ];
-app/Http/Middleware/RestrictAdminRoles.php-93-
-app/Http/Middleware/RestrictAdminRoles.php-94-            if (in_array($routeName, $directoryAdminAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php-95-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php-96-            }
-app/Http/Middleware/RestrictAdminRoles.php-97-
-app/Http/Middleware/RestrictAdminRoles.php-98-            // Future Directory features may use this dedicated route namespace.
-app/Http/Middleware/RestrictAdminRoles.php-99-            if ($routeName && str_starts_with($routeName, 'admin.contact-directory.')) {
-app/Http/Middleware/RestrictAdminRoles.php-100-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php-101-            }
-app/Http/Middleware/RestrictAdminRoles.php-102-
-app/Http/Middleware/RestrictAdminRoles.php-103-            abort(403, 'Directory Admin access is limited to Contact Directory.');
-app/Http/Middleware/RestrictAdminRoles.php-104-        }
-app/Http/Middleware/RestrictAdminRoles.php-105-
-app/Http/Middleware/RestrictAdminRoles.php-106-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php-107-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php-108-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php-109-        }
-app/Http/Middleware/RestrictAdminRoles.php-110-
-app/Http/Middleware/RestrictAdminRoles.php-111-        $route = $request->route();
---
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-2-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-4-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-20-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-27-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-36-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-40-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-51-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-52-            // OfficeController enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-57-            // These modules are not granted to Role 12 in group_access_list.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-58-            $restrictedRoutePrefixes = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-59-                'admin.users',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-60-                'admin.user.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-61-                'admin.usertypes',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-62-                'admin.usertype.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-63-                'admin.offices',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-64-                'admin.office.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-65-                'admin.access.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-66-                'admin.module.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-67-            ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-68-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-69-            foreach ($restrictedRoutePrefixes as $prefix) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-70-                if ($routeName && str_starts_with($routeName, $prefix)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-71-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-72-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-73-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-74-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-75-            // Also protect ACL routes that do not have route names.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-76-            $adminPath = trim($request->path(), '/');
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-77-            foreach ([
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-78-                'admin/access-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-79-                'admin/access-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-80-                'admin/acess-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-81-                'admin/acess-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-82-                'admin/module/',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-83-            ] as $restrictedPath) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-84-                if ($adminPath === $restrictedPath ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-85-                    str_starts_with($adminPath, $restrictedPath . '/') ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-86-                    str_starts_with($adminPath, $restrictedPath)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-87-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-88-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-89-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-90-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-91-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-92-        abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-93-    }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-94-}
---
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-2-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-4-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-20-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-27-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-36-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-40-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-51-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-52-            // OfficeController enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-57-            // These modules are not granted to Role 12 in group_access_list.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-58-            $restrictedRoutePrefixes = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-59-                'admin.users',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-60-                'admin.user.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-61-                'admin.usertypes',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-62-                'admin.usertype.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-63-                'admin.offices',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-64-                'admin.office.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-65-                'admin.access.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-66-                'admin.module.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-67-            ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-68-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-69-            foreach ($restrictedRoutePrefixes as $prefix) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-70-                if ($routeName && str_starts_with($routeName, $prefix)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-71-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-72-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-73-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-74-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-75-            // Also protect ACL routes that do not have route names.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-76-            $adminPath = trim($request->path(), '/');
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-77-            foreach ([
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-78-                'admin/access-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-79-                'admin/access-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-80-                'admin/acess-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-81-                'admin/acess-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-82-                'admin/module/',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-83-            ] as $restrictedPath) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-84-                if ($adminPath === $restrictedPath ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-85-                    str_starts_with($adminPath, $restrictedPath . '/') ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-86-                    str_starts_with($adminPath, $restrictedPath)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-87-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-88-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-89-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-90-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-91-            // Preserve Role 12's existing content-management routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-92-            // Only the explicitly restricted administrative modules above are denied.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-93-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-94-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-95-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-96-        // Role 13 remains limited to its explicitly allowed routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-97-        abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-98-    }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-99-}
---
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-2-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-4-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-20-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-27-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-36-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-40-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-51-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-52-            // OfficeController enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-57-            // These modules are not granted to Role 12 in group_access_list.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-58-            $restrictedRoutePrefixes = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-59-                'admin.users',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-60-                'admin.user.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-61-                'admin.usertypes',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-62-                'admin.usertype.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-63-                'admin.offices',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-64-                'admin.office.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-65-                'office.sortorder',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-66-                'admin.circular.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-67-                'admin.access.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-68-                'admin.module.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-69-            ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-70-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-71-            foreach ($restrictedRoutePrefixes as $prefix) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-72-                if ($routeName && str_starts_with($routeName, $prefix)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-73-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-74-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-75-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-76-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-77-            // Also protect ACL routes that do not have route names.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-78-            $adminPath = trim($request->path(), '/');
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-79-            foreach ([
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-80-                'admin/access-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-81-                'admin/access-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-82-                'admin/acess-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-83-                'admin/acess-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-84-                'admin/module/',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-85-            ] as $restrictedPath) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-86-                if ($adminPath === $restrictedPath ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-87-                    str_starts_with($adminPath, $restrictedPath . '/') ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-88-                    str_starts_with($adminPath, $restrictedPath)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-89-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-90-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-91-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-92-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-93-            // Preserve Role 12's existing content-management routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-94-            // Only the explicitly restricted administrative modules above are denied.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-95-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-96-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-97-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-98-        // Role 13 remains limited to its explicitly allowed routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-99-        abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-100-    }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-101-}
---
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-2-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-4-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-9-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-11-{
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-17-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-19-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-20-        // Super Admin, Project Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-24-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-27-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-36-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-40-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-45-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-51-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-52-            // OfficeController separately enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-56-        }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-57-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-58-        abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-59-    }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-60-}
---
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-2-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-4-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-20-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-27-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-36-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-40-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-51-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-52-            // OfficeController enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-57-            // These modules are not granted to Role 12 in group_access_list.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-58-            $restrictedRoutePrefixes = [
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-59-                'admin.users',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-60-                'admin.user.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-61-                'admin.usertypes',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-62-                'admin.usertype.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-63-                'admin.offices',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-64-                'admin.office.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-65-                'office.sortorder',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-66-                'admin.circular.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-67-                'admin.website-theme.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-68-                'admin.website-identity.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-69-                'admin.access.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-70-                'admin.module.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-71-            ];
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-72-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-73-            foreach ($restrictedRoutePrefixes as $prefix) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-74-                if ($routeName && str_starts_with($routeName, $prefix)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-75-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-76-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-77-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-78-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-79-            // Also protect ACL routes that do not have route names.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-80-            $adminPath = trim($request->path(), '/');
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-81-            foreach ([
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-82-                'admin/access-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-83-                'admin/access-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-84-                'admin/acess-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-85-                'admin/acess-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-86-                'admin/module/',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-87-            ] as $restrictedPath) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-88-                if ($adminPath === $restrictedPath ||
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-89-                    str_starts_with($adminPath, $restrictedPath . '/') ||
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-90-                    str_starts_with($adminPath, $restrictedPath)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-91-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-92-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-93-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-94-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-95-            // Preserve Role 12's existing content-management routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-96-            // Only the explicitly restricted administrative modules above are denied.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-97-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-98-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-99-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-100-        // Role 13 remains limited to its explicitly allowed routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-101-        abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-102-    }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-103-}
---
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-2-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-4-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-20-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-27-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-36-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-40-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-51-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-52-            // OfficeController enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-57-            // These modules are not granted to Role 12 in group_access_list.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-58-            $restrictedRoutePrefixes = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-59-                'admin.users',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-60-                'admin.user.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-61-                'admin.usertypes',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-62-                'admin.usertype.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-63-                'admin.offices',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-64-                'admin.office.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-65-                'office.sortorder',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-66-                'admin.access.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-67-                'admin.module.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-68-            ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-69-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-70-            foreach ($restrictedRoutePrefixes as $prefix) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-71-                if ($routeName && str_starts_with($routeName, $prefix)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-72-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-73-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-74-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-75-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-76-            // Also protect ACL routes that do not have route names.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-77-            $adminPath = trim($request->path(), '/');
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-78-            foreach ([
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-79-                'admin/access-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-80-                'admin/access-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-81-                'admin/acess-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-82-                'admin/acess-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-83-                'admin/module/',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-84-            ] as $restrictedPath) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-85-                if ($adminPath === $restrictedPath ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-86-                    str_starts_with($adminPath, $restrictedPath . '/') ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-87-                    str_starts_with($adminPath, $restrictedPath)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-88-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-89-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-90-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-91-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-92-            // Preserve Role 12's existing content-management routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-93-            // Only the explicitly restricted administrative modules above are denied.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-94-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-95-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-96-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-97-        // Role 13 remains limited to its explicitly allowed routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-98-        abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-99-    }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-100-}
---
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-2-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-4-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-20-        // Restore Office Admin's previous authenticated admin route access.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-21-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-25-        // Super Admin, Project Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-26-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-27-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-28-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-29-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-30-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-31-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-32-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-33-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-34-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-35-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-36-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-37-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-38-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-39-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-40-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-41-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-42-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-46-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-47-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-48-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-49-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-50-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-51-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-52-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-53-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-57-            // OfficeController separately enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-58-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-59-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-60-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-61-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-62-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-63-        abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-64-    }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-65-}
+        if (!in_array($profile, ['standard', 'office_chief'], true)) {
+            throw new RuntimeException('Invalid photo processing profile.');
+        }
 
-===== ROUTE MIDDLEWARE REGISTRATION =====
-app/Http/Kernel.php:59:        'restrict.admin.roles' => \App\Http\Middleware\RestrictAdminRoles::class,
-app/Http/Middleware/RestrictAdminRoles.php:11:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512:10:class RestrictAdminRoles
+        if (!$upload->isValid()) {
+            throw new RuntimeException('The uploaded photo is invalid.');
+        }
+
+        if ($upload->getSize() > 1024 * 1024) {
+            throw new RuntimeException('Photo size must not exceed 1 MB.');
+        }
+
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))
+            ->file($upload->getRealPath());
+
+        $extension = match ($mime) {
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            default => throw new RuntimeException('Only JPEG and PNG photos are supported.'),
+        };
+
+        $imageInfo = getimagesize($upload->getRealPath());
+
+        if (
+            !$imageInfo ||
+            $imageInfo[0] < 1 ||
+            $imageInfo[1] < 1 ||
+            ($imageInfo[0] * $imageInfo[1]) > 25000000
+        ) {
+            throw new RuntimeException('Photo dimensions are invalid or too large.');
+        }
+
+        $id = bin2hex(random_bytes(24));
+        $directory = $this->workspace . '/' . $id;
+
+        if (!mkdir($directory, 0700)) {
+            throw new RuntimeException('Private photo workspace could not be created.');
+        }
+
+        chmod($directory, 0700);
+
+        $originalPath = $directory . '/original.' . $extension;
+        $previewPath = $directory . '/preview.jpg';
+
+        try {
+            if (!copy($upload->getRealPath(), $originalPath)) {
+                throw new RuntimeException('Original photo could not be stored privately.');
+            }
+
+            chmod($originalPath, 0600);
+
+            $process = new Process([
+                $this->python,
+                $this->processor,
+                '--input',
+                $originalPath,
+                '--output',
+                $previewPath,
+                '--framing',
+                $framing,
+                '--profile',
+                $profile,
+            ], null, [
+                'NUMBA_CACHE_DIR' => $this->numbaCache,
+            ]);
+
+            $process->setTimeout(180);
+            $process->run();
+
+            if (!$process->isSuccessful() || !is_file($previewPath)) {
+                $errorData = null;
+                $errorLines = preg_split('/\\R/', trim($process->getErrorOutput()));
+
+                foreach (array_reverse($errorLines) as $errorLine) {
+                    $decodedError = json_decode($errorLine, true);
+
+                    if (is_array($decodedError) && ($decodedError['status'] ?? null) === 'error') {
+                        $errorData = $decodedError;
+                        break;
+                    }
+                }
+
+                $errorMessage = $errorData['message'] ?? null;
+
+                if (
+                    ($errorData['status'] ?? null) === 'error' &&
+                    $errorMessage === "No human face detected. Please upload a valid photo."
+                ) {
+                    throw new RuntimeException($errorMessage);
+                }
+
+                throw new RuntimeException('AI photo processing failed. Please try again.');
+            }
+
+===== REMAINING PYTHON SCRIPT =====
+    left = (width - side) // 2
+    top = (height - side) // 2
+
+    square = source[top:top + side, left:left + side]
+
+    return Image.fromarray(square).convert("RGBA")
+
+
+def smart_frame(foreground, source_image, padding=0.10):
+    """
+    Normalize subject scale on an 800x800 canvas.
+    Preserve the segmented subject pixels and extend only the background.
+    """
+    source = np.asarray(source_image.convert("RGB"))
+    alpha = np.asarray(foreground.getchannel("A"))
+
+    if alpha.shape != source.shape[:2]:
+        return _opaque_square_fallback(source_image), False, None
+
+    ys, xs = np.where(alpha > 64)
+
+    if len(xs) == 0 or len(ys) == 0:
+        return _opaque_square_fallback(source_image), False, None
+
+    left = int(xs.min())
+    top = int(ys.min())
+    right = int(xs.max()) + 1
+    bottom = int(ys.max()) + 1
+
+    subject_width = right - left
+    subject_height = bottom - top
+    image_area = foreground.width * foreground.height
+    subject_area = subject_width * subject_height
+
+    if (
+        subject_width < 20
+        or subject_height < 20
+        or subject_area / max(image_area, 1) < 0.02
+        or subject_area / max(image_area, 1) > 0.98
+    ):
+        return _opaque_square_fallback(source_image), False, None
+
+    # Use one consistent neutral background for all approved portraits.
+    # The segmented foreground remains separate and is composited above it.
+    background_image = Image.new(
+        "RGBA", (800, 800), (250, 250, 250, 255)
+    )
+
+    # Keep a small transparent margin around the complete subject.
+    margin_x = max(8, int(round(subject_width * 0.06)))
+    margin_y = max(8, int(round(subject_height * 0.06)))
+
+    crop_left = max(0, left - margin_x)
+    crop_top = max(0, top - margin_y)
+    crop_right = min(foreground.width, right + margin_x)
+    crop_bottom = min(foreground.height, bottom + margin_y)
+
+    subject_crop = foreground.crop(
+        (crop_left, crop_top, crop_right, crop_bottom)
+    )
+
+    # Target subject size: 84% canvas height, at most 88% width.
+    scale = min(
+        672.0 / subject_height,
+        704.0 / subject_width
+    )
+
+    new_size = (
+        max(1, int(round(subject_crop.width * scale))),
+        max(1, int(round(subject_crop.height * scale)))
+    )
+    subject_crop = subject_crop.resize(
+        new_size, Image.Resampling.LANCZOS
+    )
+
+    # Align the subject consistently without cutting its detected bounds.
+    subject_center_x = (left + right) / 2.0
+    paste_x = int(round(400 - (subject_center_x - crop_left) * scale))
+    paste_y = int(round(64 - (top - crop_top) * scale))
+
+    layer = Image.new("RGBA", (800, 800), (0, 0, 0, 0))
+    layer.alpha_composite(subject_crop, dest=(paste_x, paste_y))
+
+    result = Image.alpha_composite(background_image, layer)
+
+    return result, True, {
+        "left": left,
+        "top": top,
+        "right": right,
+        "bottom": bottom,
+        "target_subject_height": 672,
+        "target_subject_width_max": 704
+    }
+
+
+
+def estimate_body_rotation(foreground):
+    """Conservatively estimate residual torso lean from the subject mask."""
+    alpha = np.asarray(foreground.convert("RGBA").getchannel("A"))
+    ys, xs = np.where(alpha > 128)
+
+    if len(xs) < 500:
+        return 0.0, {"status": "insufficient_subject_mask"}
+
+    top, bottom = int(ys.min()), int(ys.max()) + 1
+    width = int(xs.max()) + 1 - int(xs.min())
+    height = bottom - top
+
+    if height < 160 or height < width * 0.75:
+        return 0.0, {"status": "body_shape_not_reliable"}
+
+    # Exclude head and extreme lower edge; use torso/lower-body rows.
+    start_y = top + int(height * 0.30)
+    end_y = top + int(height * 0.86)
+    step = max(1, height // 120)
+    row_y, row_x = [], []
+    min_pixels = max(10, int(width * 0.08))
+
+    for y in range(start_y, end_y, step):
+        row_pixels = np.flatnonzero(alpha[y] > 128)
+        if len(row_pixels) >= min_pixels:
+            row_y.append(float(y))
+            row_x.append(float(np.median(row_pixels)))
+
+    if len(row_y) < 15 or max(row_y) - min(row_y) < height * 0.40:
+        return 0.0, {"status": "insufficient_centreline_data"}
+
+    y_values = np.asarray(row_y, dtype=np.float64)
+    x_values = np.asarray(row_x, dtype=np.float64)
+
+    # Median pairwise slope reduces the influence of irregular silhouette rows.
+    dy = y_values[:, None] - y_values[None, :]
+    dx = x_values[:, None] - x_values[None, :]
+    upper = np.triu(np.ones(dy.shape, dtype=bool), k=1)
+    valid = upper & (np.abs(dy) > 0)
+    slopes = dx[valid] / dy[valid]
+
+    if slopes.size < 40:
+        return 0.0, {"status": "insufficient_slope_samples"}
+
+    slope = float(np.median(slopes))
+    intercept = float(np.median(x_values - slope * y_values))
+    residual = x_values - (slope * y_values + intercept)
+    median_error = float(np.median(np.abs(residual)))
+
+    total = float(np.sum((x_values - np.median(x_values)) ** 2))
+    error = float(np.sum(np.minimum(residual ** 2, (width * 0.08) ** 2)))
+    r_squared = 1.0 if total < 1.0 else max(0.0, 1.0 - error / total)
+
+    # Residual correction after the existing eye-line rotation.
+    correction = -math.degrees(math.atan(slope))
+    reliable = (
+        r_squared >= 0.60
+        and median_error <= max(2.5, width * 0.02)
+        and 0.8 <= abs(correction) <= 5.0
+    )
+
+    details = {
+        "estimated_residual_degrees": round(correction, 2),
+        "fit_r_squared": round(r_squared, 3),
+        "median_error_pixels": round(median_error, 2),
+        "sampled_rows": len(row_y),
+    }
+
+    if not reliable:
+        details["status"] = "not_confident"
+        return 0.0, details
+
+    details["status"] = "confident"
+    return round(correction, 2), details
+
+
+def rotate_foreground_and_source(foreground, source_image, angle):
+    """Rotate the whole segmented portrait without reflected edge pixels."""
+    rgba = np.asarray(foreground.convert("RGBA"))
+    rgb = np.asarray(source_image.convert("RGB"))
+    height, width = rgba.shape[:2]
+
+    center = (width / 2.0, height / 2.0)
+    matrix = cv2.getRotationMatrix2D(center, angle, 1.0)
+
+    cos_a = abs(matrix[0, 0])
+    sin_a = abs(matrix[0, 1])
+    new_width = int(height * sin_a + width * cos_a)
+    new_height = int(height * cos_a + width * sin_a)
+
+    matrix[0, 2] += new_width / 2.0 - center[0]
+    matrix[1, 2] += new_height / 2.0 - center[1]
+
+    rotated_rgba = cv2.warpAffine(
+        rgba, matrix, (new_width, new_height),
+        flags=cv2.INTER_CUBIC,
+        borderMode=cv2.BORDER_CONSTANT,
+        borderValue=(250, 250, 250, 0)
+    )
+    rotated_rgba[:, :, 3] = np.clip(
+        rotated_rgba[:, :, 3], 0, 255
+    ).astype(np.uint8)
+
+    rotated_rgb = cv2.warpAffine(
+        rgb, matrix, (new_width, new_height),
+        flags=cv2.INTER_CUBIC,
+        borderMode=cv2.BORDER_CONSTANT,
+        borderValue=(250, 250, 250)
+    )
+
+    return (
+        Image.fromarray(rotated_rgba, "RGBA"),
+        Image.fromarray(rotated_rgb, "RGB")
+    )
+
+
+def assess_quality(image_rgb, source_width=None, source_height=None):
+    """
+    Assess enhanced source detail before segmentation and upscaling.
+    Small dimensions alone can never produce a poor classification.
+    """
+    if image_rgb is None or image_rgb.size == 0:
+        raise ValueError("Quality assessment received an empty image.")
+
+    height, width = image_rgb.shape[:2]
+    gray = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2GRAY)
+
+    # Normalize measurement size so thresholds are less resolution-dependent.
+    normalized = cv2.resize(
+        gray, (256, 256), interpolation=cv2.INTER_AREA
+        if max(width, height) >= 256 else cv2.INTER_CUBIC
+    )
+
+    normalized_float = normalized.astype(np.float32)
+    sharpness = float(cv2.Laplacian(
+        normalized_float, cv2.CV_32F
+    ).var())
+
+    contrast = float(normalized_float.std())
+    clipped_ratio = float(np.mean(
+        (normalized <= 5) | (normalized >= 250)
+    ))
+
+    edges = cv2.Canny(normalized, 60, 140)
+    edge_density = float(np.mean(edges > 0))
+
+    # Poor requires multiple severe indicators, never dimensions alone.
+    very_flat = sharpness < 3.0 and contrast < 8.0
+    almost_no_detail = (
+        sharpness < 1.2 and
+        edge_density < 0.001 and
+        contrast < 15.0
+    )
+    severely_clipped = clipped_ratio > 0.90 and contrast < 18.0
+
+    if very_flat or almost_no_detail or severely_clipped:
+        level = "poor"
+        warning = "Photo quality is too low. Please upload a clearer photo."
+    else:
+        low_detail = sharpness < 25.0
+        low_contrast = contrast < 15.0
+        excessive_clipping = clipped_ratio > 0.35
+        small_source = (
+            source_width is not None and source_height is not None
+            and min(source_width, source_height) < 80
+        )
+
+        if low_detail or low_contrast or excessive_clipping or small_source:
+            level = "warning"
+            warning = "Photo quality may be low. Please review the preview carefully."
+        else:
+            level = "good"
+            warning = None
+
+    return {
+        "level": level,
+        "warning": warning,
+        "metrics": {
+            "sharpness": round(sharpness, 2),
+            "contrast": round(contrast, 2),
+            "clipped_ratio": round(clipped_ratio, 4),
+            "edge_density": round(edge_density, 4),
+        },
+    }
+
 doradmin@dorweb:/var/www/dor$
