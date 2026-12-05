@@ -1,380 +1,866 @@
-oradmin@dorweb:/var/www/dor$ cd /var/www/dor
+doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-echo "===== 1. ALL UNDERDOR OFFICE HEAD ROWS ====="
-python3 - <<'PY'
-import zipfile, xml.etree.ElementTree as ET
-
-f = "/tmp/DOR-Telephone-2083-08-08.xlsx"
-ns = {
-    "m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
-    "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-}
-
-with zipfile.ZipFile(f) as z:
-    wb = ET.fromstring(z.read("xl/workbook.xml"))
-    rel = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
-    targets = {x.attrib["Id"]: x.attrib["Target"] for x in rel}
-    ss = []
-    if "xl/sharedStrings.xml" in z.namelist():
-        root = ET.fromstring(z.read("xl/sharedStrings.xml"))
-        ss = ["".join(t.text or "" for t in si.findall(".//m:t", ns))
-              for si in root.findall("m:si", ns)]
-
-    sh = next(s for s in wb.findall("m:sheets/m:sheet", ns)
-              if s.attrib["name"] == "UnderDoR")
-    target = targets[sh.attrib["{"+ns["r"]+"}id"]]
-    path = target.lstrip("/") if target.startswith("/") else "xl/" + target
-    path = path.replace("xl/xl/", "xl/")
-    root = ET.fromstring(z.read(path))
-
-    for row in root.findall(".//m:sheetData/m:row", ns):
-        vals = []
-        for c in row.findall("m:c", ns):
-            v = c.find("m:v", ns)
-            inline = c.find("m:is", ns)
-            value = ""
-            if v is not None:
-                value = v.text or ""
-                if c.attrib.get("t") == "s":
-                    value = ss[int(value)]
-            elif inline is not None:
-                value = "".join(t.text or "" for t in inline.findall(".//m:t", ns))
-            if value.strip():
-                vals.append(f'{c.attrib.get("r")}={value}')
-        if vals:
-            print(" | ".join(vals))
-PY
+echo "===== CONTACT DIRECTORY ROUTES SOURCE ====="
+grep -n -B 5 -A 35 "contact-directory" routes/web.php
 
 echo
-echo "===== 2. CORRECT DATABASE TABLE STRUCTURE ====="
+echo "===== CONTACT DIRECTORY CONTROLLER ====="
+sed -n '1,280p' app/Http/Controllers/Admin/ContactDirectoryController.php
+
+echo
+echo "===== CONTACT DIRECTORY DASHBOARD ====="
+sed -n '1,260p' resources/views/contact_directory/admin/dashboard.blade.php
+
+echo
+echo "===== CONTACT DIRECTORY LIST ====="
+sed -n '1,300p' resources/views/contact_directory/admin/index.blade.php
+
+echo
+echo "===== EMPLOYEE MASTER TABLE STRUCTURE ====="
 php artisan tinker --execute='
-echo "Database: ".DB::connection()->getDatabaseName().PHP_EOL;
-'   }   echo "ERROR: ".$e->getMessage().PHP_EOL;.PHP_EOL;) {ffice_detail"] as $table) {
-===== 1. ALL UNDERDOR OFFICE HEAD ROWS =====
-A1=सडक विभाग अन्तरगतका कार्यालयहरुको सम्पर्क नम्बरहरु
-A2=u'0f:t/,cg';Gwfg tyf ljsf; s]Gb|, rfs'kf6 nlntk'/
-A3=सि.न. | B3=कार्यालयको नाम  | C3=kb | D3=कार्यालय प्रमुख | E3=;Dks{ gDj/
-E4=टेलिफोन | F4=फ्याक्स | G4=lgjf; | H4=मोबाइल
-A5=1 | B5=u'0f:t/,cg';Gwfg tyf ljsf; s]Gb|, rfs'kf6, nlntk'/ | C5=lgb]{zs -;'=O{=_ | E5=5268505 | F5=5268696
-A6=2 | B6=gjk|jt{g -;'?8 tyf a}slNks oftfoft_zfvf | C6=l;=l8=O{= | D6=वन्दना आचार्य | H6=9851195953
-A7=3 | B7=cWoog tyf cg';Gwfg zfvf | C7=l;=l8=O{= | D7=निरज शाक्य | H7=9852870183
-A8=4 | B8=;8s If]q ;Lk ljsf; zfvf | C8=l;=l8=O{= | D8=cldb| v8sf | H8=9849632701
-A9=5 | B9=k|of]uzfnf | C9=l;=l8=O{=
-A10=cGtu{t ;~rflnt of]hgf
-A11=1 | B11=l;4jfjf ;'?Ëdfu{ of]hgf, a'6jn | C11=of]hgf k|d'v | D11=gj/fh af:tf]nf | H11=9856035575
-A12=सि.न. | B12=कार्यालयको नाम  | C12=ठेगाना | D12=कार्यालय प्रमुख | E12=;Dks{ gDj/
-E13=टेलिफोन | F13=फ्याक्स | G13=lgjf; | H13=मोबाइल
-A14=1 | B14=;+3Lo ;8s ;'kl/j]If0f tyf cg'udg sfof{no, O6x/L xfn bds  | C14=;'kl/G6]lG88) OlGhlgo/  | D14=lagf]bs'df/ df}jf/ | E14=०२३-५८०११०/ ०२३-५८०१२९ | F14=०२३-५८२७३६ | H14=98526-84110
-A15=2 | B15=;+3Lo ;8s ;'kl/j]If0f tyf cg'udg sfof{no, sf7df8f}+ | C15=;'kl/G6]lG88) OlGhlgo/ | D15=;f}hGo g]kfn | E15=4212954 | H15=98512-55787
-C16=l;=l8=O{= | D16=कुशलता न्यौपाने | H16=9851125025
-A17=3 | B17=;+3Lo ;8s ;'kl/j]If0f tyf cg'udg sfof{no, kf]v/f | C17=;'kl/G6]lG88) OlGhlgo/ | D17=g/]Gb| ;'j]bL | E17=०६१-४६५३२७ | F17=०६१-४६५३२७ | H17=98511-32530
-C18=l;=l8=O{=
-A19=4 | B19=;+3Lo ;8s ;'kl/j]If0f tyf cg'udg sfof{no, ;'v]{t  | C19=;'kl/G6]lG88) OlGhlgo/ | D19=1fg]Gb| s'df/ emf | E19=०८३-५२१३६६/ ०८३-५२०२४५ | F19=०८३-५२१३६६ | H19=98511-36250
-C20=l;=l8=O{= | D20=वलिराज मल्ल | H20=9841026391
-A21=;+3Lo ;8s ;'kl/j]If0f tyf cg'udg sfof{no, O6x/L -xfn bds_sf] sfo{If]q cGtu{tsf ;8s l8lehgx?
-A22=सि.न. | B22=कार्यालयको नाम  | C22=ठेगाना | D22=कार्यालय प्रमुख | E22=;Dks{ gDj/
-E23=टेलिफोन | F23=फ्याक्स | G23=lgjf; | H23=मोबाइल
-A24=1 | B24=;8s l8lehg, Onfd -Onfd, kf+ry/, tfKn]h'8)_ | C24=Onfd | D24=संजय कुमार मिश्र | E24=०२७-५२०२९६ | F24=०२७-५२००४९ | H24=9844189202
-C25=OlGhlgo/ | H25=98511-65792
-A26=2 | B26=;8s l8lehg, bds -emfkf_ | C26=bds, emfkf | D26=सुरेश न्यौपाने | E26=०२३-५८०२६५ | F26=०२३-५८१३३९ | H26=9841281315
-A27=3 | B27=;8s l8lehg, lj/f6gu/ -df]/8), ;'g;/L_ | C27=lj/f6gu/, df]/+u | D27=gf/fo0fk|;fb lgx'/] | E27=०२१-५२२१७७/ ०२१-५२६३२२ | F27=०२१५३०७२१/ 021-524192 | H27=9851325196
-A28=4 | B28=;8s l8lehg, wg's6f -wgs'6f, t]x|y'd_ | C28=d'n3f6, wgs'6f | D28=/fh]Gb| k|;fb ;fx | E28=०२६-५२०२१८ | F28=०२६-५२१२८५ | H28=9849454035
-A29=5 | B29=;8s l8lehg, nxfg -l;/fxf, ;Kt/L, pbok'/_ | C29=nxfg, l;/fxf | D29=w|'j s'df/ emf | E29=०३३-५६०१२९ | F29=०३३-५६००८६ | G29=9852860129 | H29=9857650530
-A30=6 | B30=;8s l8lehg t'DnL8)6f/              -;+v'jf;ef, ef]hk'/_ | C30=t'lDnË6f/ | D30=lbk]Gb| kf08]\o | E30=०२९-५७५०८७ | F30=०२९-५७५223 | G30=Office | H30=9852058050
-A31=7 | B31=;8s l8lehg, xs{k'/ -cf]vn9'+uf, vf]6f8), ;f]n'v'Dj'_ | C31=xs{k'/,cf]vn9'+uf     | D31=रमेश चौधरी | E31=037-690534 | F31=037-690535 | H31=9852028840
-A32=;+3Lo ;8s ;'kl/j]If0f tyf cg'udg sfof{no, sf7df8f}+sf] sfo{If]q cGtu{tsf ;8s l8lehgx?
-A33=सि.न. | B33=कार्यालयको नाम  | C33=ठेगाना | D33=कार्यालय प्रमुख | E33=;Dks{ gDj/
-E34=टेलिफोन | F34=फ्याक्स | G34=lgjf; | H34=मोबाइल
-A35=1 | B35=;8s l8lehg, hgsk'/ -wg'iff, dxf]Q/L_ | C35=d'em]lnof, hgsk'/ | D35=bf/f]uf k|;fb | E35=०४१-५२०७५६ | F35=०४१-५२०१५३ | H35=9844-099627
-C36=;"rgf clwsf/L O{= | D36=cho s'df/ ;fx | H36=9854029891
-A37=2 | B37=;8s l8lehg, rl/sf]6 -bf]nvf, l;Gw'kfNrf]s_ | C37=rl/sf]6, bf]nvf | D37=मुकुन्द राज अधिकारी | E37=०४९-४२११२०, ०४९४२१३९५ | H37=9851132795
-A38=3 | B38=;8s l8lehg, rGb|lgufxk'/ - ;nf{xL, /f}tx6_ | C38=rGb|lgufxk'/ | D38=नरेस प्रसाद केशरी | E38=०५५-५४०५२१ | F38=055-540521 | H38=9851070750
-A39=4 | B39=;8s l8lehg, x]6f}8f -dsjfgk'/, af/f, k;f{_ | C39=x]6f}+8f, dsjfgk'/ | D39=ls/0f sfsL{ | E39=०५७-५२०३११/ ०५७-५२०-३१४ | F39=०५७-५२०६२२ | H39=98550-69272 9841439968
-A40=5 | B40=;8s l8lehg, e/tk'/ -lrtjg, gjnk/f;L -;':tf k"j{_ | C40=e/tk'/, lrtjg | D40=अमित कुमार शर्मा | E40=०५६-५२१४१८ | F40=०५६-५२०२१८ | H40=9851225412
-A41=6 | B41=;8s l8lehg, sf7df8f}+ -sf7df8f}_        wgaxfb'/–(*$!–%!**(*        | C41=ldgejg, sf7df8f}+ | D41=;'jf]ws'df/ b]jsf]6f | E41=4565457/ 4579931/ 4579469 | F41=4579468 | H41=9851041602
-C42=;"rgf clwsf/L | D42=O=/fdrGb| k'mofn | H42=9851037604
-A43=7 | B43=;8s l8lehg, eStk'/ - eQmk'/, sfe|]knf~rf]s_ | C43=s6'Gh], eQmk'/ | D43=अविवन दास मुल्मी | E43=6612074 | F43=6617910 | H43=9851127679
-A44=8 | B44=;8s l8lehg, g'jfsf]6 -g'jfsf]6, /;'jf, wflb8)_ | C44=ljb'/, g'jfsf]6 | D44=ab|L k|;fb zdf{ | E44=०१०-५६०२५३ | F44=०१०-५६०२५४ | H44=98511-37697
-A45=9 | B45=;8s l8lehg, nlntk'/ -nlntk'/_ | C45=nlntk'/ | D45=प्रकाश चन्द्र भण्डारी | E45=5422985/ 5421278 | H45=9841369674
-A46=10 | B46=;8s l8lehg, vfN6], l;Gw'nL -l;Gw'nL, /fd]5fk_ | C46=vfN6], l;Gw'nL  | D46=c?0fs'df/ nfn s0f{ | H46=9845024441
-A47=;+3Lo ;8s ;'kl/j]If0f tyf cg'udg sfof{no, kf]v/fsf] sfo{If]q cGtu{tsf ;8s l8lehgx?
-A48=सि.न. | B48=कार्यालयको नाम  | C48=ठेगाना | D48=कार्यालय प्रमुख | E48=;Dks{ gDj/
-E49=टेलिफोन | F49=फ्याक्स | G49=lgjf; | H49=मोबाइल
-B50=;8s sfof{no g'jfsf]6 | C50=दमौली, बेशीसहर
-A51=1 | B51=;8s l8lehg, bdf}nL -uf]vf{, tgx'+, nDh'Ë, dgfË_ | C51=bdf}nL           | D51=सतिश सुवेदी | E51=065-560170 | F51=065-561432 | H51=9841085741
-A52=2 | B52=;8s l8lehg, kf]v/f -sf:sL, :of8)hf, kj{t_ | C52=kf]v/f | D52=gf/fo0fbQ e08f/L | E52=०६१-४६३४८७ | F52=०६१-४६५१२३ | H52=9856026842
-A53=3 | B53=;8s l8lehg, kfNkf -kfNkf, u'NdL_ | C53=tfg;]g, kfNkf | D53=नरेन्द्र प्रसाद भट्ट | E53=०७५-५२०९२१ | F53=०७५-५२०९२१ | H53=9857034471
-A54=4 | B54=;8s l8lehg, jfun'8) -afUn'8), DofUbL, d':tf8)_ | C54=बागलुङ  | D54=विष्णुबाबु पाण्डे | E54=०६८-५२१६३८ | F54=०६८-५२१६३८ | H54=9851073864
-A55=5 | B55=;8s l8lehg, j'6jn - ?kGb]xL, gjnk/f;L -;':tf klZrd_ | C55=बुटवल, रुपन्देही | D55=शशांक मिश्र | E55=०७१-५४०७४६ | F55=०७१-५४६५१४ | H55=9851401333
-A56=6 | B56=;8s l8lehg, lzjk'/ - slknj:t', c3f{vf+rL_ | C56=शिवपुर, कपिलवस्तु | D56=त्रिलोकनाथ घिमिरे | E56=०७६-413076 | F56=०७६-413077 | H56=9841598648
-A57=;+3Lo ;8s ;'kl/j]If0f tyf cg'udg sfof{no, ;'v]{tsf] sfo{If]q cGtu{tsf ;8s l8lehgx?
-A58=सि.न. | B58=कार्यालयको नाम  | C58=ठेगाना | D58=कार्यालय प्रमुख | E58=;Dks{ gDj/
-E59=टेलिफोन | F59=फ्याक्स | G59=lgjf; | H59=मोबाइल
-A60=1 | B60=;8s l8lehg, bf8), - bf8), ;Nofg_ | C60=3f]/fxL, bf8) | D60=खड्गलाल श्रेठ | E60=०८२-५६०२०३ | F60=82560481 | H60=9840061098
-A61=2 | B61=;8s l8lehg Ko"7fg -Ko'7fg, /f]Nkf_ | C61=h:k'/ | D61=lbks ;'gf/ | E61=९९४८६०१३३/ ९९४८६०१३२ | F61=०८६-४६०२१५ | H61=9856032230
-C62=OlGhlgo/ | D62=lasf; nfv] | H62=9857868009
-A63=3 | B63=;8s l8lehg, ;'v]{t -;'v]{t, b}n]v_ | C63=;'v]{t  | D63=laa;jfa' ;bfb]a | E63=083-411345/ 083-411349 | F63=083-411350 | H63=9849947182
-A64=4 | B64=;8s l8lehg, h'Dnf -h'Dnf, x'Dnf, d'u', sflnsf]6_ | C64=vn+uf, h'Dnf lgldQ | D64=>a0fs'df/ dxt/f | E64=०८७-५२०६2१ | F64=087-520601 | H64=9851270250
-A65=5 | B65=;8s l8lehg, rf}/hxf/L -?s'd k"j{, ?s'd klZrd, hfh/sf]6, 8f]Nkf _ | C65=rf}/hxf/L, ?s'd klZrd_  | D65=v'd axfb'/ e08f/L | E65=088-401081 | F65=088-401080 | G65=Office | H65=9858051080
-A66=6 | B66=;8s l8lehg, g]kfnuGh -af+s], alb{of_ | C66=g]kfnu~h, af+s] | D66=lbk]Gb|axfb'/ lai6 | E66=०८१-५५०२१८/ ०८१/५५०२०८ | F66=०८१-५५०६०८ | H66=9851121284
-A67=7 | B67=;8s l8lehg, s~rgk'/ -s}nfnL, s~rgk'/_ | C67=dx]Gb|gu/, s~rgk'/  | D67=दिपक कुमार झा | E67=०९९-५२१३२६ | F67=०९९-५२२२३६ | H67=9841437527
-A68=8 | B68=;8s l8lehg, 8f]6L -8f]6L, 88]nw'/f _ | C68=s'nkft], 8f]6L | D68=वेलबहादुर नेपाली | E68=०९४-४४०१५१ | F68=०९४-४४०२३२ | H68=9841870653
-C69=OlGhlgo/ | D69=pbo/fd s7fot | H69=9843873319
-A70=9 | B70=;8s l8lehg, j}t8L -a}t8L, aemf8), bfr'{nf=_ | C70=kf6g, j}t8L  | D70=ls/0f ;'j]bL | E70=०९५-४०००१२ | F70=०९५-४००००९ | H70=9856037070
-A71=10 | B71=;8s l8lehg, ;f+k]mju/ -c5fd, afh'/f_  | C71=;f+km]ju/  | D71=नेत्र प्रसाद देवकोटा | E71=097-625145 | F71=०९७-६२५०७९ | H71=9851141589
-C72=OlGhlgo/ | D72=c/laGb s'df/ u'Ktf | E72=097-625145 | F72=०९७-६२५०७९ | H72=9860-834633
-A74=oflGqs tfnLd s]Gb|, rfs'kf6 nlntk'/
-A75=सि.न. | B75=कार्यालयको नाम  | C75=kb | D75=कार्यालय प्रमुख | E75=;Dks{ gDj/
-E76=टेलिफोन | F76=फ्याक्स | G76=lgjf; | H76=मोबाइल
-A77=1 | B77=यान्त्रिक ताnLम केन्द्र, rfs'kf6 nlntk'/ | C77=tfnLd    k|d'v   | D77= /fdrGb| kf}8]n | E77=5522430 | F77=5535515 | H77=9802149794
-C78=l;=l8=O{=
-A80=x]eL OlSjkd]G6 l8lehgx?
-A81=सि.न. | B81=कार्यालयको नाम  | C81=ठेगाना | D81=कार्यालय प्रमुख | E81=;Dks{ gDj/
-E82=टेलिफोन | F82=फ्याक्स | G82=lgjf; | H82=मोबाइल
-A83=1 | B83=x]eL OlSjkd]G6 l8lehg | C83=O6x/L, ;'g;/L | D83=hod+un /fo | E83=०२५-५८०१६५ | H83=9845071874
-A84=2 | B84=x]eL OlSjkd]G6 l8lehg | C84=d'em]lnof, hgsk'/ | D84=laho s'df/ ;fx | E84=041-424012 | F84=041-424105 | H84=9844708040
-A85=3 | B85=x]eL OlSjkd]G6 l8lehg | C85=x]6f}+8f, dsjfgk'/ | D85=महेश कुमार पराजुली | E85=०५७-५२००३१ | F85=०५७-५२००३१ | H85=9851137254
-A86=4 | B86=x]eL OlSjkd]G6 l8lehg | C86=dLgejg, sf7df8f}+ | D86=6]s/fh af]x/f | E86=4473092 | F86=4473092 | H86=9841386535
-A87=5 | B87=x]eL OlSjkd]G6 l8lehg | C87=kfbL{, kf]v/f | D87=/fhg dfg >]i7 | E87=061-452539 | F87=०६१-४६२५३९  | H87=9841503985
-A88=6 | B88=x]eL OlSjkd]G6 l8lehg | C88=a'6jn, ?kGb]xL | D88=dx]z s'df/ O;/ | E88=071-530257 071-531356 | F88=०७१-५४०२५७ | G88=9858035012 | H88=9840065149
-A89=7 | B89=x]eL OlSjkd]G6 l8lehg | C89=g]kfnu~h | D89=xl/x/ kGt | E89=081-550391 | H89=9848429992
-A90=8 | B90=x]eL OlSjkd]G6 l8lehg | C90=uf]bfj/L, s}nfnL | D90=/fdafa' ;fx | E90=०९१-५५०६५४ | F90=०९१-५२६०१५ | H90=9854025812
-A91=oflGqs sfof{nox?
-A92=सि.न. | B92=कार्यालयको नाम  | C92=ठेगाना | D92=कार्यालय प्रमुख | E92=;Dks{ gDj/
-E93=टेलिफोन | F93=फ्याक्स | G93=lgjf; | H93=मोबाइल
-A94=1 | B94=oflGqs sfof{no | C94=lkmlbd, kf+ry/ | D94=ofdaxfb'/ /fO{ | E94=024-522448 | H94=9852621448
-A95=2 | B95=oflGqs sfof{no | C95=nxfg, l;/fxf | D95=uf]laGb k|;fb ;fx | E95=033-563339 | H95=9842036948
-A96=3 | B96=oflGqs sfof{no | C96=d'nsf]6, l;Gw'nL | D96=ch'{g ld> | E96=momulkot@gamil.com | H96=98540-45140
-A97=4 | B97=oflGqs sfof{no | C97=;f+k]mju/, c5fd xfn cgf/vf]nL
-A98=5 | B98=oflGqs sfof{no | C98=g'jfsf]6 | D98=k|lbks'df/ >]i7 | E98=010-561453 | G98=9851254343 | H98=9851254343
-A99=6 | B99=oflGqs sfof{no | C99=8'd|] | D99=x/]s[i0f ld> | E99=065-580145 | H99=9856080145
-A100=7 | B100=oflGqs sfof{no | C100=3f]/fxL, bf+u | D100=/fdfgGb rf}w/L | E100=०८२-५६०४७९ | F100=०८२-५६०५४४ | H100=9857835290
-A101=8 | B101=oflGqs sfof{no | C101=h'Dnf | D101=k|zfGt Gof}kfg] | H101=9842561336
-A102=vf/]h? | B102=oflGqs sfof{no | C102=a'8/, cgf/vf]nL | D102=OZj/ hf]zL | H102=9851351730
-A103=of]hgfx?
-A104=!=lasf; ;xfotf sfof{Gjog dxfzfvf cGtu{tsf of]hgf
-A106=सि.न. | B106=कार्यालयको नाम  | C106=पद । ठेगाना | D106=कार्यालय प्रमुख | E106=;Dks{ gDj/
-E107=टेलिफोन | F107=फ्याक्स | G107=lgjf; | H107=मोबाइल
-A108=The World Bank
-A109=1 | B109=k"j{ blIf0f Plzofsf] oftfoft tyf Jofkf/ cfj4tf clea[l4 sfo{s|d (PCU),  sf7df8f}_ | C109=k|f]h]S6 8fO{/]S6/ | D109=ljsf; ;xfotf sfof{Gjog dxfzfvf k|d'vn] x]g]{
-A110=2 | B110=If]qLo Jofkfl/s dfu{ lj:tf/ cfof]hgf  -;fljs ;fdl/s ;8s sg]lS6le6L tyf Jofkf/ ;'wf/ cfof]hgf, sf7df8f}_ | C110=k|f]h]S6 8fO{/]S6/ | D110=ljsf; ;xfotf sfof{Gjog dxfzfvf k|d'vn] x]g]{
-A111=3 | B111=l;4fy{ /fhdfu{ -a]nlxof–e}/xjf–a'6jn–at{'Ë–/fDbL–:ofËhf–kf]v/f_ ;8s of]hgf, kfNkf | C111=of]hgf k|d'v  | D111=lasf; ;xfotf sfof{Gjog dxfzfvfn] x]/L /x]sf]
-A112=4 | B112= -gf/fo0f3f6–d'lUnË ;8s_ gfu9"Ëf–d'lUnË ;8s of]hgf, klZrd v08, d'lUnË, lrtjg  | C112=of]hgf k|d'v | D112=;hgf clwsf/L | E112=056-540106 | H112=9851082122
-A113=5 | B113=gfu9'Ëf–d'lUnË ;8s of]hgf, k'la{ v08, uh'/L, wflbË   | C113=of]hgf k|d'v | D113=;'dg of]u]z | E113=056-540106 | H113=9855070060
-A114=6 | B114=sdnf–9Ns]a/–kyn}of ;8s of]hgf -k"la{ v08_ abL{jf; -af/f, /f}tx6, ;nf{xL, dxf]Q/L, wg'iff, l;/xf_ | C114=of]hgf k|d'v  | D114=/fh]z s'df/ bf; | H114=9851189000
-A115=7 | B115=sdnf–9Ns]a/–kyn}of ;8s of]hgf -klZrd v08_ afudtL, gof+, -af/f, /f}tx6, ;nf{xL, dxf]Q/L, wg'iff, l;/xf_ | C115=of]hgf k|d'v  | D115=8f=5lanfn kf}8]n | H115=98511-41181
-A116=8 | B116=a'6jn–uf]?l;Ë]–rGb|f}6f ;8s of]hgf, uf]?l;+u] | C116=of]hgf k|d'v  | D116=रमेश प्रसाद पौडेल | E116=071-591879 | H116=9841822260
-A117=China/Nepal
-A118=6 | B118=sf7df8f} rs|ky ;8s lj:tf/ of]hgf, aa/dxn sf7df8f} - sf7df8f} pkTosf ;8s la:tf/ of]hgf uflePsf]_ | C118=of]hgf k|d'v | D118=cflzsf kf]v/]n | E118=5193401 | F118=5193517 | H118=9851091940
-A119=Japan
-A120=7 | B120=;'o{ljgfos–w'lnv]n ;8s cfof]hgf, sd/]6f/, eQmk'/,  xfn g]kfnL >f]t | C120=cfof]hgf k|d'v     | D120=lahos'df/ dxtf] | H120=9852037123
-C121=l;=l8=O{= | D121=c~h' kl/of/ | H121=9849220843
-C122=OlGhlgo/ | D122=lai0f' k|;fb vgfn | H122=98570-61232
-A123=8 | B123=gfu9'+uf ;'?Ë dfu{ lgdf{0f cfof]hgf, aa/dxn sf7df8f} | C123=cfof]hgf lgb]{zs  | D123=;f}hGo g]kfn | E123=5261024 | H123=98512-55787
-C124=l;lgo/ l8lehgn OlGhlgo/ | D124=शिला श्रेष्ठ | E124=5261024 | H124=9841537837
-A125=EXIM Bank of India  ऋण अन्तर्गतका of]hgf
-A126=सि.न. | B126=कार्यालयको नाम  | C126=पद । ठेगाना | D126=कार्यालय प्रमुख | E126=;Dks{ gDj/
-E127=टेलिफोन | F127=फ्याक्स | G127=lgjf; | H127=मोबाइल
-A128=1 | B128=;8s ;'wf/ tyf lasf; cfof]hgf lgb]{zgfno, ldgejg, sf7df8f} | C128=cfof]hgf lgb]{zs      | D128=yfg]Zj/ vqL | E128=4465247 4488935 | F128=4494609 | H128=9849-100826
-C129=l;=l8=O{=
-C130=O{lGhlgo/
-C131=sDKo"6/ ck/]6/ | D131=;'/]Gb|axfb'/ b]phf | E131=4115523 | H131=98511-86270
-C132=sDKo"6/ ck/]6/ | D132=l/tf /]UdL
-A133=2 | B133=hgsk'/ kl/qmdf, pQ/ blIf0f Jofkfl/s dfu{ lj:tf/ of]hgf -h6xL–hgsk'/_ g]kfnL >f]t ;d]t_ vf/]h | C133=;8s l8lehg, hgsk'/n] x]g]{
-A134=3 | B134=n'lDagL kl/qmdf ab{3f6–kfn8f+8f–lqj]0fL ;8s of]hgf | C134=;8s l8lehg, a'6jnn] x]g]{
-A135=4 | B135=;8s ;'wf/ tyf lasf; of]hgf sfof{no, /fd]5fk -;fljs nfdf];f+3', tfdfsf]zL-lh/L, ;]n]3f6–/fd]5fk–;f+3'6f/ ;8s of]hgf_ | C135=of]hgf k|d'v | D135=zDe'k|;fb cfrfo{ | H135=9841032750
-A136=5 | B136=;8s ;'wf/ tyf lasf; of]hgf sfof{no, sf7df8f} -;flas eQmk'/–gu/sf]6–l;kf3f6, afnfh'–lqz'nL, 5x/]–lab'/ ;8s of]hgf_ aa/dxn sf7df8f} | C136=खारेज | E136=4115523 | H136=9851310027
-C137=OlGhlgo/ | D137=;'ldt s]=;L= | H137=9851015866
-A138=6 | B138=;8s ;'wf/ tyf lasf; of]hgf sfof{no, kf+ry/ -;fljs e]8]6f/–/lj–/fFs] ;8s of]hgf, /laahf/, kf+ry/_ | C138=of]hgf k|d'v | D138=cf+z'tf]if s0f{ | H138=9855028082
-A139=7 | B139=alb{jf;–hn]Zj/, /fhlj/fh, l;/fxf,hn]Zj/ zx/L ;8s of]hgf, alb{jf; vf/]h | C139=of]hgf ;dfof]hg a;tk'/df xfn hgsk'/ / r=k'/ / x]6f}8fn] x]g]{
-A140=8 | B140=;8s ;'wf/ tyf lasf; of]hgf sfof{no, af/f -;fljs a;tk'/–s6x/Lof–sjfuf]7–k|Lk|fbL, u08s gx/ ;8s, dn+ujf zx/L ;8s of]hgf_ lghu9 af/f | C140=of]hgf k|d'v | D140= @)*!.*@ af6 b/jGbL s6f}tL ePsf], xfn hgsk'/, r=k'/ / x]6f}8fn] x]g]{
-A141=9 | B141=;8s ;'wf/ tyf lasf; of]hgf sfof{no, bf8), -;fljs efn'jfª–afUb'nf–ledlu6\7], rGb|f}6f–s[i0fgu/, ndxL–3f]/fxL–t'n;Lk'/ ;8s of]hgf, ndxL_ xfn cf=a=@)*@.)*# b]vL vf/]h ePsf]  | C141=of]hgf k|d'v
-A142=10 | B142=;8s ;'wf/ tyf lasf; of]hgf sfof{no, wgu9L, s}nfnL, -;fljs ;xhk'/–jf]Qmfg–lbkfon,  d=/f=df=–u'nl/of g]kfnuGh ;8s of]hgf, wgu9L_ | C142=of]hgf k|d'v  | E142= @)*!.*@ af6 b/jGbL s6f}tL ePsf]
-A143=11 | B143=kGyl8xL–s6x/]–xdL{–;flxn6f/ ;8s of]hgf, uf]vf{  | C143=of]hgf k|d'v  | D143=lagf]b k'g | H143=9851421477
-A144=12 | B144=dxfsfnL k'n of]hgf, dx]Gb|gu/, s~rgk'/ -g]kfnL >f]t_-;'b'/ klZrd k|b]zsf lhNnfsf k'nsf] sfo{ x]g{], ;DkGg ePsf] df]xgfk'n–cQl/of v08 x]g]{_ | C144=of]hgf k|d'v  | E144=099-521735
-A145= @=;Def/ dxfzfvf cGt/utsf of]hgf
-A146=सि.न. | B146=कार्यालयको नाम  | C146=पद । ठेगाना | D146=कार्यालय प्रमुख | E146=;Dks{ gDj/
-E147=टेलिफोन | F147=फ्याक्स | G147=lgjf; | H147=मोबाइल
-A148=1 | B148=8'd|]–a];Lzx/–rfd] ;8s of]hgf, a];Lzx/, ndh'Ë | C148=of]hgf k|d'v | D148=हरीप्रसाद सुवेदी | E148=066-521472 | H148=98576-21638 98511-74623
-A149=2 | B149=sf7df8f} pkTosf ;8s lj:tf/ of]hgf, aa/dxn sf7df8f} -rs|ky of]hgfdf x:tfGt/0f_ | C149=of]hgf k|d'v | D149=cflzsf kf]v/]n | E149=4105076/4105107 | F149=4105075 | H149=9851091940
-A150=3 | B150=;u/dfyf /fhdfu{ -ufO{3f6–lbSt]n_ ;8s of]hgf, ufO{3f6 pbok'/ | C150=का.मु. योजना प्रमुख | D150=अच्युत विलास पन्त | E150=०३५-४२०४९२ | F150=०३५-४२2४९२ | H150=9867438728
-A151=4 | B151=ldr}{of–s6f/L–3'dL{ ;8s of]hgf, s6f/L $, tNnf] s6f/L -dbge08f/L ;fO{6 SofDk_ | C151=of]hgf k|d'v | D151=laa]s kf08] | E151=०३५-४२०४९२ | F151=०३५-४२2४९२ | H151=9841427280
-A152=5 | B152=;]tL /fhdfu{ -pQ/ v08_ yfdn]s–r}gk'/–tfSnfsf]6 ;8s of]hgf, aemfË  | C152=निमित्त योजना प्रमुख | D152=सन्तराम पाण्डेय | E152=092-421047 | H152=9857835527
-A153=6 | B153=;]tL /fhdfu{ -blIf0f v08_ l6sfk'/–nf]8]– r}gk'/–yDn]s ;8s of]hgf, ;f+km]ju/ -s}nfnL, c5fd_ | C153=का.मु. योजना प्रमुख | D153=a;Gt s'df/ ufO{ | H153=9854025281
-A154=7 | B154=uN5L–lqz'nL–d}n'+u–:ofk'|mj]zL–/;'jfu9L ;8s of]hgf, lab'/ g'jfsf]6 | C154=of]hgf k|d'v | D154=s[i0fgfy cf]emf | E154=010-561891 | F154=Driver 9851171837 | H154=9851212682
-A155=8 | B155=uf]/vf ;8s of]hgf, uf]vf{ -!! lsnf]–5]k]6f/–efn'Zj/f–jf/kfs ;8s of]hgf_ -d=k=sf] )*).^.@!sf] lg0f{on] gfd kl/jt{g_ | C155=of]hgf k|d'v | D155=lagf]b k'g | E155=०६४-४२१०४१ | F155=०६४-४२१४८८ | H155=9851521477
-A156=9 | B156=dxfsfnL sf]l/8f]/ -rf+bgL–u8\8frf}sL–a|Dxb]j–em'nf3f6–bfr'{nf–t'if/kfgL _ ;8s of]hgf, a}t8L -s~rgk'/,88]nw'/f,a}t8L,bfr'{nf_ | C156=of]hgf k|d'v lgldQ | D156=O{Zj/ sfsL{ | E156=093-420144 | F156=093-420119 | H156=9851185597
-A157=10 | B157=u0f]zdfgl;+x dfu{ -yfgsf]6–lrtnf+u ;8s of]hgf_ sn+sL | C157=;8s l8lehg, sf7df8f}n] x]g]{ | E157=4465457  4479931
-A158=11 | B158=wgu9L -x;gk'/_–v'6Lof–lj=kL=gu/– u8z]/f–lbkfon ;8s of]hgf, aL=kL=gu/ 8f]6L | C158=का.मु. योजना प्रमुख | D158=राजकुमार यादव | E158=5218100 | H158=98512071668
-A159=12 | B159=gfUd–udu9L–gfSrfnfUgf ;8s of]hgf, 5fO{nf, d'u' | C159=d'u'  lgldQ | D159=>a0f s'df/ dxt/f | H159=9851270250
-A160=#=of]hgf tyf cg'udg dxfzfvf cGtu{tsf of]hgf
-B161=x'nfsL /fhdfu{ lgb]{zgfno, aa/dxn sf7df8f} / cGtu{tsf of]hgf
-A162=सि.न. | B162=कार्यालयको नाम  | C162=पद । ठेगाना | D162=कार्यालय प्रमुख | E162=;Dks{ gDj/
-E163=टेलिफोन | F163=फ्याक्स | G163=lgjf; | H163=मोबाइल
-A164=1 | B164=x'nfsL /fhdfu{ lgb]{zgfno, aa/dxn, sf7df8f}  | C164=cfof]hgf lgb]{zs  | D164=s'j]/ g]kfnL | E164=5971245 | H164=9841-653325
-B165=Diwakar Thapa 9841-951994 | C165=l;=l8=O{= | D165=सञ्जय पन्थी | H165=9851153605
-C166=OlGhlgo/ | D166=;'hgf s+8]n | H166=9841-370024
-A167=2 | B167=x'nfsL /fhdfu{ of]hgf sfof{no, O6x/L | C167=of]hgf k|d'v | D167=gf/fo0fk|;fb lgx'/] | E167=025-587413 | H167=9851325196
-A168=3 | B168=x'nfsL /fhdfu{ of]hgf sfof{no, hgsk'/ | C168=of]hgf k|d'v | D168=s[i0fs'df/ dxtf]  | E168=041-799870 | H168=9841-799870
-A169=4 | B169=x'nfsL /fhdfu{ of]hgf sfof{no, la/u~h | C169=of]hgf k|d'v | D169=नरेस प्रसाद केशरी | E169=051-417609 | H169=9851070750
-A170=5 | B170=x'nfsL /fhdfu{ of]hgf sfof{no,slknj:t' | C170=of]hgf k|d'v | D170=राजेश कुमार यादव | E170=076-545157 | H170=9867-145161
-A171=6 | B171=x'nfsL /fhdfu{ of]hgf sfof{no,g]kfnu~h | C171=of]hgf k|d'v | D171=lnnfaxfb'/ e08f/L | E171=०८१-५५१५०४ | H171=98560-25026
-A172=7 | B172=x'nfsL /fhdfu{ of]hgf sfof{no, wgu9L | C172=of]hgf k|d'v | D172=दिपक कुमार झा | E172=091-523559 | H172=9841437527
-A173=k'iknfn-dWokxf8L_ /fhdfu{ cfof]hgf lgb]{zgfno, aa/dxn sf7df8f} / cGtu{tsf of]hgf
-A174=सि.न. | B174=कार्यालयको नाम  | C174=पद । ठेगाना | D174=कार्यालय प्रमुख | E174=;Dks{ gDj/
-E175=टेलिफोन | F175=फ्याक्स | G175=lgjf; | H175=मोबाइल
-A176=1 | B176=k'iknfn -dWokxf8L_ /fhdfu{ cfof]hgf lgb]{zgfno, aa/dxn, sf7df8f} | C176=cfof]hgf lgb]{zs  | D176=a'4/Tg t'nfw/ | E176=4795670 | F176=4784830 | H176=9841293696
-B177=lrof]e~HofË-kf+r/_–em'nf3f6-a}t8L_ , laZjf; rf}w/L–(*$(–#^##@( | C177=l;lgo/ l8lehgn OlGhlgo/ | D177=सिंह बहादुर विष्ट | H177=9849-676165
-A178=2 | B178=k'iknfn /fhdfu{ of]hgf sfof{no -kf+ry/, t]x|y'd, wgs'6f, ef]hk'/_ | C178=lkmlbd, kf+ry/  | D178=;~hos'df/ ld> | E178=024-520514 | H178=9844189202
-A179=3 | B179=k'iknfn /fhdfu{ of]hgf sfof{no -vf]6fË,cf]vn9'Ëf,pbok'/,l;Gw'nL,/fd]5fk,sfe], l;Gw'kfNrf]s_, -;flas sfof{no w'lnv]n_ | C179=l;Tvf, /fd]5fk | D179=राजिब श्रेष्ठ | E179=011-490253 | H179=9858366601
-A180=4 | B180=k'iknfn /fhdfu{ of]hgf sfof{on -g'jfsf]6, wflbË, uf]vf{,ndh'Ë_ | C180=kfn'ª6f/,uf]/vf | D180=s[i0f axfb'/ v8sf | E180=064-400005 | H180=9851205337
-A181=5 | B181=k'iknfn /fhdfu{ of]hgf sfof{no -sfZsL, kj{t, jfUn'Ë_ | C181=s'Zdf, kj{t | D181=gf/fo0fbQ e08f/L | E181=067-420707 | H181=9856026842
-A182=6 | B182=k'iknfn /fhdfu{ of]hgf sfof{no -?s'd k'j{,?s'd klZrd,hfh/sf]6,b}n]v, c5fd_ | C182=b}n]v  | D182=lg/~hg yfkf | E182=089-410109 | H182=9841147650
-A183=dbg e08f/L /fhdfu{ cfof]hgf lgb]{zgfno rfs'kf6 nlntk'/ / cGtu{tsf of]hgf
-A184=सि.न. | B184=कार्यालयको नाम  | C184=पद । ठेगाना | D184=कार्यालय प्रमुख | E184=;Dks{ gDj/
-E185=टेलिफोन | F185=फ्याक्स | G185=lgjf; | H185=मोबाइल
-A186=1 | B186=dbg e08f/L /fhdfu{ cfof]hgf lgb]{zgfno, rfs'kf6 nlntk'/    | C186=cfof]hgf lgb]{zs -;'=O{=_ | D186=lbk jf/fxL | E186=5268174 | H186=9849-630653
-C187=l;=l8=O{= | D187=zf]ef lu/L | H187=9841696383
-C188=s=c= | D188=b]jL zdf{ | H188=9847-669533
-D189=lgnd kf}8]n | H189=9865-001448
-A190=2 | B190=dbg e08f/L /fhdfu{ of]hgf sfof{no, bds -emfkf–w/fg v08, ;'g;/L, df]/Ë, emfkf_ | C190=bds, emfkf | D190=उज्वल श्रेठ | H190=9852870170
-A191=3 | B191=dbg e08f/L /fhdfu{ of]hgf sfof{no, tD3f;, u'NdL  -Ko'7fg, u'NdL_  | C191=tD3f;, u'NdL  | D191=गागल बहादुर भण्डारी | F191=9857064795 Office | H191=9851030101
-A193=4 | B193=dbg e08f/L /fhdfu{ of]hgf sfof{no    -;'v]{t klZrd_  | C193=;'v]{t  | D193=रमेश भट्टराई | H193=9860193544
-A194=5 | B194=dbg e08f/L /fhdfu{ of]hgf sfof{no    -w/fg–s6f/L v08_ vf/]h | C194=ufO{3f6, pbok'/  | D194=laa]s kf08] | H194=9841427280
-A195=6 | B195=dbg e08f/L /fhdfu{ of]hgf sfof{no    -s6f/L–x]6f}8f_ vf/]h | C195=;8s l8lehg, x]6f}8fn] x]g{] | D195=ls/0f sfsL{ | E195=०५७-५२६५९८ | H195=9841439968
-A197=$=Asian Development Bank (ADB) ऋण/अनुदान अन्तर्गतका of]hgf
-A198=सि.न. | B198=कार्यालयको नाम  | C198=पद । ठेगाना | D198=कार्यालय प्रमुख | E198=;Dks{ gDj/
-E199=टेलिफोन | F199=फ्याक्स | G199=lgjf; | H199=मोबाइल
-A200=1 | B200=cfof]hgf lgb]{zgfno         -P=8L=la=_, lazfngu/, sf7df8f}+ | C200=cfof]hgf lgb]{zs -;'=O{=_ | D200=r'8f/fh 9sfn | E200=4537493 | F200=4537488 | H200=98511-92599
-C201=pk cfof]hgf lgb]{zs | D201=मन्दा पन्त | H201=9851141720
-C202=pk cfof]hgf lgb]{zs | D202=कमल कुमार शाह | H202=9851162200
-C203=pk cfof]hgf lgb]{zs | D203=कल्पना अधिकारी | H203=9851188779
-C204=s=c= | D204=/fhs'df/L u'?Ë | H204=9841-707719
-A205=SRIP
-A206=2 | B206=gf/fo0f3f6–j'6jn ;8s of]hgf, k"jL{ v08, u}8fsf]6 | C206=of]hgf k|d'v | D206=OZj/axfb'/ l/hfn | G206=Off | H206=9855033276
-A207=3 | B207=gf/fo0f3f6–j'6jn ;8s of]hgf, klZrd v08, ab{3f6 | C207=jb{3f6,gjnk/f;L | D207=गोविन्द दुमरू | E207=078-580596 | H207=9851140633
-A208=4 | B208=sGrgk'/–sdnf ;8s of]hgf -k"j{L v08_, nxfg  | C208=nxfg, l;/xf | D208=प्रदिप राज शाक्य | H208=9841554518
-A209=5 | B209=sGrgk'/–sdnf ;8s of]hgf -klZrd v08_, nxfg  | C209=nxfg, l;/xf | D209=माधव प्रसाद अधिकारी | G209=64442 | H209=9857064795
-A210=6 | B210=d'lUnË–kf]v/f ;8s of]hgf, k'lj{ v08, 8'd|] | C210=of]hgf k|d'v | D210=s[i0f axfb'/ s'+j/ | H210=98512-20215
-A211=7 | B211=d'lUnË–kf]v/f ;8s of]hgf, klZrd v08, sf:sL | C211=of]hgf k|d'v | D211=s[i0f axfb'/ s'+j/ | H211=98512-20215
-A212=8 | B212=sfs8le6[f–nf}sxL ;8s of]hgf, k'la{ v08, bds  | C212=of]hgf k|d'v | D212=;'lgnafa' kGt | H212=9858-440235
-A213=9 | B213=sfs8le6[f–nf}sxL ;8s of]hgf, klZrd v08, O6x/L  | C213=of]hgf k|d'v | D213=दिपेश रजक | H213=9851165025
-C214=O{= ;"rgf clwsf/L | D214=lht]Gb|s'df/ ;fx | H214=9855034668
-A215=10 | B215=e}/xjf–n'lDagL–tf}lnxjf ;8s of]hgf vf/]h u/L gf/fo0f3f6–a'6an klZrd v08nfO{ x:tfGt/0f ul/Psf] | C215=of]hgf k|d'v | D215=kz'ktL 1jfnL | E215=078-580596 | H215=9856043488
-A216=;DkGg of]hgf
-A217=उपक्षेत्रिय यातायात अभिबृद्धि आयोजना  -ए=डी=बी=_  STEP
-A218=1 | B218=cf]vn9'+uf–;Nn]/L ;=of]= | C218=;f]n', ;Nn]/L | D218=;=l8=, xs{k'/af6 x]g]{
-A219=2 | B219=g]kfnuGh–sf]xnk'/ ;8s of]hgf | C219=g]kfnuGh | D219=;=l8=g]kfnuGhaf6 x]g]{
-A220=सासेक रोड कनेक्टीविटी सेक्टर योजना  -ए=डी=बी=_ SRCP
-A221=1 | B221=n]u'jf3f6–ef]hk'/ ;8s of]hgf, ef]hk'/ | C221=;=l8=xs{k'/af6 x]g]{
-A222=2 | B222=gbfxf–sf]zLk'n–rt/f–?kgu/ ;=of]= | C222=sfo{ ;DkGg | D222=;=l8= nxfgaf6 x]g]{
-A223=3 | B223=dGynL–/fd]5fk ;=of]= | C223=रामेछाप | D223=;=l8=,v'sf]{6 jf6 x]g]{
-A224=4 | B224=xn];L–lbQm]n–g'gynf ;8s of]hgf | C224=sfo{ ;DkGg, ;8s l8lehg, xs{k'/n] x]g]{
-A225=Earth Quake Emergency Project (EEAP)
-A226=1 | B226=bf]nvf–l;+u6L ;8s of]hgf, rl/sf]6 | C226=;8s l8lehg, rl/sf]6n] x]g]{
-A227=2 | B227=wflbª–uf]/vf ;8s of]hgf, wflbËj]zL | C227=d'lUnË–kf]v/f klZrd v08n] x]g]{
-A228=3 | B228=kf+rvfn–d]nDrL ;8s of]hgf, kf+rvfn  | C228=sfo{ ;DkGg, ;8s l8lehg, eQmk'/n] x]g]{
-A229=%=pQ/ blIf0f Jofkf/Ls dfu{ lj:tf/ cfof]hgf lgb]{zgfno (NSTRIPD) aa/dxn sf7df8f} / cGtu{t ;~rflnt  of]hgf
-A230=सि.न. | B230=कार्यालयको नाम  | C230=पद । ठेगाना | D230=कार्यालय प्रमुख | E230=;Dks{ gDj/
-E231=टेलिफोन | F231=फ्याक्स | G231=lgjf; | H231=मोबाइल
-A232=1 | B232=pQ/ blIf0f Jofkf/Ls dfu{ lj:tf/ cfof]hgf lgb]{zgfno, aa/dxn sf7df8f}  | C232=पद | D232=नाम | E232=कार्यालय | F232=निवास | G232=Intercom | H232=मोबाईल न.
-C233=cfof]hgf lgb]{zs -;'=O{=_ | D233=wd]{Gb| s'df/ emf | E233=5429130 | F233=4387804 | H233=9851114919
-C234=l;=l8=O{= | D234=विदुर पोख्रेल | H234=9851160690
-C235=O{lGhlgo/ | D235=cfs[lt nfv] | H235=98511-60590
-C236=O{lGhlgo/ | D236=जयराम अधिकारी | H236=9851073083
-C237=sDKo"6/ ck/]6/ | D237=;ld; Kofs'/]n | H237=9841-438922
-C238=l8NnLk|;fb sfk\mn] -s'df/_ | H238=9849-631712
-A239=2 | B239=tdf]/ sf]l/8f]/, ;'ef8)vf]nf–bf]efg–cf]nfªr'ªuf]nf ;8s of]hgf, tfKn]h'Ë | C239=का.मु. योजना प्रमुख | D239=भुवनेश्वर प्रसाद यादव | E239=०२४-४६०८८० | F239=०२४-६०५८० | H239=9851184233
-C240=O= ;'rgf clwsf/L | G240=9852660879
-A241=3 | B241=tdf]/ sf]l/8f]/, rt/f–d'n3f6–;'ef8)vf]nf ;8s of]hg, w/fg | C241=of]hgf k|d'v | D241=dlgifdfg zfSo | E241=०२४-४६०८८० | F241=०२४-६०५८० | H241=9841756208
-A242=4 | B242=sf]zL sf]l/8f]/ -vf+bjf/L–lsdfyf+sf_ ;8s of]hgf, vf+bjf/L | C242=of]hgf k|d'v  | D242=/fdaxfb'/ u'?Ë | E242=०२९-५६१०८१ | F242=०२९-५६०८११ | H242=985111-89859
-A243=5 | B243=sflnu08sL sf]l/8f]/ -u}8fsf]6– /fDbL– dfn9'+Ëf_ ;8s of]hgf, kfNkf | C243=of]hgf k|d'v  | D243=पारस मणि हमाल | E243=०७५-५२१५५२ | F243=०७५-५२१५५२ | G243=Driv. Shyam 98566-36301 | H243=9857821700
-A244=6 | B244=sfnLu08sL sf]l/8f]/ -a]gL–hf]d;f]d– sf]/f]nf_ ;8s of]hgf, hf]d;f]d | C244=of]hgf k|d'v  | D244=t]hZjL zdf{ | E244=069-440424 | F244=069-440427 | H244=9851200763
-A245=7 | B245=e]/L sf]l/8f]/ -hfh/sf]6–b'g}–dl/d ltGh] wf]_ ;8s of]hgf, hfh/sf]6 | C245=of]hgf k|d'v  | D245=खुम बहादुर भण्डारी | H245=9858051080
-A246=8 | B246=s0ff{nL sf]l/8f]/ pQ/v08 -lxN;f–l;ldsf]6_ ;8s of]hgf, l;dLsf]6 | C246=निमित्त योजना प्रमुख | D246=देवेन्द्र भट्टराई | E246=०८७-६८००७४ | F246=०८७-६८००७४ | H246=9858036220
-A247=9 | B247=s0ff{nL sf]l/8f]/ blIf0f v08 -v'nfn'–;NnL;Nnf_ ;8s of]hgf, sf]N6L afh'/f  | C247=of]hgf k|d'v | D247=laz'gbf; nfdf | H247=9851146680
-A248=10 | B248=/fgL–la/f6gu/–O6x/L–w/fg ;8s of]hgf, O6x/L | C248=of]hgf k|d'v | D248=gf/fo0f k|;fb lgx'/] | E248=025-588572 | H248=9851325196
-A249=11 | B249=la/u~h–kyn}of ;8s of]hgf, kyn}of | C249=kyn}of  | D249=ls/0f sfsL{ | E249=053-522149 | H249=9855069272
-A250=12 | B250=;fnem08L–;lGwvs{–9f]/kf6g ;8s of]hgf, ;lGwvs{ c3f{vf+rL -?kGb]xL,kfNkf, c3f{vf+rL,u'NdL,afUn'Ë_ | C250=;lGwvs{, c3f{vfFrL | D250=Zofds'df/ ofbj | E250=०७७-४२०४६८ | F250=०७७-४२०२३८ | H250=98511-23348
-A251=13 | B251=zlxbdfu{ ;8s of]hgf, /f]Nkf bxag -?G6Lu9L÷lqj]0fL uf=kf= -3f]/fxL– g'jfufp+–ltnf–3tL{ufp+–yjf+u– d'l;sf]6–d}sf]6 ;8s_ | C251= /f]Nkf  | D251=मुकुन्द प्रसाद लामिछाने | E251=०८६-४४००२२ | F251=०८६-४४००२२ | H251=9841-142681
-C252=सुचना अधिकारी | D252=dx]z la=s= | H252=9857834159
-A253=14 | B253=sfGtL /fhdfu{ ;8s of]hgf, nlntk'/ | C253=s'kG8f]n, nlntk'/  | D253=dlgif s'df/ ;fx | E253=5521397 | H253=9851177778
-A254=^=पुल dxfzfvf अन्तरगtsf of]hgf
-A255=सि.न. | B255=कार्यालयको नाम  | C255=पद । ठेगाना | D255=कार्यालय प्रमुख | E255=;Dks{ gDj/
-E256=टेलिफोन | F256=फ्याक्स | G256=lgjf; | H256=मोबाइल
-A257=1 | B257=t]>f] k'n ;'wf/ tyf ;Def/ cfof]hgf, sf7df8f} (BIMP-III, PCU)      | C257=k|f]h]S6 sf]cl8{g]6/ | D257=k'n dxfzfvfn] x]g{]
-A258=2 | B258=k'n ;]S6/, w/fg -;fljs k'n of]hgf, k'lj{ If]q ;]S6/ g+= !, w/fg_     | C258=of]hgf k|d'v | D258=युवराज पोखरेल | H258=9851157411
-A259=3 | B259=k'n ;]S6/, sf7df8f} xfn rfs'kf6, nlntk'/ -;fljs k'n of]hgf, k'lj{ If]q ;]S6/ g+= @, nlntk'/_     | C259=of]hgf k|d'v | D259=/TgnIdL ah|frfo{ | H259=9849064262
-A260=4 | B260=k'n ;]S6/, kf]v/f -;fljs k'n of]hgf, k'lj{ If]q ;]S6/ g+=$, kfNkf_     | C260=of]hgf k|d'v  | D260=s[i0f/fh clwsf/L | H260=9841255926
-A261=5 | B261=k'n ;]S6/, g]kfnu~h -;fljs k'n of]hgf, k'lj{ If]q ;]S6/ g+=#, g]kfnu~h, k|b]z g+= % cGtu{tsf lhNnfx?_     | C261=of]hgf k|d'v  | D261=;lagf /fgfef6 | E261=081-522238 | H261=9858037327
-A262=6 | B262=k'n ;]S6/, ;'v]{t -s0ff{nL / n'lDjgL k|b]zsf cGtu{tsf lhNnfx?_     | C262=of]hgf k|d'v | D262=विवसबाबु सदादेव | H262=9849947182
-A263=7 | B263=k'n ;]S6/, wgu9L -;'=k=cGtu{tsf lhNnfx?_     | C263=of]hgf k|d'v  | D263=/fh]z s'df/ ofbj | E263=099-521735 | H263=9867145161
-A264=&= oflGqs dxfzfvf cGtu{tsf of]hgf
-A265=1 | B265=cfsl:ds pks/0f ;Def/ tyf ;~rfng cfof]hgf | C265=d'n'se/ | D265=oflGqs dxfzfvfn] x]g]{
+foreach ([
+    "employees",
+    "employee_details",
+    "employee_contacts",
+    "employee_office_assignments",
+    "employee_contact_responsibilities"
+] as $table) {
+    echo PHP_EOL."--- ".$table." ---".PHP_EOL;
+    try {
+        foreach (DB::select("SHOW COLUMNS FROM `".$table."`") as $c) {
+            echo $c->Field." | ".$c->Type." | ".$c->Null." | ".$c->Key.PHP_EOL;
+        }
+        echo "ROWS: ".DB::table($table)->count().PHP_EOL;
+    } catch (Throwable $e) {
+        echo "ERROR: ".$e->getMessage().PHP_EOL;
+    }
+}
+'
+===== CONTACT DIRECTORY ROUTES SOURCE =====
+19-
+20-    Route::get('/logout', array('as' => 'admin.logout', 'uses' => 'Admin\LoginController@logoutUser'));
+21-
+22-
+23-    Route::get('/home', array('as' => 'dashboard', 'uses' => 'Admin\LoginController@getHome'));
+24:    Route::get('contact-directory/dashboard', [
+25:        'as' => 'admin.contact-directory.dashboard',
+26-        'uses' => 'Admin\\ContactDirectoryController@dashboard'
+27-    ]);
+28-    // Global website appearance settings (Super Admin only)
+29-    Route::get('website-theme', array(
+30-        'as' => 'admin.website-theme.index',
+31-        'uses' => 'Admin\WebsiteThemeSettingController@index'
+32-    ));
+33-    Route::post('website-theme', array(
+34-        'as' => 'admin.website-theme.update',
+35-        'uses' => 'Admin\WebsiteThemeSettingController@update'
+36-    ));
+37-    Route::post('website-theme/footer', array(
+38-        'as' => 'admin.website-theme.footer',
+39-        'uses' => 'Admin\\WebsiteThemeSettingController@updateFooter'
+40-    ));
+41-    Route::post('website-theme/reset', array(
+42-        'as' => 'admin.website-theme.reset',
+43-        'uses' => 'Admin\WebsiteThemeSettingController@reset'
+44-    ));
+45-
+46-    // Flash Box animation settings (Super Admin only)
+47-    Route::get('flash-box-settings', [
+48-        'as' => 'admin.flash-box-settings.index',
+49-        'uses' => 'Admin\\FlashBoxSettingController@index'
+50-    ]);
+51-    Route::post('flash-box-settings', [
+52-        'as' => 'admin.flash-box-settings.update',
+53-        'uses' => 'Admin\\FlashBoxSettingController@update'
+54-    ]);
+55-
+56-    // Flash Box publish/unpublish
+57-    Route::post('flash-box/change-status', [
+58-        'as' => 'admin.flash-box.change-status',
+59-        'uses' => 'Admin\\FlashBoxSettingController@changeStatus'
+60-    ]);
+--
+110-        'as' => 'admin.legacy-staff-mapping-review.show',
+111-        'uses' => 'Admin\\EmployeeLegacyMappingReviewController@show'
+112-    ]);
+113-
+114-    // Contact Directory Admin appointment management (Super Admin only)
+115:    Route::get('contact-directory-admins', [
+116:        'as' => 'admin.contact-directory-admins.index',
+117-        'uses' => 'Admin\\ContactDirectoryAdminController@index'
+118-    ]);
+119:    Route::post('contact-directory-admins/assign', [
+120:        'as' => 'admin.contact-directory-admins.assign',
+121-        'uses' => 'Admin\\ContactDirectoryAdminController@assign'
+122-    ]);
+123:    Route::post('contact-directory-admins/{id}/revoke', [
+124:        'as' => 'admin.contact-directory-admins.revoke',
+125-        'uses' => 'Admin\\ContactDirectoryAdminController@revoke'
+126-    ]);
+127-
+128-    // Contact Directory - temporary Super Admin access during development
+129:    Route::get('contact-directory', [
+130:        'as' => 'admin.contact-directory.index',
+131-        'uses' => 'Admin\\ContactDirectoryController@index'
+132-    ]);
+133:    Route::post('contact-directory/{id}/photo/accept', [
+134:        'as' => 'admin.contact-directory.photo.accept',
+135-        'uses' => 'Admin\\ContactDirectoryController@acceptPhoto'
+136-    ]);
+137-
+138-    // Contact Directory Master Management
+139:    Route::get('contact-directory/masters', [
+140:        'as' => 'admin.contact-directory.masters.index',
+141-        'uses' => 'Admin\\ContactDirectoryMasterController@index'
+142-    ]);
+143:    Route::post('contact-directory/masters/{type}', [
+144:        'as' => 'admin.contact-directory.masters.store',
+145-        'uses' => 'Admin\\ContactDirectoryMasterController@store'
+146-    ]);
+147:    Route::post('contact-directory/masters/{type}/{id}/update', [
+148:        'as' => 'admin.contact-directory.masters.update',
+149-        'uses' => 'Admin\\ContactDirectoryMasterController@update'
+150-    ]);
+151:    Route::post('contact-directory/masters/{type}/{id}/toggle', [
+152:        'as' => 'admin.contact-directory.masters.toggle',
+153-        'uses' => 'Admin\\ContactDirectoryMasterController@toggleStatus'
+154-    ]);
+155-
+156-    // Chatbot Knowledge Sources (Super Admin only)
+157-    Route::get('chatbot-knowledge', [
+158-        'as' => 'admin.chatbot-knowledge.index',
+159-        'uses' => 'Admin\\ChatbotKnowledgeController@index'
+160-    ]);
+161-
+162-    // Chatbot Knowledge Sources (Super Admin only)
+163-    Route::get('chatbot-knowledge', [
+164-        'as' => 'admin.chatbot-knowledge.index',
+165-        'uses' => 'Admin\\ChatbotKnowledgeController@index'
+166-    ]);
+167-    Route::post('chatbot-knowledge/upload', [
+168-        'as' => 'admin.chatbot-knowledge.upload',
+169-        'uses' => 'Admin\\ChatbotKnowledgeController@upload'
+170-    ]);
+171-    Route::post('chatbot-knowledge/url', [
+172-        'as' => 'admin.chatbot-knowledge.url',
+173-        'uses' => 'Admin\\ChatbotKnowledgeController@registerUrl'
+174-    ]);
+175-    Route::post('chatbot-knowledge/{source}/reindex', [
+176-        'as' => 'admin.chatbot-knowledge.reindex',
+177-        'uses' => 'Admin\\ChatbotKnowledgeController@reindex'
+178-    ]);
+179-    Route::post('chatbot-knowledge/{source}/toggle', [
+180-        'as' => 'admin.chatbot-knowledge.toggle',
+181-        'uses' => 'Admin\\ChatbotKnowledgeController@toggle'
+182-    ]);
+183-    Route::post('chatbot-knowledge/{source}/delete', [
+184-        'as' => 'admin.chatbot-knowledge.delete',
+185-        'uses' => 'Admin\\ChatbotKnowledgeController@destroy'
+186-    ]);
+187-
 
-===== 2. CORRECT DATABASE TABLE STRUCTURE =====
-Database: dor_upgrade
-Prefix: pndc_
+===== CONTACT DIRECTORY CONTROLLER =====
+<?php
 
----- office_chiefs ----
-id
-office_id
-chief_type
-date_ad
-date_bs
-order_position
-created_by
-updated_by
-is_active
-is_deleted
-created_at
-updated_at
-photo
-ROWS: 41
+namespace App\Http\Controllers\Admin;
 
----- office_chief_details ----
-id
-chief_id
-full_name
-language_id
-created_at
-updated_at
-ROWS: 82
+use App\Http\Controllers\Controller;
+use App\Models\Staff;
+use App\Services\PhotoStudio\PhotoStudioService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Session;
+use Throwable;
 
----- office ----
-id
-office_email_address
-office_subdomain
-is_active
-is_deleted
-office_latitude
-office_longitude
-office_zoom
-office_type
-parent_id
-order_menu
-office_attachment
-created_by
-updated_by
-created_at
-updated_at
-zone_id
-google_map_embed
-office_alternative_email
-office_facebook_page
-office_instagram_page
-ROWS: 156
+class ContactDirectoryController extends Controller
+{
+    private function authorizeDirectory(): void
+    {
+        $user = Auth::user();
 
----- office_detail ----
-id
-office_id
-language_id
-office_name
-office_address
-office_phone_number1
-office_phone_number2
-office_postbox
-created_at
-updated_at
-ROWS: 313
+        $isSuperAdmin = $user && (int) $user->user_type_id === 2;
+
+        $isDedicatedDirectoryAdmin = $user
+            && (int) $user->user_type_id === 18
+            && (string) $user->is_active === '1'
+            && $user->deleted_at === null;
+
+        $isAppointedDirectoryAdmin = $user
+            && in_array((int) $user->user_type_id, [12, 13], true)
+            && (string) $user->is_active === '1'
+            && $user->deleted_at === null
+            && DB::table('contact_directory_admins')
+                ->where('user_id', $user->id)
+                ->where('is_active', 1)
+                ->exists();
+
+        abort_unless(
+            $isSuperAdmin || $isDedicatedDirectoryAdmin || $isAppointedDirectoryAdmin,
+            403,
+            'You are not authorized to access the Contact Directory.'
+        );
+    }
+
+    public function dashboard()
+    {
+        $this->authorizeDirectory();
+
+        $stats = [
+            'offices' => DB::table('office')
+                ->where('is_active', '1')
+                ->where('is_deleted', '0')
+                ->count(),
+
+            'staff' => DB::table('staffs')
+                ->where('is_active', '1')
+                ->where('is_deleted', '0')
+                ->count(),
+
+            'appointedAdmins' => DB::table('contact_directory_admins as cda')
+                ->join('users as u', 'u.id', '=', 'cda.user_id')
+                ->where('cda.is_active', 1)
+                ->where('u.is_active', '1')
+                ->whereNull('u.deleted_at')
+                ->count(),
+
+            'dedicatedAdmins' => DB::table('users')
+                ->where('user_type_id', 18)
+                ->where('is_active', '1')
+                ->whereNull('deleted_at')
+                ->count(),
+
+            'directoryEnabled' => (bool) DB::table('chatbot_settings')
+                ->value('directory_enabled'),
+        ];
+
+        return view('contact_directory.admin.dashboard', compact('stats'));
+    }
+
+    public function index(Request $request)
+    {
+        $this->authorizeDirectory();
+
+        $languageId = (int) $request->input('language_id', 2);
+        $languageId = in_array($languageId, [1, 2], true) ? $languageId : 2;
+        $otherLanguageId = $languageId === 1 ? 2 : 1;
+
+        $officeId = $request->input('office_id');
+        $search = trim((string) $request->input('search', ''));
+
+        $offices = DB::table('office as o')
+            ->join('office_detail as od', function ($join) use ($languageId) {
+                $join->on('od.office_id', '=', 'o.id')
+                    ->where('od.language_id', '=', $languageId);
+            })
+            ->orderBy('od.office_name')
+            ->get(['o.id', 'od.office_name']);
+
+        $query = DB::table('staffs as s')
+            ->leftJoin('office as o', 'o.id', '=', 's.office_id')
+            ->leftJoin('office_detail as od', function ($join) use ($languageId) {
+                $join->on('od.office_id', '=', 'o.id')
+                    ->where('od.language_id', '=', $languageId);
+            })
+            ->leftJoin('staff_details as d', function ($join) use ($languageId) {
+                $join->on('d.staff_id', '=', 's.id')
+                    ->where('d.language_id', '=', $languageId);
+            })
+            ->leftJoin('staff_details as other', function ($join) use ($otherLanguageId) {
+                $join->on('other.staff_id', '=', 's.id')
+                    ->where('other.language_id', '=', $otherLanguageId);
+            })
+            ->leftJoin('staffdesignations as sd', 'sd.id', '=', 's.designation_id')
+            ->where('s.is_active', '1')
+            ->where('s.is_deleted', '0')
+            ->select(
+                's.id',
+                's.office_id',
+                's.photo',
+                's.attachment',
+                'd.full_name',
+                'other.full_name as alternate_name',
+                'd.designation as detail_designation',
+                'sd.heading as master_designation',
+                'od.office_name',
+                'o.is_active as office_is_active',
+                'o.is_deleted as office_is_deleted'
+            );
+
+        if ($officeId !== null && $officeId !== '') {
+            $query->where('s.office_id', (int) $officeId);
+        }
+
+        if ($search !== '') {
+            $query->where(function ($where) use ($search) {
+                $where->where('d.full_name', 'like', '%' . $search . '%')
+                    ->orWhere('other.full_name', 'like', '%' . $search . '%')
+                    ->orWhere('d.designation', 'like', '%' . $search . '%')
+                    ->orWhere('sd.heading', 'like', '%' . $search . '%');
+            });
+        }
+
+        $staffs = $query
+            ->orderByRaw("CASE WHEN " . DB::getTablePrefix() . "o.id IS NULL THEN 2 WHEN " . DB::getTablePrefix() . "o.is_deleted = '1' OR " . DB::getTablePrefix() . "o.is_active <> '1' THEN 1 ELSE 0 END")
+            ->orderBy('od.office_name')
+            ->orderBy('s.order_position')
+            ->orderBy('d.full_name')
+            ->paginate(20)
+            ->appends($request->except('page'));
+
+        $directoryEnabled = (bool) DB::table('chatbot_settings')
+            ->value('directory_enabled');
+
+        return view('contact_directory.admin.index', compact(
+            'staffs',
+            'offices',
+            'officeId',
+            'search',
+            'languageId',
+            'directoryEnabled'
+        ));
+    }
+
+    public function acceptPhoto(
+        Request $request,
+        int $id,
+        PhotoStudioService $studio
+    ) {
+        $this->authorizeDirectory();
+
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'token' => 'required|string|regex:/^[a-f0-9]{48}$/',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Invalid photo preview reference.',
+            ], 422);
+        }
+
+        $token = (string) $request->input('token');
+        $userId = (int) Auth::id();
+        $pending = Session::get('photo_studio.pending.contact_officer');
+
+        abort_unless(
+            is_array($pending)
+            && isset($pending['token'], $pending['user_id'], $pending['created_at'], $pending['operation'], $pending['record_id'])
+            && is_string($pending['token'])
+            && hash_equals($pending['token'], $token)
+            && (int) $pending['user_id'] === $userId
+            && (int) $pending['record_id'] === $id
+            && $pending['operation'] === 'update'
+            && is_numeric($pending['created_at'])
+            && (time() - (int) $pending['created_at']) <= 1800
+            && (int) $pending['created_at'] <= time(),
+            404
+        );
+
+        $staff = Staff::where('is_active', '1')
+            ->where('is_deleted', '0')
+            ->findOrFail($id);
+
+        $destination = null;
+        $databaseUpdated = false;
+
+        try {
+            $upload = $studio->getAcceptedUpload('contact_officer', $token, $userId);
+
+            $source = $upload->getRealPath();
+            abort_unless($source && is_file($source) && is_readable($source), 422);
+
+            $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($source);
+            abort_unless($mime === 'image/png', 422, 'The processed photo must be a transparent PNG.');
+
+            $directory = public_path('uploads/staffs');
+
+            if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
+                throw new \RuntimeException('Unable to prepare the staff photo directory.');
+            }
+
+            $filename = 'staff_contact_' . $id . '_' . time() . '_' . bin2hex(random_bytes(5)) . '.png';
+            $destination = $directory . DIRECTORY_SEPARATOR . $filename;
+
+            if (!copy($source, $destination)) {
+                throw new \RuntimeException('Unable to save the processed photo.');
+            }
+
+            chmod($destination, 0644);
+
+            DB::transaction(function () use ($id, $filename, $userId) {
+                $updated = DB::table('staffs')
+                    ->where('id', $id)
+                    ->where('is_active', '1')
+                    ->where('is_deleted', '0')
+                    ->update([
+                        'photo' => $filename,
+                        'updated_by' => $userId,
+                        'updated_at' => now(),
+                    ]);
+
+                if ($updated !== 1) {
+                    throw new \RuntimeException('The employee record could not be updated.');
+                }
+            });
+
+            $databaseUpdated = true;
+
+            try {
+                $studio->completeAcceptedPreview('contact_officer', $token, $userId);
+            } catch (Throwable $cleanupException) {
+                report($cleanupException);
+            }
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Contact Officer photo updated successfully.',
+            ]);
+        } catch (Throwable $exception) {
+            if (!$databaseUpdated && $destination && is_file($destination)) {
+                @unlink($destination);
+            }
+
+            report($exception);
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Could not accept the processed photo. Please try again.',
+            ], 422);
+        }
+    }
+
+}
+
+===== CONTACT DIRECTORY DASHBOARD =====
+@extends('layout.admin.masters')
+
+@section('content')
+<div id="main-content">
+    <div class="container-fluid contact-directory-dashboard">
+        <div class="dashboard-heading">
+            <h3 class="page-title">Contact Directory Dashboard</h3>
+            <p>Welcome to Contact Directory Administration.</p>
+        </div>
+
+        <div class="directory-stat-grid">
+            <div class="directory-stat-card">
+                <div class="stat-icon office-icon"><i class="fa fa-building"></i></div>
+                <div class="stat-label">Active Offices</div>
+                <div class="stat-value">{{ number_format($stats['offices']) }}</div>
+                <div class="stat-note">Registered active offices</div>
+            </div>
+
+            <div class="directory-stat-card">
+                <div class="stat-icon staff-icon"><i class="fa fa-users"></i></div>
+                <div class="stat-label">Active Staff</div>
+                <div class="stat-value">{{ number_format($stats['staff']) }}</div>
+                <div class="stat-note">Staff listed in the directory</div>
+            </div>
+
+            <div class="directory-stat-card">
+                <div class="stat-icon appointed-icon"><i class="fa fa-user-check"></i></div>
+                <div class="stat-label">Appointed Directory Admins</div>
+                <div class="stat-value">{{ number_format($stats['appointedAdmins']) }}</div>
+                <div class="stat-note">Active appointed accounts</div>
+            </div>
+
+            <div class="directory-stat-card">
+                <div class="stat-icon dedicated-icon"><i class="fa fa-user-shield"></i></div>
+                <div class="stat-label">Dedicated Directory Admins</div>
+                <div class="stat-value">{{ number_format($stats['dedicatedAdmins']) }}</div>
+                <div class="stat-note">Active Role 18 accounts</div>
+            </div>
+        </div>
+
+        <div class="directory-dashboard-bottom">
+            <div class="directory-action-panel">
+                <h4><i class="fa fa-address-book"></i> Directory Management</h4>
+                <p>View, search and manage staff contact information across offices.</p>
+                <a class="btn btn-primary" href="{{ route('admin.contact-directory.index') }}">
+                    <i class="fa fa-list"></i> Open Contact Directory
+                </a>
+                <a class="btn btn-default" href="{{ route('admin.contact-directory.masters.index') }}"
+                   style="margin-left:8px;">
+                    <i class="fa fa-cogs"></i> Master Management
+                </a>
+            </div>
+
+            <div class="directory-status-panel">
+                <h4><i class="fa fa-globe"></i> Public Directory Status</h4>
+                <div class="directory-status-value">
+                    @if($stats['directoryEnabled'])
+                        <span class="status-indicator status-enabled"></span>
+                        <strong>Enabled</strong>
+                    @else
+                        <span class="status-indicator status-disabled"></span>
+                        <strong>Disabled</strong>
+                    @endif
+                </div>
+                <p>
+                    @if($stats['directoryEnabled'])
+                        Public contact directory is currently enabled.
+                    @else
+                        Public contact directory is currently disabled.
+                    @endif
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.contact-directory-dashboard { padding-bottom: 25px; }
+.contact-directory-dashboard .dashboard-heading { margin-bottom: 22px; }
+.contact-directory-dashboard .dashboard-heading p { color: #687789; margin-top: -8px; }
+.directory-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 16px;
+    margin-bottom: 22px;
+}
+.directory-stat-card, .directory-action-panel, .directory-status-panel {
+    background: #fff;
+    border: 1px solid #e5eaf0;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(20, 45, 78, .045);
+}
+.directory-stat-card { min-height: 145px; }
+.directory-stat-card .stat-icon {
+    width: 38px; height: 38px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 12px; background: #edf3f9; color: #1769aa;
+}
+.directory-stat-card .stat-label { color: #637184; font-size: 13px; }
+.directory-stat-card .stat-value {
+    color: #142d4e; font-size: 28px; font-weight: 700;
+    line-height: 1.35; margin-top: 3px;
+}
+.directory-stat-card .stat-note { color: #8994a2; font-size: 12px; margin-top: 3px; }
+.directory-dashboard-bottom {
+    display: grid; grid-template-columns:  minmax(0, 1.5fr) minmax(230px, 1fr);
+    gap: 16px;
+}
+.directory-action-panel h4, .directory-status-panel h4 {
+    color: #142d4e; margin: 0 0 12px; font-size: 16px;
+}
+.directory-action-panel p, .directory-status-panel p {
+    color: #687789; margin-bottom: 16px;
+}
+.directory-status-value { display: flex; align-items: center; gap: 9px; margin: 18px 0 10px; }
+.status-indicator { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.status-enabled { background: #23965b; }
+.status-disabled { background: #8b2635; }
+@media (max-width: 700px) {
+    .directory-dashboard-bottom { grid-template-columns: 1fr; }
+    .directory-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .directory-stat-card { padding: 14px; }
+    .directory-stat-card .stat-value { font-size: 23px; }
+}
+@media (max-width: 380px) {
+    .directory-stat-grid { grid-template-columns: 1fr; }
+}
+</style>
+@stop
+
+===== CONTACT DIRECTORY LIST =====
+@extends('layout.admin.masters')
+
+@section('content')
+<style>
+    .contact-directory-title {
+        height: auto;
+        min-height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        padding: 0 12px;
+        box-sizing: border-box;
+    }
+
+    .contact-directory-title > h4 {
+        float: none;
+        padding: 12px 0;
+        margin: 0;
+    }
+
+    .contact-directory-total {
+        display: inline-block;
+        float: none;
+        white-space: nowrap;
+        font-size: 12px;
+        font-weight: bold;
+        padding: 8px 0;
+    }
+
+    .contact-directory-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .contact-directory-table {
+        min-width: 1000px;
+    }
+</style>
+<div id="main-content">
+    <div class="container-fluid">
+
+        <div class="row-fluid">
+            <div class="span12">
+                <h3 class="page-title">
+                    Contact Directory
+                    <small>Central employee directory preview</small>
+                </h3>
+
+                <ul class="breadcrumb">
+                    <li>
+                        <a href="{{ route('dashboard') }}">
+                            <i class="icon-home"></i>
+                        </a>
+                        <span class="divider">&nbsp;</span>
+                    </li>
+                    <li>Contact Directory</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="row-fluid">
+            <div class="span12">
+                @if (!$directoryEnabled)
+                    <div class="alert alert-warning">
+                        <strong>Public Directory Disabled.</strong>
+                        This is an Admin-only preview. Public Directory and
+                        chatbot employee search remain unavailable.
+                    </div>
+                @else
+                    <div class="alert alert-info">
+                        Directory publication is enabled.
+                    </div>
+                @endif
+            </div>
+        </div>
+
+        <div class="row-fluid">
+            <div class="span12">
+                <div class="widget">
+                    <div class="widget-title">
+                        <h4><i class="icon-filter"></i> Search Employees</h4>
+                    </div>
+
+                    <div class="widget-body">
+                        <form method="GET"
+                              action="{{ route('admin.contact-directory.index') }}"
+                              class="form-inline">
+
+                            <label for="language_id">Language</label>
+                            <select name="language_id" id="language_id">
+                                <option value="1" {{ $languageId === 1 ? 'selected' : '' }}>
+                                    नेपाली
+                                </option>
+                                <option value="2" {{ $languageId === 2 ? 'selected' : '' }}>
+                                    English
+                                </option>
+                            </select>
+
+                            <label for="office_id">Office</label>
+                            <select name="office_id" id="office_id">
+                                <option value="">All Offices</option>
+                                @foreach ($offices as $office)
+                                    <option value="{{ $office->id }}"
+                                        {{ (string) $officeId === (string) $office->id ? 'selected' : '' }}>
+                                        {{ trim($office->office_name) }}
+                                    </option>
+                                @endforeach
+                            </select>
+
+                            <label for="search">Name / Designation</label>
+                            <input type="text"
+                                   name="search"
+                                   id="search"
+                                   value="{{ $search }}"
+                                   placeholder="Search employee">
+
+                            <button type="submit" class="btn btn-primary">
+                                <i class="icon-search"></i> Search
+                            </button>
+
+                            <a href="{{ route('admin.contact-directory.index', ['language_id' => $languageId]) }}"
+                               class="btn">
+                                Reset
+                            </a>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row-fluid">
+            <div class="span12">
+                <div class="widget">
+                    <div class="widget-title contact-directory-title">
+                        <h4><i class="icon-book"></i> Employee Directory</h4>
+                        <span class="contact-directory-total">
+                            Total: {{ number_format($staffs->total()) }}
+                        </span>
+                    </div>
+
+                    <div class="widget-body">
+                        <div class="table-responsive contact-directory-table-wrap">
+                            <table class="table table-striped table-bordered table-hover contact-directory-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 55px;">S.N.</th>
+                                        <th>Employee Name</th>
+                                        <th>Designation</th>
+                                        <th>Office</th>
+                                        <th>Office Status</th>
+                                        <th style="width: 135px;">AI Photo Processing</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse ($staffs as $index => $staff)
+                                        <tr>
+                                            <td>
+                                                {{ $staffs->firstItem() + $index }}
+                                            </td>
+                                            <td>
+                                                {{ trim($staff->full_name ?: $staff->alternate_name ?: '') ?: '—' }}
+                                            </td>
+                                            <td>
+                                                {{ trim($staff->detail_designation ?: $staff->master_designation ?: '') ?: '—' }}
+                                            </td>
+                                            <td>
+                                                {{ trim($staff->office_name ?: '') ?: '—' }}
+                                            </td>
+                                            <td>
+                                                @if ($staff->office_id === null || $staff->office_is_active === null)
+                                                    <span class="label label-important">Record Missing</span>
+                                                @elseif ($staff->office_is_deleted === '1')
+                                                    <span class="label label-important">Deleted</span>
+                                                @elseif ($staff->office_is_active !== '1')
+                                                    <span class="label label-warning">Inactive</span>
+                                                @else
+                                                    <span class="label label-success">Active</span>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                <button type="button"
+                                                        class="btn btn-primary contact-ai-photo-open"
+                                                        data-staff-id="{{ $staff->id }}"
+                                                        data-staff-name="{{ trim($staff->full_name ?: $staff->alternate_name ?: '') }}">
+                                                    AI Process
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="6" class="text-center">
+                                                No active employees found.
+                                            </td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="text-center">
+                            {{ $staffs->links('vendor.pagination.contact-directory') }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+    <div id="contact-photo-modal"
+         data-csrf="{{ csrf_token() }}"
+         data-preview-url="{{ route('admin.photo-studio.create', ['type' => 'contact_officer']) }}"
+         data-reject-url="{{ route('admin.photo-studio.reject', ['type' => 'contact_officer']) }}"
+         data-download-url="{{ route('admin.photo-studio.download', ['type' => 'contact_officer', 'token' => '__TOKEN__']) }}"
+         data-accept-url="{{ route('admin.contact-directory.photo.accept', ['id' => '__ID__']) }}"
+         hidden
+         style="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.65);overflow:auto;padding:25px 12px;">
+
+        <div style="background:#fff;max-width:650px;margin:25px auto;padding:20px;border-radius:5px;box-sizing:border-box;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <h3 style="margin:0;">AI Contact Officer Photo Processing</h3>
+                <button type="button" id="contact-photo-close" class="btn">Close</button>
+            </div>
+
+            <p id="contact-photo-employee" style="margin:12px 0;"></p>
+
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+                <button type="button" id="contact-photo-current" class="btn btn-primary">
+                    Process Current Photo
+                </button>
+                <label class="btn" for="contact-photo-file" style="margin:0;cursor:pointer;">
+                    Upload New Photo
+                </label>
+                <input type="file" id="contact-photo-file"
+                       accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                       style="display:none;">
+            </div>
+
+            <p style="font-size:12px;color:#666;">
+                JPEG/PNG, maximum 1 MB. Original photo remains unchanged until Accept.
+            </p>
+
+            <div id="contact-photo-preview-wrap" hidden
+                 style="padding:12px;text-align:center;background-color:#eee;
+                        background-image:linear-gradient(45deg,#ccc 25%,transparent 25%),
+                        linear-gradient(-45deg,#ccc 25%,transparent 25%),
+                        linear-gradient(45deg,transparent 75%,#ccc 75%),
+                        linear-gradient(-45deg,transparent 75%,#ccc 75%);
+                        background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0;">
+                <img id="contact-photo-preview" alt="AI processed transparent photo preview"
+                     style="display:block;max-width:100%;max-height:420px;margin:auto;object-fit:contain;">
+            </div>
+
+            <div id="contact-photo-quality" hidden
+                 style="margin-top:12px;padding:10px;background:#fff4d6;color:#795500;"></div>
+
+            <p id="contact-photo-status" role="status" aria-live="polite"
+               style="margin:12px 0;font-weight:600;"></p>
+
+            <div id="contact-photo-actions" hidden
+                 style="display:flex;flex-wrap:wrap;gap:8px;">
+                <button type="button" id="contact-photo-accept" class="btn btn-success" disabled>
+                    Accept Photo
+                </button>
+                <button type="button" id="contact-photo-download" class="btn">
+                    Download Preview
+                </button>
+                <button type="button" id="contact-photo-reject" class="btn btn-danger">
+                    Reject Preview
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ asset('assets/admin/js/contact-directory-photo.js') }}?v={{ filemtime(public_path('assets/admin/js/contact-directory-photo.js')) }}"></script>
+
+@endsection
+
+===== EMPLOYEE MASTER TABLE STRUCTURE =====
+
+--- employees ---
+ERROR: SQLSTATE[42S02]: Base table or view not found: 1146 Table 'dor_upgrade.employees' doesn't exist (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: SHOW COLUMNS FROM `employees`)
+
+--- employee_details ---
+ERROR: SQLSTATE[42S02]: Base table or view not found: 1146 Table 'dor_upgrade.employee_details' doesn't exist (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: SHOW COLUMNS FROM `employee_details`)
+
+--- employee_contacts ---
+ERROR: SQLSTATE[42S02]: Base table or view not found: 1146 Table 'dor_upgrade.employee_contacts' doesn't exist (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: SHOW COLUMNS FROM `employee_contacts`)
+
+--- employee_office_assignments ---
+ERROR: SQLSTATE[42S02]: Base table or view not found: 1146 Table 'dor_upgrade.employee_office_assignments' doesn't exist (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: SHOW COLUMNS FROM `employee_office_assignments`)
+
+--- employee_contact_responsibilities ---
+ERROR: SQLSTATE[42S02]: Base table or view not found: 1146 Table 'dor_upgrade.employee_contact_responsibilities' doesn't exist (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: SHOW COLUMNS FROM `employee_contact_responsibilities`)
 doradmin@dorweb:/var/www/dor$
