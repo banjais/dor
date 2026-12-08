@@ -1,677 +1,1411 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-grep -Rni -A80 -B10 "class RestrictAdminRoles" app/Http/Middleware
-app/Http/Middleware/RestrictAdminRoles.php-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php-2-
-app/Http/Middleware/RestrictAdminRoles.php-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php-4-
-app/Http/Middleware/RestrictAdminRoles.php-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php-8-use Illuminate\Support\Facades\DB;
-app/Http/Middleware/RestrictAdminRoles.php-9-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php-10-
-app/Http/Middleware/RestrictAdminRoles.php:11:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php-12-{
-app/Http/Middleware/RestrictAdminRoles.php-13-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php-14-    {
-app/Http/Middleware/RestrictAdminRoles.php-15-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php-16-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php-17-        }
-app/Http/Middleware/RestrictAdminRoles.php-18-
-app/Http/Middleware/RestrictAdminRoles.php-19-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php-20-
-app/Http/Middleware/RestrictAdminRoles.php-21-        // Legacy ACL, User Type and Module administration is Super Admin only.
-app/Http/Middleware/RestrictAdminRoles.php-22-        $adminPath = trim($request->path(), '/');
-app/Http/Middleware/RestrictAdminRoles.php-23-        $superAdminOnlyPaths = [
-app/Http/Middleware/RestrictAdminRoles.php-24-            'admin/access-control',
-app/Http/Middleware/RestrictAdminRoles.php-25-            'admin/access-control-user',
-app/Http/Middleware/RestrictAdminRoles.php-26-            'admin/acess-control',
-app/Http/Middleware/RestrictAdminRoles.php-27-            'admin/acess-control-user',
-app/Http/Middleware/RestrictAdminRoles.php-28-            'admin/usertypes',
-app/Http/Middleware/RestrictAdminRoles.php-29-            'admin/usertype',
-app/Http/Middleware/RestrictAdminRoles.php-30-            'admin/module',
-app/Http/Middleware/RestrictAdminRoles.php-31-        ];
-app/Http/Middleware/RestrictAdminRoles.php-32-
-app/Http/Middleware/RestrictAdminRoles.php-33-        foreach ($superAdminOnlyPaths as $restrictedPath) {
-app/Http/Middleware/RestrictAdminRoles.php-34-            if (
-app/Http/Middleware/RestrictAdminRoles.php-35-                $adminPath === $restrictedPath ||
-app/Http/Middleware/RestrictAdminRoles.php-36-                str_starts_with($adminPath, $restrictedPath . '/')
-app/Http/Middleware/RestrictAdminRoles.php-37-            ) {
-app/Http/Middleware/RestrictAdminRoles.php-38-                abort_unless(
-app/Http/Middleware/RestrictAdminRoles.php-39-                    $roleId === 2,
-app/Http/Middleware/RestrictAdminRoles.php-40-                    403,
-app/Http/Middleware/RestrictAdminRoles.php-41-                    'You are not authorized to manage legacy access controls.'
-app/Http/Middleware/RestrictAdminRoles.php-42-                );
-app/Http/Middleware/RestrictAdminRoles.php-43-            }
-app/Http/Middleware/RestrictAdminRoles.php-44-        }
-app/Http/Middleware/RestrictAdminRoles.php-45-
-app/Http/Middleware/RestrictAdminRoles.php-46-        // Dedicated Contact Directory Admin: allow Directory routes only.
-app/Http/Middleware/RestrictAdminRoles.php-47-        if ($roleId === 18) {
-app/Http/Middleware/RestrictAdminRoles.php-48-            $user = Auth::user();
-app/Http/Middleware/RestrictAdminRoles.php-49-
-app/Http/Middleware/RestrictAdminRoles.php-50-            abort_unless(
-app/Http/Middleware/RestrictAdminRoles.php-51-                (string) $user->is_active === '1' && $user->deleted_at === null,
-app/Http/Middleware/RestrictAdminRoles.php-52-                403,
-app/Http/Middleware/RestrictAdminRoles.php-53-                'This account is inactive.'
-app/Http/Middleware/RestrictAdminRoles.php-54-            );
-app/Http/Middleware/RestrictAdminRoles.php-55-
-app/Http/Middleware/RestrictAdminRoles.php-56-            $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php-57-            $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php-58-
-app/Http/Middleware/RestrictAdminRoles.php-59-            if (
-app/Http/Middleware/RestrictAdminRoles.php-60-                in_array($routeName, [
-app/Http/Middleware/RestrictAdminRoles.php-61-                    'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php-62-                    'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php-63-                    'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php-64-                    'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php-65-                ], true)
-app/Http/Middleware/RestrictAdminRoles.php-66-                || ($routeName && str_starts_with($routeName, 'admin.contact-directory.'))
-app/Http/Middleware/RestrictAdminRoles.php-67-            ) {
-app/Http/Middleware/RestrictAdminRoles.php-68-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php-69-            }
-app/Http/Middleware/RestrictAdminRoles.php-70-
-app/Http/Middleware/RestrictAdminRoles.php-71-            abort(403, 'Contact Directory Admin access is limited to Contact Directory.');
-app/Http/Middleware/RestrictAdminRoles.php-72-        }
-app/Http/Middleware/RestrictAdminRoles.php-73-
-app/Http/Middleware/RestrictAdminRoles.php-74-        // An appointed Directory Admin receives only Directory-specific access.
-app/Http/Middleware/RestrictAdminRoles.php-75-        $isDirectoryAdmin = DB::table('contact_directory_admins as cda')
-app/Http/Middleware/RestrictAdminRoles.php-76-            ->join('users as u', 'u.id', '=', 'cda.user_id')
-app/Http/Middleware/RestrictAdminRoles.php-77-            ->where('cda.user_id', Auth::id())
-app/Http/Middleware/RestrictAdminRoles.php-78-            ->where('cda.is_active', 1)
-app/Http/Middleware/RestrictAdminRoles.php-79-            ->where('u.is_active', '1')
-app/Http/Middleware/RestrictAdminRoles.php-80-            ->whereNull('u.deleted_at')
-app/Http/Middleware/RestrictAdminRoles.php-81-            ->exists();
-app/Http/Middleware/RestrictAdminRoles.php-82-
-app/Http/Middleware/RestrictAdminRoles.php-83-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php-84-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php-85-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php-86-        }
-app/Http/Middleware/RestrictAdminRoles.php-87-
-app/Http/Middleware/RestrictAdminRoles.php-88-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php-89-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php-90-
-app/Http/Middleware/RestrictAdminRoles.php-91-        $commonAllowed = [
---
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-2-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-4-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-20-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-27-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-36-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-40-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-51-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-52-            // OfficeController enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-57-            // These modules are not granted to Role 12 in group_access_list.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-58-            $restrictedRoutePrefixes = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-59-                'admin.users',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-60-                'admin.user.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-61-                'admin.usertypes',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-62-                'admin.usertype.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-63-                'admin.offices',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-64-                'admin.office.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-65-                'admin.access.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-66-                'admin.module.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-67-            ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-68-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-69-            foreach ($restrictedRoutePrefixes as $prefix) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-70-                if ($routeName && str_starts_with($routeName, $prefix)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-71-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-72-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-73-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-74-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-75-            // Also protect ACL routes that do not have route names.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-76-            $adminPath = trim($request->path(), '/');
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-77-            foreach ([
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-78-                'admin/access-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-79-                'admin/access-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-80-                'admin/acess-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-81-                'admin/acess-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-82-                'admin/module/',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-83-            ] as $restrictedPath) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-84-                if ($adminPath === $restrictedPath ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-85-                    str_starts_with($adminPath, $restrictedPath . '/') ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-86-                    str_starts_with($adminPath, $restrictedPath)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-87-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-88-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-89-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-90-        }
---
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-2-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-4-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-20-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-27-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-36-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-40-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-51-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-52-            // OfficeController enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-57-            // These modules are not granted to Role 12 in group_access_list.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-58-            $restrictedRoutePrefixes = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-59-                'admin.users',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-60-                'admin.user.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-61-                'admin.usertypes',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-62-                'admin.usertype.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-63-                'admin.offices',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-64-                'admin.office.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-65-                'admin.access.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-66-                'admin.module.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-67-            ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-68-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-69-            foreach ($restrictedRoutePrefixes as $prefix) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-70-                if ($routeName && str_starts_with($routeName, $prefix)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-71-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-72-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-73-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-74-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-75-            // Also protect ACL routes that do not have route names.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-76-            $adminPath = trim($request->path(), '/');
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-77-            foreach ([
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-78-                'admin/access-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-79-                'admin/access-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-80-                'admin/acess-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-81-                'admin/acess-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-82-                'admin/module/',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-83-            ] as $restrictedPath) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-84-                if ($adminPath === $restrictedPath ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-85-                    str_starts_with($adminPath, $restrictedPath . '/') ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-86-                    str_starts_with($adminPath, $restrictedPath)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-87-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-88-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-89-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-90-
---
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-2-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-4-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-20-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-27-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-36-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-40-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-51-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-52-            // OfficeController enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-57-            // These modules are not granted to Role 12 in group_access_list.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-58-            $restrictedRoutePrefixes = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-59-                'admin.users',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-60-                'admin.user.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-61-                'admin.usertypes',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-62-                'admin.usertype.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-63-                'admin.offices',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-64-                'admin.office.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-65-                'office.sortorder',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-66-                'admin.circular.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-67-                'admin.access.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-68-                'admin.module.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-69-            ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-70-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-71-            foreach ($restrictedRoutePrefixes as $prefix) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-72-                if ($routeName && str_starts_with($routeName, $prefix)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-73-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-74-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-75-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-76-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-77-            // Also protect ACL routes that do not have route names.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-78-            $adminPath = trim($request->path(), '/');
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-79-            foreach ([
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-80-                'admin/access-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-81-                'admin/access-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-82-                'admin/acess-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-83-                'admin/acess-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-84-                'admin/module/',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-85-            ] as $restrictedPath) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-86-                if ($adminPath === $restrictedPath ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-87-                    str_starts_with($adminPath, $restrictedPath . '/') ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-88-                    str_starts_with($adminPath, $restrictedPath)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-89-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-90-                }
---
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-2-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-4-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-9-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-11-{
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-17-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-19-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-20-        // Super Admin, Project Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-24-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-27-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-36-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-40-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-45-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-51-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-52-            // OfficeController separately enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-56-        }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-57-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-58-        abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-59-    }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-60-}
---
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-2-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-4-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-20-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-27-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-36-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-40-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-51-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-52-            // OfficeController enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-57-            // These modules are not granted to Role 12 in group_access_list.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-58-            $restrictedRoutePrefixes = [
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-59-                'admin.users',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-60-                'admin.user.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-61-                'admin.usertypes',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-62-                'admin.usertype.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-63-                'admin.offices',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-64-                'admin.office.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-65-                'office.sortorder',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-66-                'admin.circular.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-67-                'admin.website-theme.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-68-                'admin.website-identity.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-69-                'admin.access.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-70-                'admin.module.',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-71-            ];
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-72-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-73-            foreach ($restrictedRoutePrefixes as $prefix) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-74-                if ($routeName && str_starts_with($routeName, $prefix)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-75-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-76-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-77-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-78-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-79-            // Also protect ACL routes that do not have route names.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-80-            $adminPath = trim($request->path(), '/');
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-81-            foreach ([
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-82-                'admin/access-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-83-                'admin/access-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-84-                'admin/acess-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-85-                'admin/acess-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-86-                'admin/module/',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-87-            ] as $restrictedPath) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-88-                if ($adminPath === $restrictedPath ||
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-89-                    str_starts_with($adminPath, $restrictedPath . '/') ||
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-90-                    str_starts_with($adminPath, $restrictedPath)) {
---
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-2-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-4-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-20-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-27-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-36-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-40-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-51-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-52-            // OfficeController enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-57-            // These modules are not granted to Role 12 in group_access_list.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-58-            $restrictedRoutePrefixes = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-59-                'admin.users',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-60-                'admin.user.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-61-                'admin.usertypes',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-62-                'admin.usertype.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-63-                'admin.offices',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-64-                'admin.office.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-65-                'office.sortorder',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-66-                'admin.access.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-67-                'admin.module.',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-68-            ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-69-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-70-            foreach ($restrictedRoutePrefixes as $prefix) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-71-                if ($routeName && str_starts_with($routeName, $prefix)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-72-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-73-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-74-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-75-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-76-            // Also protect ACL routes that do not have route names.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-77-            $adminPath = trim($request->path(), '/');
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-78-            foreach ([
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-79-                'admin/access-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-80-                'admin/access-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-81-                'admin/acess-control',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-82-                'admin/acess-control-user',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-83-                'admin/module/',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-84-            ] as $restrictedPath) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-85-                if ($adminPath === $restrictedPath ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-86-                    str_starts_with($adminPath, $restrictedPath . '/') ||
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-87-                    str_starts_with($adminPath, $restrictedPath)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-88-                    abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-89-                }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-90-            }
---
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-1-<?php
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-2-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-3-namespace App\Http\Middleware;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-4-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-20-        // Restore Office Admin's previous authenticated admin route access.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-21-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-25-        // Super Admin, Project Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-26-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-27-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-28-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-29-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-30-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-31-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-32-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-33-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-34-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-35-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-36-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-37-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-38-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-39-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-40-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-41-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-42-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-46-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-47-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-48-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-49-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-50-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-51-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-52-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-53-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-57-            // OfficeController separately enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-58-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-59-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-60-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-61-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-62-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-63-        abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-64-    }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-65-}
+php artisan tinker --execute="
+dump(DB::table('users')->select('user_type_id', DB::raw('COUNT(*) as total'))->groupBy('user_type_id')->orderBy('user_type_id')->get());
+
+dump(DB::table('users')->select('office_id', DB::raw('COUNT(*) as total'))->groupBy('office_id')->orderBy('office_id')->get());
+
+dump(DB::table('users')->select('is_active', DB::raw('COUNT(*) as total'))->groupBy('is_active')->get());
+
+dump(DB::select('SHOW TABLES LIKE \"%user%\"'));
+"cd /var/www/dor
+
+php artisan tinker --execute="
+dump(DB::table('users')->select('user_type_id', DB::raw('COUNT(*) as total'))->groupBy('user_type_id')->orderBy('user_type_id')->get());
+
+dump(DB::table('users')->select('office_id', DB::raw('COUNT(*) as total'))->groupBy('office_id')->orderBy('office_id')->get());
+
+dump(DB::table('users')->select('is_active', DB::raw('COUNT(*) as total'))->groupBy('is_active')->get());
+
+dump(DB::select('SHOW TABLES LIKE \"%user%\"'));
+"
+Illuminate\Support\Collection^ {#6955
+  #items: array:6 [
+    0 => {#6959
+      +"user_type_id": 1
+      +"total": 2
+    }
+    1 => {#6956
+      +"user_type_id": 2
+      +"total": 5
+    }
+    2 => {#6960
+      +"user_type_id": 3
+      +"total": 16
+    }
+    3 => {#6961
+      +"user_type_id": 12
+      +"total": 166
+    }
+    4 => {#6962
+      +"user_type_id": 13
+      +"total": 19
+    }
+    5 => {#6963
+      +"user_type_id": 18
+      +"total": 1
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
+Illuminate\Support\Collection^ {#6962
+  #items: array:156 [
+    0 => {#6956
+      +"office_id": null
+      +"total": 16
+    }
+    1 => {#6961
+      +"office_id": 4
+      +"total": 19
+    }
+    2 => {#6953
+      +"office_id": 71
+      +"total": 1
+    }
+    3 => {#6966
+      +"office_id": 72
+      +"total": 1
+    }
+    4 => {#6967
+      +"office_id": 74
+      +"total": 1
+    }
+    5 => {#6968
+      +"office_id": 75
+      +"total": 1
+    }
+    6 => {#6965
+      +"office_id": 76
+      +"total": 1
+    }
+    7 => {#6969
+      +"office_id": 77
+      +"total": 1
+    }
+    8 => {#6964
+      +"office_id": 78
+      +"total": 1
+    }
+    9 => {#6816
+      +"office_id": 79
+      +"total": 1
+    }
+    10 => {#6957
+      +"office_id": 80
+      +"total": 1
+    }
+    11 => {#6974
+      +"office_id": 81
+      +"total": 1
+    }
+    12 => {#6952
+      +"office_id": 83
+      +"total": 1
+    }
+    13 => {#6973
+      +"office_id": 84
+      +"total": 1
+    }
+    14 => {#6972
+      +"office_id": 85
+      +"total": 1
+    }
+    15 => {#6975
+      +"office_id": 86
+      +"total": 1
+    }
+    16 => {#6976
+      +"office_id": 88
+      +"total": 1
+    }
+    17 => {#6977
+      +"office_id": 89
+      +"total": 1
+    }
+    18 => {#6978
+      +"office_id": 90
+      +"total": 1
+    }
+    19 => {#6979
+      +"office_id": 91
+      +"total": 1
+    }
+    20 => {#6980
+      +"office_id": 92
+      +"total": 1
+    }
+    21 => {#6981
+      +"office_id": 93
+      +"total": 1
+    }
+    22 => {#6982
+      +"office_id": 94
+      +"total": 1
+    }
+    23 => {#6983
+      +"office_id": 95
+      +"total": 1
+    }
+    24 => {#6984
+      +"office_id": 96
+      +"total": 1
+    }
+    25 => {#6985
+      +"office_id": 97
+      +"total": 1
+    }
+    26 => {#6986
+      +"office_id": 98
+      +"total": 1
+    }
+    27 => {#6987
+      +"office_id": 99
+      +"total": 1
+    }
+    28 => {#6988
+      +"office_id": 100
+      +"total": 1
+    }
+    29 => {#6989
+      +"office_id": 101
+      +"total": 2
+    }
+    30 => {#6990
+      +"office_id": 102
+      +"total": 1
+    }
+    31 => {#6991
+      +"office_id": 103
+      +"total": 1
+    }
+    32 => {#6992
+      +"office_id": 104
+      +"total": 1
+    }
+    33 => {#6993
+      +"office_id": 105
+      +"total": 2
+    }
+    34 => {#6994
+      +"office_id": 106
+      +"total": 1
+    }
+    35 => {#6995
+      +"office_id": 113
+      +"total": 1
+    }
+    36 => {#6996
+      +"office_id": 114
+      +"total": 1
+    }
+    37 => {#6997
+      +"office_id": 115
+      +"total": 1
+    }
+    38 => {#6998
+      +"office_id": 116
+      +"total": 1
+    }
+    39 => {#6999
+      +"office_id": 117
+      +"total": 1
+    }
+    40 => {#7000
+      +"office_id": 118
+      +"total": 1
+    }
+    41 => {#7001
+      +"office_id": 119
+      +"total": 1
+    }
+    42 => {#7002
+      +"office_id": 120
+      +"total": 1
+    }
+    43 => {#7003
+      +"office_id": 121
+      +"total": 1
+    }
+    44 => {#7004
+      +"office_id": 122
+      +"total": 1
+    }
+    45 => {#7005
+      +"office_id": 123
+      +"total": 1
+    }
+    46 => {#7006
+      +"office_id": 124
+      +"total": 1
+    }
+    47 => {#7007
+      +"office_id": 125
+      +"total": 2
+    }
+    48 => {#7008
+      +"office_id": 126
+      +"total": 1
+    }
+    49 => {#7009
+      +"office_id": 127
+      +"total": 1
+    }
+    50 => {#7010
+      +"office_id": 128
+      +"total": 1
+    }
+    51 => {#7011
+      +"office_id": 129
+      +"total": 1
+    }
+    52 => {#7012
+      +"office_id": 130
+      +"total": 1
+    }
+    53 => {#7016
+      +"office_id": 131
+      +"total": 1
+    }
+    54 => {#7017
+      +"office_id": 134
+      +"total": 2
+    }
+    55 => {#7018
+      +"office_id": 136
+      +"total": 2
+    }
+    56 => {#7019
+      +"office_id": 137
+      +"total": 1
+    }
+    57 => {#7020
+      +"office_id": 138
+      +"total": 1
+    }
+    58 => {#7021
+      +"office_id": 139
+      +"total": 1
+    }
+    59 => {#7022
+      +"office_id": 140
+      +"total": 1
+    }
+    60 => {#7023
+      +"office_id": 142
+      +"total": 1
+    }
+    61 => {#7024
+      +"office_id": 145
+      +"total": 2
+    }
+    62 => {#7025
+      +"office_id": 147
+      +"total": 1
+    }
+    63 => {#7026
+      +"office_id": 151
+      +"total": 1
+    }
+    64 => {#7027
+      +"office_id": 152
+      +"total": 1
+    }
+    65 => {#7036
+      +"office_id": 154
+      +"total": 1
+    }
+    66 => {#7028
+      +"office_id": 159
+      +"total": 1
+    }
+    67 => {#7035
+      +"office_id": 163
+      +"total": 1
+    }
+    68 => {#7029
+      +"office_id": 164
+      +"total": 1
+    }
+    69 => {#7030
+      +"office_id": 165
+      +"total": 1
+    }
+    70 => {#7033
+      +"office_id": 167
+      +"total": 2
+    }
+    71 => {#7034
+      +"office_id": 170
+      +"total": 1
+    }
+    72 => {#7031
+      +"office_id": 173
+      +"total": 2
+    }
+    73 => {#7032
+      +"office_id": 174
+      +"total": 1
+    }
+    74 => {#7013
+      +"office_id": 175
+      +"total": 1
+    }
+    75 => {#7014
+      +"office_id": 176
+      +"total": 1
+    }
+    76 => {#7015
+      +"office_id": 177
+      +"total": 1
+    }
+    77 => {#7037
+      +"office_id": 178
+      +"total": 2
+    }
+    78 => {#7038
+      +"office_id": 179
+      +"total": 1
+    }
+    79 => {#6944
+      +"office_id": 180
+      +"total": 1
+    }
+    80 => {#6818
+      +"office_id": 181
+      +"total": 1
+    }
+    81 => {#6817
+      +"office_id": 182
+      +"total": 3
+    }
+    82 => {#6943
+      +"office_id": 183
+      +"total": 1
+    }
+    83 => {#6942
+      +"office_id": 185
+      +"total": 1
+    }
+    84 => {#6941
+      +"office_id": 187
+      +"total": 2
+    }
+    85 => {#6940
+      +"office_id": 188
+      +"total": 2
+    }
+    86 => {#6939
+      +"office_id": 190
+      +"total": 1
+    }
+    87 => {#6938
+      +"office_id": 191
+      +"total": 1
+    }
+    88 => {#6937
+      +"office_id": 192
+      +"total": 1
+    }
+    89 => {#6936
+      +"office_id": 193
+      +"total": 1
+    }
+    90 => {#6935
+      +"office_id": 194
+      +"total": 2
+    }
+    91 => {#6934
+      +"office_id": 195
+      +"total": 1
+    }
+    92 => {#6933
+      +"office_id": 196
+      +"total": 1
+    }
+    93 => {#6932
+      +"office_id": 197
+      +"total": 1
+    }
+    94 => {#6931
+      +"office_id": 226
+      +"total": 1
+    }
+    95 => {#6930
+      +"office_id": 227
+      +"total": 1
+    }
+    96 => {#6929
+      +"office_id": 229
+      +"total": 1
+    }
+    97 => {#6928
+      +"office_id": 232
+      +"total": 1
+    }
+    98 => {#6927
+      +"office_id": 233
+      +"total": 1
+    }
+    99 => {#6926
+      +"office_id": 234
+      +"total": 1
+    }
+    100 => {#6925
+      +"office_id": 235
+      +"total": 1
+    }
+    101 => {#6924
+      +"office_id": 237
+      +"total": 1
+    }
+    102 => {#6923
+      +"office_id": 238
+      +"total": 1
+    }
+    103 => {#6922
+      +"office_id": 242
+      +"total": 1
+    }
+    104 => {#6921
+      +"office_id": 243
+      +"total": 1
+    }
+    105 => {#6920
+      +"office_id": 244
+      +"total": 2
+    }
+    106 => {#6919
+      +"office_id": 245
+      +"total": 1
+    }
+    107 => {#6918
+      +"office_id": 246
+      +"total": 1
+    }
+    108 => {#6917
+      +"office_id": 247
+      +"total": 1
+    }
+    109 => {#6916
+      +"office_id": 248
+      +"total": 1
+    }
+    110 => {#6915
+      +"office_id": 249
+      +"total": 1
+    }
+    111 => {#6914
+      +"office_id": 250
+      +"total": 1
+    }
+    112 => {#6913
+      +"office_id": 251
+      +"total": 1
+    }
+    113 => {#6912
+      +"office_id": 252
+      +"total": 1
+    }
+    114 => {#6911
+      +"office_id": 253
+      +"total": 1
+    }
+    115 => {#6910
+      +"office_id": 254
+      +"total": 1
+    }
+    116 => {#6909
+      +"office_id": 255
+      +"total": 2
+    }
+    117 => {#6908
+      +"office_id": 256
+      +"total": 1
+    }
+    118 => {#6907
+      +"office_id": 257
+      +"total": 2
+    }
+    119 => {#6906
+      +"office_id": 258
+      +"total": 1
+    }
+    120 => {#6905
+      +"office_id": 259
+      +"total": 1
+    }
+    121 => {#6904
+      +"office_id": 260
+      +"total": 1
+    }
+    122 => {#6903
+      +"office_id": 261
+      +"total": 1
+    }
+    123 => {#6902
+      +"office_id": 262
+      +"total": 1
+    }
+    124 => {#6901
+      +"office_id": 263
+      +"total": 1
+    }
+    125 => {#6900
+      +"office_id": 264
+      +"total": 1
+    }
+    126 => {#6899
+      +"office_id": 265
+      +"total": 1
+    }
+    127 => {#6898
+      +"office_id": 267
+      +"total": 1
+    }
+    128 => {#6897
+      +"office_id": 268
+      +"total": 1
+    }
+    129 => {#6896
+      +"office_id": 269
+      +"total": 1
+    }
+    130 => {#6895
+      +"office_id": 270
+      +"total": 1
+    }
+    131 => {#6894
+      +"office_id": 271
+      +"total": 1
+    }
+    132 => {#6893
+      +"office_id": 272
+      +"total": 1
+    }
+    133 => {#6892
+      +"office_id": 273
+      +"total": 2
+    }
+    134 => {#6891
+      +"office_id": 274
+      +"total": 1
+    }
+    135 => {#6890
+      +"office_id": 275
+      +"total": 1
+    }
+    136 => {#6889
+      +"office_id": 276
+      +"total": 1
+    }
+    137 => {#6888
+      +"office_id": 277
+      +"total": 1
+    }
+    138 => {#6887
+      +"office_id": 278
+      +"total": 1
+    }
+    139 => {#6886
+      +"office_id": 279
+      +"total": 1
+    }
+    140 => {#6885
+      +"office_id": 280
+      +"total": 1
+    }
+    141 => {#6884
+      +"office_id": 281
+      +"total": 1
+    }
+    142 => {#6883
+      +"office_id": 282
+      +"total": 1
+    }
+    143 => {#6882
+      +"office_id": 283
+      +"total": 1
+    }
+    144 => {#6881
+      +"office_id": 284
+      +"total": 1
+    }
+    145 => {#6880
+      +"office_id": 285
+      +"total": 3
+    }
+    146 => {#6879
+      +"office_id": 286
+      +"total": 1
+    }
+    147 => {#6878
+      +"office_id": 287
+      +"total": 1
+    }
+    148 => {#6877
+      +"office_id": 288
+      +"total": 1
+    }
+    149 => {#6876
+      +"office_id": 289
+      +"total": 1
+    }
+    150 => {#6875
+      +"office_id": 290
+      +"total": 1
+    }
+    151 => {#6874
+      +"office_id": 291
+      +"total": 1
+    }
+    152 => {#6873
+      +"office_id": 292
+      +"total": 1
+    }
+    153 => {#6872
+      +"office_id": 293
+      +"total": 1
+    }
+    154 => {#6871
+      +"office_id": 295
+      +"total": 1
+    }
+    155 => {#6870
+      +"office_id": 297
+      +"total": 1
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:2
+Illuminate\Support\Collection^ {#6871
+  #items: array:2 [
+    0 => {#6872
+      +"is_active": "0"
+      +"total": 2
+    }
+    1 => {#6875
+      +"is_active": "1"
+      +"total": 207
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
+array:7 [
+  0 => {#6872
+    +"Tables_in_dor_upgrade (%user%)": "pndc_current_loggedin_user"
+  }
+  1 => {#6870
+    +"Tables_in_dor_upgrade (%user%)": "pndc_employee_user_accounts"
+  }
+  2 => {#6877
+    +"Tables_in_dor_upgrade (%user%)": "pndc_user_access_list"
+  }
+  3 => {#6876
+    +"Tables_in_dor_upgrade (%user%)": "pndc_user_details"
+  }
+  4 => {#6874
+    +"Tables_in_dor_upgrade (%user%)": "pndc_user_map"
+  }
+  5 => {#6873
+    +"Tables_in_dor_upgrade (%user%)": "pndc_users"
+  }
+  6 => {#6880
+    +"Tables_in_dor_upgrade (%user%)": "pndc_usertype"
+  }
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
+   Error  Undefined constant "cd".
+Illuminate\Support\Collection^ {#7023
+  #items: array:6 [
+    0 => {#7019
+      +"user_type_id": 1
+      +"total": 2
+    }
+    1 => {#7022
+      +"user_type_id": 2
+      +"total": 5
+    }
+    2 => {#7018
+      +"user_type_id": 3
+      +"total": 16
+    }
+    3 => {#7017
+      +"user_type_id": 12
+      +"total": 166
+    }
+    4 => {#7016
+      +"user_type_id": 13
+      +"total": 19
+    }
+    5 => {#7015
+      +"user_type_id": 18
+      +"total": 1
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
+Illuminate\Support\Collection^ {#7016
+  #items: array:156 [
+    0 => {#7022
+      +"office_id": null
+      +"total": 16
+    }
+    1 => {#7017
+      +"office_id": 4
+      +"total": 19
+    }
+    2 => {#7025
+      +"office_id": 71
+      +"total": 1
+    }
+    3 => {#7012
+      +"office_id": 72
+      +"total": 1
+    }
+    4 => {#7011
+      +"office_id": 74
+      +"total": 1
+    }
+    5 => {#7010
+      +"office_id": 75
+      +"total": 1
+    }
+    6 => {#7013
+      +"office_id": 76
+      +"total": 1
+    }
+    7 => {#7009
+      +"office_id": 77
+      +"total": 1
+    }
+    8 => {#7014
+      +"office_id": 78
+      +"total": 1
+    }
+    9 => {#6816
+      +"office_id": 79
+      +"total": 1
+    }
+    10 => {#7021
+      +"office_id": 80
+      +"total": 1
+    }
+    11 => {#7004
+      +"office_id": 81
+      +"total": 1
+    }
+    12 => {#7026
+      +"office_id": 83
+      +"total": 1
+    }
+    13 => {#7005
+      +"office_id": 84
+      +"total": 1
+    }
+    14 => {#7006
+      +"office_id": 85
+      +"total": 1
+    }
+    15 => {#7003
+      +"office_id": 86
+      +"total": 1
+    }
+    16 => {#7002
+      +"office_id": 88
+      +"total": 1
+    }
+    17 => {#7001
+      +"office_id": 89
+      +"total": 1
+    }
+    18 => {#7000
+      +"office_id": 90
+      +"total": 1
+    }
+    19 => {#6999
+      +"office_id": 91
+      +"total": 1
+    }
+    20 => {#6998
+      +"office_id": 92
+      +"total": 1
+    }
+    21 => {#6997
+      +"office_id": 93
+      +"total": 1
+    }
+    22 => {#6996
+      +"office_id": 94
+      +"total": 1
+    }
+    23 => {#6995
+      +"office_id": 95
+      +"total": 1
+    }
+    24 => {#6994
+      +"office_id": 96
+      +"total": 1
+    }
+    25 => {#6993
+      +"office_id": 97
+      +"total": 1
+    }
+    26 => {#6992
+      +"office_id": 98
+      +"total": 1
+    }
+    27 => {#6991
+      +"office_id": 99
+      +"total": 1
+    }
+    28 => {#6990
+      +"office_id": 100
+      +"total": 1
+    }
+    29 => {#6989
+      +"office_id": 101
+      +"total": 2
+    }
+    30 => {#6988
+      +"office_id": 102
+      +"total": 1
+    }
+    31 => {#6987
+      +"office_id": 103
+      +"total": 1
+    }
+    32 => {#6986
+      +"office_id": 104
+      +"total": 1
+    }
+    33 => {#6985
+      +"office_id": 105
+      +"total": 2
+    }
+    34 => {#6984
+      +"office_id": 106
+      +"total": 1
+    }
+    35 => {#6983
+      +"office_id": 113
+      +"total": 1
+    }
+    36 => {#6982
+      +"office_id": 114
+      +"total": 1
+    }
+    37 => {#6981
+      +"office_id": 115
+      +"total": 1
+    }
+    38 => {#6980
+      +"office_id": 116
+      +"total": 1
+    }
+    39 => {#6979
+      +"office_id": 117
+      +"total": 1
+    }
+    40 => {#6978
+      +"office_id": 118
+      +"total": 1
+    }
+    41 => {#6977
+      +"office_id": 119
+      +"total": 1
+    }
+    42 => {#6976
+      +"office_id": 120
+      +"total": 1
+    }
+    43 => {#6975
+      +"office_id": 121
+      +"total": 1
+    }
+    44 => {#6974
+      +"office_id": 122
+      +"total": 1
+    }
+    45 => {#6973
+      +"office_id": 123
+      +"total": 1
+    }
+    46 => {#6972
+      +"office_id": 124
+      +"total": 1
+    }
+    47 => {#6971
+      +"office_id": 125
+      +"total": 2
+    }
+    48 => {#6970
+      +"office_id": 126
+      +"total": 1
+    }
+    49 => {#6969
+      +"office_id": 127
+      +"total": 1
+    }
+    50 => {#6968
+      +"office_id": 128
+      +"total": 1
+    }
+    51 => {#6967
+      +"office_id": 129
+      +"total": 1
+    }
+    52 => {#6966
+      +"office_id": 130
+      +"total": 1
+    }
+    53 => {#6965
+      +"office_id": 131
+      +"total": 1
+    }
+    54 => {#6964
+      +"office_id": 134
+      +"total": 2
+    }
+    55 => {#6963
+      +"office_id": 136
+      +"total": 2
+    }
+    56 => {#6962
+      +"office_id": 137
+      +"total": 1
+    }
+    57 => {#6961
+      +"office_id": 138
+      +"total": 1
+    }
+    58 => {#6960
+      +"office_id": 139
+      +"total": 1
+    }
+    59 => {#6959
+      +"office_id": 140
+      +"total": 1
+    }
+    60 => {#6958
+      +"office_id": 142
+      +"total": 1
+    }
+    61 => {#6957
+      +"office_id": 145
+      +"total": 2
+    }
+    62 => {#6956
+      +"office_id": 147
+      +"total": 1
+    }
+    63 => {#6955
+      +"office_id": 151
+      +"total": 1
+    }
+    64 => {#6954
+      +"office_id": 152
+      +"total": 1
+    }
+    65 => {#6953
+      +"office_id": 154
+      +"total": 1
+    }
+    66 => {#6952
+      +"office_id": 159
+      +"total": 1
+    }
+    67 => {#6951
+      +"office_id": 163
+      +"total": 1
+    }
+    68 => {#6950
+      +"office_id": 164
+      +"total": 1
+    }
+    69 => {#6949
+      +"office_id": 165
+      +"total": 1
+    }
+    70 => {#6948
+      +"office_id": 167
+      +"total": 2
+    }
+    71 => {#6947
+      +"office_id": 170
+      +"total": 1
+    }
+    72 => {#6946
+      +"office_id": 173
+      +"total": 2
+    }
+    73 => {#6945
+      +"office_id": 174
+      +"total": 1
+    }
+    74 => {#6944
+      +"office_id": 175
+      +"total": 1
+    }
+    75 => {#6943
+      +"office_id": 176
+      +"total": 1
+    }
+    76 => {#7034
+      +"office_id": 177
+      +"total": 1
+    }
+    77 => {#6818
+      +"office_id": 178
+      +"total": 2
+    }
+    78 => {#7035
+      +"office_id": 179
+      +"total": 1
+    }
+    79 => {#7036
+      +"office_id": 180
+      +"total": 1
+    }
+    80 => {#7037
+      +"office_id": 181
+      +"total": 1
+    }
+    81 => {#7038
+      +"office_id": 182
+      +"total": 3
+    }
+    82 => {#7039
+      +"office_id": 183
+      +"total": 1
+    }
+    83 => {#7040
+      +"office_id": 185
+      +"total": 1
+    }
+    84 => {#7041
+      +"office_id": 187
+      +"total": 2
+    }
+    85 => {#7042
+      +"office_id": 188
+      +"total": 2
+    }
+    86 => {#7043
+      +"office_id": 190
+      +"total": 1
+    }
+    87 => {#7044
+      +"office_id": 191
+      +"total": 1
+    }
+    88 => {#7045
+      +"office_id": 192
+      +"total": 1
+    }
+    89 => {#7046
+      +"office_id": 193
+      +"total": 1
+    }
+    90 => {#7047
+      +"office_id": 194
+      +"total": 2
+    }
+    91 => {#7048
+      +"office_id": 195
+      +"total": 1
+    }
+    92 => {#7049
+      +"office_id": 196
+      +"total": 1
+    }
+    93 => {#7050
+      +"office_id": 197
+      +"total": 1
+    }
+    94 => {#7051
+      +"office_id": 226
+      +"total": 1
+    }
+    95 => {#7052
+      +"office_id": 227
+      +"total": 1
+    }
+    96 => {#7053
+      +"office_id": 229
+      +"total": 1
+    }
+    97 => {#7054
+      +"office_id": 232
+      +"total": 1
+    }
+    98 => {#7055
+      +"office_id": 233
+      +"total": 1
+    }
+    99 => {#7056
+      +"office_id": 234
+      +"total": 1
+    }
+    100 => {#7057
+      +"office_id": 235
+      +"total": 1
+    }
+    101 => {#7058
+      +"office_id": 237
+      +"total": 1
+    }
+    102 => {#7059
+      +"office_id": 238
+      +"total": 1
+    }
+    103 => {#7060
+      +"office_id": 242
+      +"total": 1
+    }
+    104 => {#7061
+      +"office_id": 243
+      +"total": 1
+    }
+    105 => {#7062
+      +"office_id": 244
+      +"total": 2
+    }
+    106 => {#7063
+      +"office_id": 245
+      +"total": 1
+    }
+    107 => {#7064
+      +"office_id": 246
+      +"total": 1
+    }
+    108 => {#7065
+      +"office_id": 247
+      +"total": 1
+    }
+    109 => {#7066
+      +"office_id": 248
+      +"total": 1
+    }
+    110 => {#7067
+      +"office_id": 249
+      +"total": 1
+    }
+    111 => {#7068
+      +"office_id": 250
+      +"total": 1
+    }
+    112 => {#7069
+      +"office_id": 251
+      +"total": 1
+    }
+    113 => {#7070
+      +"office_id": 252
+      +"total": 1
+    }
+    114 => {#7071
+      +"office_id": 253
+      +"total": 1
+    }
+    115 => {#7072
+      +"office_id": 254
+      +"total": 1
+    }
+    116 => {#7073
+      +"office_id": 255
+      +"total": 2
+    }
+    117 => {#7074
+      +"office_id": 256
+      +"total": 1
+    }
+    118 => {#7075
+      +"office_id": 257
+      +"total": 2
+    }
+    119 => {#7076
+      +"office_id": 258
+      +"total": 1
+    }
+    120 => {#7077
+      +"office_id": 259
+      +"total": 1
+    }
+    121 => {#7078
+      +"office_id": 260
+      +"total": 1
+    }
+    122 => {#7079
+      +"office_id": 261
+      +"total": 1
+    }
+    123 => {#7080
+      +"office_id": 262
+      +"total": 1
+    }
+    124 => {#7081
+      +"office_id": 263
+      +"total": 1
+    }
+    125 => {#7082
+      +"office_id": 264
+      +"total": 1
+    }
+    126 => {#7083
+      +"office_id": 265
+      +"total": 1
+    }
+    127 => {#7084
+      +"office_id": 267
+      +"total": 1
+    }
+    128 => {#7085
+      +"office_id": 268
+      +"total": 1
+    }
+    129 => {#7086
+      +"office_id": 269
+      +"total": 1
+    }
+    130 => {#7087
+      +"office_id": 270
+      +"total": 1
+    }
+    131 => {#7088
+      +"office_id": 271
+      +"total": 1
+    }
+    132 => {#7089
+      +"office_id": 272
+      +"total": 1
+    }
+    133 => {#7090
+      +"office_id": 273
+      +"total": 2
+    }
+    134 => {#7091
+      +"office_id": 274
+      +"total": 1
+    }
+    135 => {#7092
+      +"office_id": 275
+      +"total": 1
+    }
+    136 => {#7093
+      +"office_id": 276
+      +"total": 1
+    }
+    137 => {#7094
+      +"office_id": 277
+      +"total": 1
+    }
+    138 => {#7095
+      +"office_id": 278
+      +"total": 1
+    }
+    139 => {#7096
+      +"office_id": 279
+      +"total": 1
+    }
+    140 => {#7097
+      +"office_id": 280
+      +"total": 1
+    }
+    141 => {#7098
+      +"office_id": 281
+      +"total": 1
+    }
+    142 => {#7099
+      +"office_id": 282
+      +"total": 1
+    }
+    143 => {#7100
+      +"office_id": 283
+      +"total": 1
+    }
+    144 => {#7101
+      +"office_id": 284
+      +"total": 1
+    }
+    145 => {#7102
+      +"office_id": 285
+      +"total": 3
+    }
+    146 => {#7103
+      +"office_id": 286
+      +"total": 1
+    }
+    147 => {#7104
+      +"office_id": 287
+      +"total": 1
+    }
+    148 => {#7105
+      +"office_id": 288
+      +"total": 1
+    }
+    149 => {#7106
+      +"office_id": 289
+      +"total": 1
+    }
+    150 => {#7107
+      +"office_id": 290
+      +"total": 1
+    }
+    151 => {#7108
+      +"office_id": 291
+      +"total": 1
+    }
+    152 => {#7109
+      +"office_id": 292
+      +"total": 1
+    }
+    153 => {#7110
+      +"office_id": 293
+      +"total": 1
+    }
+    154 => {#7111
+      +"office_id": 295
+      +"total": 1
+    }
+    155 => {#7112
+      +"office_id": 297
+      +"total": 1
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:2
+Illuminate\Support\Collection^ {#7111
+  #items: array:2 [
+    0 => {#7110
+      +"is_active": "0"
+      +"total": 2
+    }
+    1 => {#7107
+      +"is_active": "1"
+      +"total": 207
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
+array:7 [
+  0 => {#7110
+    +"Tables_in_dor_upgrade (%user%)": "pndc_current_loggedin_user"
+  }
+  1 => {#7112
+    +"Tables_in_dor_upgrade (%user%)": "pndc_employee_user_accounts"
+  }
+  2 => {#7105
+    +"Tables_in_dor_upgrade (%user%)": "pndc_user_access_list"
+  }
+  3 => {#7106
+    +"Tables_in_dor_upgrade (%user%)": "pndc_user_details"
+  }
+  4 => {#7108
+    +"Tables_in_dor_upgrade (%user%)": "pndc_user_map"
+  }
+  5 => {#7109
+    +"Tables_in_dor_upgrade (%user%)": "pndc_users"
+  }
+  6 => {#7102
+    +"Tables_in_dor_upgrade (%user%)": "pndc_usertype"
+  }
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
 doradmin@dorweb:/var/www/dor$
