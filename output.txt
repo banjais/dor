@@ -1,1411 +1,2623 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
 php artisan tinker --execute="
-dump(DB::table('users')->select('user_type_id', DB::raw('COUNT(*) as total'))->groupBy('user_type_id')->orderBy('user_type_id')->get());
+echo '===== DUPLICATE STAFF LANGUAGE PAIRS ====='.PHP_EOL;
+\$duplicates = DB::table('employee_legacy_staff_details')
+    ->select('legacy_staff_id','legacy_language_id',
+             DB::raw('COUNT(*) as total'))
+    ->groupBy('legacy_staff_id','legacy_language_id')
+    ->havingRaw('COUNT(*) > 1')
+    ->orderBy('legacy_staff_id')
+    ->get();
 
-dump(DB::table('users')->select('office_id', DB::raw('COUNT(*) as total'))->groupBy('office_id')->orderBy('office_id')->get());
+dump(\$duplicates);
 
-dump(DB::table('users')->select('is_active', DB::raw('COUNT(*) as total'))->groupBy('is_active')->get());
+echo '===== FULL DUPLICATE DETAILS ====='.PHP_EOL;
+\$ids = \$duplicates->pluck('legacy_staff_id')->unique()->values()->all();
 
-dump(DB::select('SHOW TABLES LIKE \"%user%\"'));
-"cd /var/www/dor
+dump(DB::table('employee_legacy_staff_details')
+    ->whereIn('legacy_staff_id', \$ids)
+    ->orderBy('legacy_staff_id')
+    ->orderBy('legacy_language_id')
+    ->get());
 
-php artisan tinker --execute="
-dump(DB::table('users')->select('user_type_id', DB::raw('COUNT(*) as total'))->groupBy('user_type_id')->orderBy('user_type_id')->get());
-
-dump(DB::table('users')->select('office_id', DB::raw('COUNT(*) as total'))->groupBy('office_id')->orderBy('office_id')->get());
-
-dump(DB::table('users')->select('is_active', DB::raw('COUNT(*) as total'))->groupBy('is_active')->get());
-
-dump(DB::select('SHOW TABLES LIKE \"%user%\"'));
+echo '===== MISSING DETAILS BY OFFICE ====='.PHP_EOL;
+dump(DB::table('employee_legacy_mappings as m')
+    ->leftJoin('employee_legacy_staff_details as d',
+        'd.legacy_staff_id', '=', 'm.legacy_staff_id')
+    ->whereNull('d.legacy_staff_id')
+    ->select('m.legacy_office_id',
+             DB::raw('COUNT(*) as total'))
+    ->groupBy('m.legacy_office_id')
+    ->orderByDesc('total')
+    ->get());
 "
-Illuminate\Support\Collection^ {#6955
-  #items: array:6 [
-    0 => {#6959
-      +"user_type_id": 1
+===== DUPLICATE STAFF LANGUAGE PAIRS =====
+Illuminate\Support\Collection^ {#7153
+  #items: array:50 [
+    0 => {#7152
+      +"legacy_staff_id": 209
+      +"legacy_language_id": 1
+      +"total": 4
+    }
+    1 => {#7150
+      +"legacy_staff_id": 209
+      +"legacy_language_id": 2
+      +"total": 4
+    }
+    2 => {#7148
+      +"legacy_staff_id": 210
+      +"legacy_language_id": 1
       +"total": 2
     }
-    1 => {#6956
-      +"user_type_id": 2
-      +"total": 5
-    }
-    2 => {#6960
-      +"user_type_id": 3
-      +"total": 16
-    }
-    3 => {#6961
-      +"user_type_id": 12
-      +"total": 166
-    }
-    4 => {#6962
-      +"user_type_id": 13
-      +"total": 19
-    }
-    5 => {#6963
-      +"user_type_id": 18
-      +"total": 1
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
-Illuminate\Support\Collection^ {#6962
-  #items: array:156 [
-    0 => {#6956
-      +"office_id": null
-      +"total": 16
-    }
-    1 => {#6961
-      +"office_id": 4
-      +"total": 19
-    }
-    2 => {#6953
-      +"office_id": 71
-      +"total": 1
-    }
-    3 => {#6966
-      +"office_id": 72
-      +"total": 1
-    }
-    4 => {#6967
-      +"office_id": 74
-      +"total": 1
-    }
-    5 => {#6968
-      +"office_id": 75
-      +"total": 1
-    }
-    6 => {#6965
-      +"office_id": 76
-      +"total": 1
-    }
-    7 => {#6969
-      +"office_id": 77
-      +"total": 1
-    }
-    8 => {#6964
-      +"office_id": 78
-      +"total": 1
-    }
-    9 => {#6816
-      +"office_id": 79
-      +"total": 1
-    }
-    10 => {#6957
-      +"office_id": 80
-      +"total": 1
-    }
-    11 => {#6974
-      +"office_id": 81
-      +"total": 1
-    }
-    12 => {#6952
-      +"office_id": 83
-      +"total": 1
-    }
-    13 => {#6973
-      +"office_id": 84
-      +"total": 1
-    }
-    14 => {#6972
-      +"office_id": 85
-      +"total": 1
-    }
-    15 => {#6975
-      +"office_id": 86
-      +"total": 1
-    }
-    16 => {#6976
-      +"office_id": 88
-      +"total": 1
-    }
-    17 => {#6977
-      +"office_id": 89
-      +"total": 1
-    }
-    18 => {#6978
-      +"office_id": 90
-      +"total": 1
-    }
-    19 => {#6979
-      +"office_id": 91
-      +"total": 1
-    }
-    20 => {#6980
-      +"office_id": 92
-      +"total": 1
-    }
-    21 => {#6981
-      +"office_id": 93
-      +"total": 1
-    }
-    22 => {#6982
-      +"office_id": 94
-      +"total": 1
-    }
-    23 => {#6983
-      +"office_id": 95
-      +"total": 1
-    }
-    24 => {#6984
-      +"office_id": 96
-      +"total": 1
-    }
-    25 => {#6985
-      +"office_id": 97
-      +"total": 1
-    }
-    26 => {#6986
-      +"office_id": 98
-      +"total": 1
-    }
-    27 => {#6987
-      +"office_id": 99
-      +"total": 1
-    }
-    28 => {#6988
-      +"office_id": 100
-      +"total": 1
-    }
-    29 => {#6989
-      +"office_id": 101
+    3 => {#7147
+      +"legacy_staff_id": 210
+      +"legacy_language_id": 2
       +"total": 2
     }
-    30 => {#6990
-      +"office_id": 102
-      +"total": 1
-    }
-    31 => {#6991
-      +"office_id": 103
-      +"total": 1
-    }
-    32 => {#6992
-      +"office_id": 104
-      +"total": 1
-    }
-    33 => {#6993
-      +"office_id": 105
+    4 => {#7146
+      +"legacy_staff_id": 357
+      +"legacy_language_id": 1
       +"total": 2
     }
-    34 => {#6994
-      +"office_id": 106
-      +"total": 1
-    }
-    35 => {#6995
-      +"office_id": 113
-      +"total": 1
-    }
-    36 => {#6996
-      +"office_id": 114
-      +"total": 1
-    }
-    37 => {#6997
-      +"office_id": 115
-      +"total": 1
-    }
-    38 => {#6998
-      +"office_id": 116
-      +"total": 1
-    }
-    39 => {#6999
-      +"office_id": 117
-      +"total": 1
-    }
-    40 => {#7000
-      +"office_id": 118
-      +"total": 1
-    }
-    41 => {#7001
-      +"office_id": 119
-      +"total": 1
-    }
-    42 => {#7002
-      +"office_id": 120
-      +"total": 1
-    }
-    43 => {#7003
-      +"office_id": 121
-      +"total": 1
-    }
-    44 => {#7004
-      +"office_id": 122
-      +"total": 1
-    }
-    45 => {#7005
-      +"office_id": 123
-      +"total": 1
-    }
-    46 => {#7006
-      +"office_id": 124
-      +"total": 1
-    }
-    47 => {#7007
-      +"office_id": 125
+    5 => {#7145
+      +"legacy_staff_id": 357
+      +"legacy_language_id": 2
       +"total": 2
     }
-    48 => {#7008
-      +"office_id": 126
-      +"total": 1
-    }
-    49 => {#7009
-      +"office_id": 127
-      +"total": 1
-    }
-    50 => {#7010
-      +"office_id": 128
-      +"total": 1
-    }
-    51 => {#7011
-      +"office_id": 129
-      +"total": 1
-    }
-    52 => {#7012
-      +"office_id": 130
-      +"total": 1
-    }
-    53 => {#7016
-      +"office_id": 131
-      +"total": 1
-    }
-    54 => {#7017
-      +"office_id": 134
-      +"total": 2
-    }
-    55 => {#7018
-      +"office_id": 136
-      +"total": 2
-    }
-    56 => {#7019
-      +"office_id": 137
-      +"total": 1
-    }
-    57 => {#7020
-      +"office_id": 138
-      +"total": 1
-    }
-    58 => {#7021
-      +"office_id": 139
-      +"total": 1
-    }
-    59 => {#7022
-      +"office_id": 140
-      +"total": 1
-    }
-    60 => {#7023
-      +"office_id": 142
-      +"total": 1
-    }
-    61 => {#7024
-      +"office_id": 145
-      +"total": 2
-    }
-    62 => {#7025
-      +"office_id": 147
-      +"total": 1
-    }
-    63 => {#7026
-      +"office_id": 151
-      +"total": 1
-    }
-    64 => {#7027
-      +"office_id": 152
-      +"total": 1
-    }
-    65 => {#7036
-      +"office_id": 154
-      +"total": 1
-    }
-    66 => {#7028
-      +"office_id": 159
-      +"total": 1
-    }
-    67 => {#7035
-      +"office_id": 163
-      +"total": 1
-    }
-    68 => {#7029
-      +"office_id": 164
-      +"total": 1
-    }
-    69 => {#7030
-      +"office_id": 165
-      +"total": 1
-    }
-    70 => {#7033
-      +"office_id": 167
-      +"total": 2
-    }
-    71 => {#7034
-      +"office_id": 170
-      +"total": 1
-    }
-    72 => {#7031
-      +"office_id": 173
-      +"total": 2
-    }
-    73 => {#7032
-      +"office_id": 174
-      +"total": 1
-    }
-    74 => {#7013
-      +"office_id": 175
-      +"total": 1
-    }
-    75 => {#7014
-      +"office_id": 176
-      +"total": 1
-    }
-    76 => {#7015
-      +"office_id": 177
-      +"total": 1
-    }
-    77 => {#7037
-      +"office_id": 178
-      +"total": 2
-    }
-    78 => {#7038
-      +"office_id": 179
-      +"total": 1
-    }
-    79 => {#6944
-      +"office_id": 180
-      +"total": 1
-    }
-    80 => {#6818
-      +"office_id": 181
-      +"total": 1
-    }
-    81 => {#6817
-      +"office_id": 182
+    6 => {#7144
+      +"legacy_staff_id": 397
+      +"legacy_language_id": 1
       +"total": 3
     }
-    82 => {#6943
-      +"office_id": 183
-      +"total": 1
-    }
-    83 => {#6942
-      +"office_id": 185
-      +"total": 1
-    }
-    84 => {#6941
-      +"office_id": 187
-      +"total": 2
-    }
-    85 => {#6940
-      +"office_id": 188
-      +"total": 2
-    }
-    86 => {#6939
-      +"office_id": 190
-      +"total": 1
-    }
-    87 => {#6938
-      +"office_id": 191
-      +"total": 1
-    }
-    88 => {#6937
-      +"office_id": 192
-      +"total": 1
-    }
-    89 => {#6936
-      +"office_id": 193
-      +"total": 1
-    }
-    90 => {#6935
-      +"office_id": 194
-      +"total": 2
-    }
-    91 => {#6934
-      +"office_id": 195
-      +"total": 1
-    }
-    92 => {#6933
-      +"office_id": 196
-      +"total": 1
-    }
-    93 => {#6932
-      +"office_id": 197
-      +"total": 1
-    }
-    94 => {#6931
-      +"office_id": 226
-      +"total": 1
-    }
-    95 => {#6930
-      +"office_id": 227
-      +"total": 1
-    }
-    96 => {#6929
-      +"office_id": 229
-      +"total": 1
-    }
-    97 => {#6928
-      +"office_id": 232
-      +"total": 1
-    }
-    98 => {#6927
-      +"office_id": 233
-      +"total": 1
-    }
-    99 => {#6926
-      +"office_id": 234
-      +"total": 1
-    }
-    100 => {#6925
-      +"office_id": 235
-      +"total": 1
-    }
-    101 => {#6924
-      +"office_id": 237
-      +"total": 1
-    }
-    102 => {#6923
-      +"office_id": 238
-      +"total": 1
-    }
-    103 => {#6922
-      +"office_id": 242
-      +"total": 1
-    }
-    104 => {#6921
-      +"office_id": 243
-      +"total": 1
-    }
-    105 => {#6920
-      +"office_id": 244
-      +"total": 2
-    }
-    106 => {#6919
-      +"office_id": 245
-      +"total": 1
-    }
-    107 => {#6918
-      +"office_id": 246
-      +"total": 1
-    }
-    108 => {#6917
-      +"office_id": 247
-      +"total": 1
-    }
-    109 => {#6916
-      +"office_id": 248
-      +"total": 1
-    }
-    110 => {#6915
-      +"office_id": 249
-      +"total": 1
-    }
-    111 => {#6914
-      +"office_id": 250
-      +"total": 1
-    }
-    112 => {#6913
-      +"office_id": 251
-      +"total": 1
-    }
-    113 => {#6912
-      +"office_id": 252
-      +"total": 1
-    }
-    114 => {#6911
-      +"office_id": 253
-      +"total": 1
-    }
-    115 => {#6910
-      +"office_id": 254
-      +"total": 1
-    }
-    116 => {#6909
-      +"office_id": 255
-      +"total": 2
-    }
-    117 => {#6908
-      +"office_id": 256
-      +"total": 1
-    }
-    118 => {#6907
-      +"office_id": 257
-      +"total": 2
-    }
-    119 => {#6906
-      +"office_id": 258
-      +"total": 1
-    }
-    120 => {#6905
-      +"office_id": 259
-      +"total": 1
-    }
-    121 => {#6904
-      +"office_id": 260
-      +"total": 1
-    }
-    122 => {#6903
-      +"office_id": 261
-      +"total": 1
-    }
-    123 => {#6902
-      +"office_id": 262
-      +"total": 1
-    }
-    124 => {#6901
-      +"office_id": 263
-      +"total": 1
-    }
-    125 => {#6900
-      +"office_id": 264
-      +"total": 1
-    }
-    126 => {#6899
-      +"office_id": 265
-      +"total": 1
-    }
-    127 => {#6898
-      +"office_id": 267
-      +"total": 1
-    }
-    128 => {#6897
-      +"office_id": 268
-      +"total": 1
-    }
-    129 => {#6896
-      +"office_id": 269
-      +"total": 1
-    }
-    130 => {#6895
-      +"office_id": 270
-      +"total": 1
-    }
-    131 => {#6894
-      +"office_id": 271
-      +"total": 1
-    }
-    132 => {#6893
-      +"office_id": 272
-      +"total": 1
-    }
-    133 => {#6892
-      +"office_id": 273
-      +"total": 2
-    }
-    134 => {#6891
-      +"office_id": 274
-      +"total": 1
-    }
-    135 => {#6890
-      +"office_id": 275
-      +"total": 1
-    }
-    136 => {#6889
-      +"office_id": 276
-      +"total": 1
-    }
-    137 => {#6888
-      +"office_id": 277
-      +"total": 1
-    }
-    138 => {#6887
-      +"office_id": 278
-      +"total": 1
-    }
-    139 => {#6886
-      +"office_id": 279
-      +"total": 1
-    }
-    140 => {#6885
-      +"office_id": 280
-      +"total": 1
-    }
-    141 => {#6884
-      +"office_id": 281
-      +"total": 1
-    }
-    142 => {#6883
-      +"office_id": 282
-      +"total": 1
-    }
-    143 => {#6882
-      +"office_id": 283
-      +"total": 1
-    }
-    144 => {#6881
-      +"office_id": 284
-      +"total": 1
-    }
-    145 => {#6880
-      +"office_id": 285
+    7 => {#7143
+      +"legacy_staff_id": 397
+      +"legacy_language_id": 2
       +"total": 3
     }
-    146 => {#6879
-      +"office_id": 286
-      +"total": 1
-    }
-    147 => {#6878
-      +"office_id": 287
-      +"total": 1
-    }
-    148 => {#6877
-      +"office_id": 288
-      +"total": 1
-    }
-    149 => {#6876
-      +"office_id": 289
-      +"total": 1
-    }
-    150 => {#6875
-      +"office_id": 290
-      +"total": 1
-    }
-    151 => {#6874
-      +"office_id": 291
-      +"total": 1
-    }
-    152 => {#6873
-      +"office_id": 292
-      +"total": 1
-    }
-    153 => {#6872
-      +"office_id": 293
-      +"total": 1
-    }
-    154 => {#6871
-      +"office_id": 295
-      +"total": 1
-    }
-    155 => {#6870
-      +"office_id": 297
-      +"total": 1
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:2
-Illuminate\Support\Collection^ {#6871
-  #items: array:2 [
-    0 => {#6872
-      +"is_active": "0"
+    8 => {#7142
+      +"legacy_staff_id": 460
+      +"legacy_language_id": 1
       +"total": 2
     }
-    1 => {#6875
-      +"is_active": "1"
-      +"total": 207
+    9 => {#7141
+      +"legacy_staff_id": 460
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    10 => {#7140
+      +"legacy_staff_id": 491
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    11 => {#7139
+      +"legacy_staff_id": 491
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    12 => {#7138
+      +"legacy_staff_id": 500
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    13 => {#7137
+      +"legacy_staff_id": 500
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    14 => {#7136
+      +"legacy_staff_id": 507
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    15 => {#7135
+      +"legacy_staff_id": 507
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    16 => {#7134
+      +"legacy_staff_id": 669
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    17 => {#7133
+      +"legacy_staff_id": 669
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    18 => {#7132
+      +"legacy_staff_id": 673
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    19 => {#7131
+      +"legacy_staff_id": 673
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    20 => {#7130
+      +"legacy_staff_id": 677
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    21 => {#7129
+      +"legacy_staff_id": 677
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    22 => {#7128
+      +"legacy_staff_id": 692
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    23 => {#7127
+      +"legacy_staff_id": 692
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    24 => {#7126
+      +"legacy_staff_id": 1016
+      +"legacy_language_id": 1
+      +"total": 3
+    }
+    25 => {#7125
+      +"legacy_staff_id": 1016
+      +"legacy_language_id": 2
+      +"total": 3
+    }
+    26 => {#7124
+      +"legacy_staff_id": 1018
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    27 => {#7123
+      +"legacy_staff_id": 1018
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    28 => {#7122
+      +"legacy_staff_id": 1020
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    29 => {#7121
+      +"legacy_staff_id": 1020
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    30 => {#7120
+      +"legacy_staff_id": 1021
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    31 => {#7119
+      +"legacy_staff_id": 1021
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    32 => {#7118
+      +"legacy_staff_id": 1022
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    33 => {#7117
+      +"legacy_staff_id": 1022
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    34 => {#7116
+      +"legacy_staff_id": 1482
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    35 => {#7115
+      +"legacy_staff_id": 1482
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    36 => {#7114
+      +"legacy_staff_id": 1610
+      +"legacy_language_id": 1
+      +"total": 4
+    }
+    37 => {#7113
+      +"legacy_staff_id": 1610
+      +"legacy_language_id": 2
+      +"total": 4
+    }
+    38 => {#7112
+      +"legacy_staff_id": 1611
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    39 => {#7111
+      +"legacy_staff_id": 1611
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    40 => {#7110
+      +"legacy_staff_id": 1617
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    41 => {#7109
+      +"legacy_staff_id": 1617
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    42 => {#7108
+      +"legacy_staff_id": 1618
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    43 => {#7107
+      +"legacy_staff_id": 1618
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    44 => {#7106
+      +"legacy_staff_id": 1745
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    45 => {#7105
+      +"legacy_staff_id": 1745
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    46 => {#7104
+      +"legacy_staff_id": 1758
+      +"legacy_language_id": 1
+      +"total": 2
+    }
+    47 => {#7103
+      +"legacy_staff_id": 1758
+      +"legacy_language_id": 2
+      +"total": 2
+    }
+    48 => {#7102
+      +"legacy_staff_id": 1773
+      +"legacy_language_id": 1
+      +"total": 3
+    }
+    49 => {#7101
+      +"legacy_staff_id": 1773
+      +"legacy_language_id": 2
+      +"total": 3
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:7 [
-  0 => {#6872
-    +"Tables_in_dor_upgrade (%user%)": "pndc_current_loggedin_user"
-  }
-  1 => {#6870
-    +"Tables_in_dor_upgrade (%user%)": "pndc_employee_user_accounts"
-  }
-  2 => {#6877
-    +"Tables_in_dor_upgrade (%user%)": "pndc_user_access_list"
-  }
-  3 => {#6876
-    +"Tables_in_dor_upgrade (%user%)": "pndc_user_details"
-  }
-  4 => {#6874
-    +"Tables_in_dor_upgrade (%user%)": "pndc_user_map"
-  }
-  5 => {#6873
-    +"Tables_in_dor_upgrade (%user%)": "pndc_users"
-  }
-  6 => {#6880
-    +"Tables_in_dor_upgrade (%user%)": "pndc_usertype"
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-   Error  Undefined constant "cd".
-Illuminate\Support\Collection^ {#7023
-  #items: array:6 [
-    0 => {#7019
-      +"user_type_id": 1
-      +"total": 2
+===== FULL DUPLICATE DETAILS =====
+Illuminate\Support\Collection^ {#7052
+  #items: array:114 [
+    0 => {#7049
+      +"legacy_detail_id": 415
+      +"legacy_staff_id": 209
+      +"legacy_full_name": "राजेन्द्र प्रसाद शाह"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८४१०३२७५०"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": "2016-06-29 05:42:55"
+      +"created_at": null
+      +"updated_at": null
     }
-    1 => {#7022
-      +"user_type_id": 2
-      +"total": 5
+    1 => {#7050
+      +"legacy_detail_id": 3507
+      +"legacy_staff_id": 209
+      +"legacy_full_name": "राजेन्द्र प्रसाद शाह"
+      +"legacy_permanent_address": "हरिपुर्वा नगरपालिका, वार्ड न २, संग्रामपुर, सर्लाही"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८५२६७६४९८"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-03-13 14:28:08"
+      +"legacy_updated_at": "2017-03-13 14:28:08"
+      +"created_at": null
+      +"updated_at": null
     }
-    2 => {#7018
-      +"user_type_id": 3
-      +"total": 16
+    2 => {#7051
+      +"legacy_detail_id": 3509
+      +"legacy_staff_id": 209
+      +"legacy_full_name": "राजेश कुमार यादव"
+      +"legacy_permanent_address": "हरिपुर्वा नगरपालिका, वार्ड न २, संग्रामपुर, सर्लाही"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८५२६७६४९८"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-03-13 14:29:22"
+      +"legacy_updated_at": "2017-03-13 14:29:22"
+      +"created_at": null
+      +"updated_at": null
     }
-    3 => {#7017
-      +"user_type_id": 12
-      +"total": 166
+    3 => {#7055
+      +"legacy_detail_id": 3513
+      +"legacy_staff_id": 209
+      +"legacy_full_name": "राजेश कुमार यादव"
+      +"legacy_permanent_address": "हरिपुर्वा नगरपालिका, वार्ड न २, संग्रामपुर, सर्लाही"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८५२६७६४९८"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-03-13 14:35:18"
+      +"legacy_updated_at": "2017-03-13 14:35:18"
+      +"created_at": null
+      +"updated_at": null
     }
-    4 => {#7016
-      +"user_type_id": 13
-      +"total": 19
+    4 => {#7056
+      +"legacy_detail_id": 416
+      +"legacy_staff_id": 209
+      +"legacy_full_name": "Rajendra Prasad sha"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9841032750"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": "2016-06-29 05:42:55"
+      +"created_at": null
+      +"updated_at": null
     }
-    5 => {#7015
-      +"user_type_id": 18
-      +"total": 1
+    5 => {#7057
+      +"legacy_detail_id": 3508
+      +"legacy_staff_id": 209
+      +"legacy_full_name": "Rajesh Kumar Yadav"
+      +"legacy_permanent_address": "Haripurwa Municipality, Ward No 2, Sangrampur, Sarlahi"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9852676498"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-03-13 14:28:08"
+      +"legacy_updated_at": "2017-03-13 14:28:08"
+      +"created_at": null
+      +"updated_at": null
+    }
+    6 => {#7058
+      +"legacy_detail_id": 3510
+      +"legacy_staff_id": 209
+      +"legacy_full_name": "Rajesh Kumar Yadav"
+      +"legacy_permanent_address": "Haripurwa Municipality, Ward No 2, Sangrampur, Sarlahi"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9852676498"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-03-13 14:29:22"
+      +"legacy_updated_at": "2017-03-13 14:29:22"
+      +"created_at": null
+      +"updated_at": null
+    }
+    7 => {#7059
+      +"legacy_detail_id": 3514
+      +"legacy_staff_id": 209
+      +"legacy_full_name": "Rajesh Kumar Yadav"
+      +"legacy_permanent_address": "Haripurwa Municipality, Ward No 2, Sangrampur, Sarlahi"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9852676498"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-03-13 14:35:18"
+      +"legacy_updated_at": "2017-03-13 14:35:18"
+      +"created_at": null
+      +"updated_at": null
+    }
+    8 => {#7060
+      +"legacy_detail_id": 417
+      +"legacy_staff_id": 210
+      +"legacy_full_name": "शम्भु प्रसाद आचार्य"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८४१०३२७५०"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    9 => {#7061
+      +"legacy_detail_id": 3511
+      +"legacy_staff_id": 210
+      +"legacy_full_name": "दिपेन्द्र चौधरी"
+      +"legacy_permanent_address": "सुनसरी"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८४२१५०२४१"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-03-13 14:32:49"
+      +"legacy_updated_at": "2017-03-13 14:32:49"
+      +"created_at": null
+      +"updated_at": null
+    }
+    10 => {#7062
+      +"legacy_detail_id": 418
+      +"legacy_staff_id": 210
+      +"legacy_full_name": "Sambhu Prasad Acharya "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9841032750"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    11 => {#7063
+      +"legacy_detail_id": 3512
+      +"legacy_staff_id": 210
+      +"legacy_full_name": "Dipendra Choudhary"
+      +"legacy_permanent_address": "Sunsari"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9842150241"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-03-13 14:32:49"
+      +"legacy_updated_at": "2017-03-13 14:32:49"
+      +"created_at": null
+      +"updated_at": null
+    }
+    12 => {#7064
+      +"legacy_detail_id": 711
+      +"legacy_staff_id": 357
+      +"legacy_full_name": "श्री सन्तोषकुमार कर्ण"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८४१२१११३४"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    13 => {#7065
+      +"legacy_detail_id": 783
+      +"legacy_staff_id": 357
+      +"legacy_full_name": "श्री सन्तोषकुमार कर्ण"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८४१२१११३४"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2016-07-31 05:51:17"
+      +"legacy_updated_at": "2016-07-31 05:51:17"
+      +"created_at": null
+      +"updated_at": null
+    }
+    14 => {#7066
+      +"legacy_detail_id": 712
+      +"legacy_staff_id": 357
+      +"legacy_full_name": "Mr. Santoshkumar Karna"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9841211134"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    15 => {#7067
+      +"legacy_detail_id": 784
+      +"legacy_staff_id": 357
+      +"legacy_full_name": "Mr. Santoshkumar Karna"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9841211134"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2016-07-31 05:51:17"
+      +"legacy_updated_at": "2016-07-31 05:51:17"
+      +"created_at": null
+      +"updated_at": null
+    }
+    16 => {#7068
+      +"legacy_detail_id": 793
+      +"legacy_staff_id": 397
+      +"legacy_full_name": "श्री जय बहादुर खड्का "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9841361214"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    17 => {#7069
+      +"legacy_detail_id": 3515
+      +"legacy_staff_id": 397
+      +"legacy_full_name": "श्री जय बहादुर खड्का "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9841361214"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-03-29 08:25:00"
+      +"legacy_updated_at": "2017-03-29 08:25:00"
+      +"created_at": null
+      +"updated_at": null
+    }
+    18 => {#7070
+      +"legacy_detail_id": 3517
+      +"legacy_staff_id": 397
+      +"legacy_full_name": "श्री जय बहादुर खड्का "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9841361214"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-03-29 08:27:05"
+      +"legacy_updated_at": "2017-03-29 08:27:05"
+      +"created_at": null
+      +"updated_at": null
+    }
+    19 => {#7071
+      +"legacy_detail_id": 794
+      +"legacy_staff_id": 397
+      +"legacy_full_name": "Mr. Jay Bahadur Khadka"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9841361214"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    20 => {#7072
+      +"legacy_detail_id": 3516
+      +"legacy_staff_id": 397
+      +"legacy_full_name": "Mr. Jay Bahadur Khadka"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9841361214"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-03-29 08:25:00"
+      +"legacy_updated_at": "2017-03-29 08:25:00"
+      +"created_at": null
+      +"updated_at": null
+    }
+    21 => {#7073
+      +"legacy_detail_id": 3518
+      +"legacy_staff_id": 397
+      +"legacy_full_name": "Mr. Jay Bahadur Khadka"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9841361214"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-03-29 08:27:05"
+      +"legacy_updated_at": "2017-03-29 08:27:05"
+      +"created_at": null
+      +"updated_at": null
+    }
+    22 => {#7074
+      +"legacy_detail_id": 919
+      +"legacy_staff_id": 460
+      +"legacy_full_name": "अरविन्द कुमार गुप्ता"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    23 => {#7075
+      +"legacy_detail_id": 1591
+      +"legacy_staff_id": 460
+      +"legacy_full_name": "अरविन्द कुमार गुप्ता"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८५५०४१३३८"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2016-10-05 10:43:33"
+      +"legacy_updated_at": "2020-03-30 03:54:15"
+      +"created_at": null
+      +"updated_at": null
+    }
+    24 => {#7076
+      +"legacy_detail_id": 920
+      +"legacy_staff_id": 460
+      +"legacy_full_name": "arbinda kumar gupta "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    25 => {#7077
+      +"legacy_detail_id": 1592
+      +"legacy_staff_id": 460
+      +"legacy_full_name": "Arbinda Kumar Gupta"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9855041338"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2016-10-05 10:43:33"
+      +"legacy_updated_at": "2020-03-30 03:59:19"
+      +"created_at": null
+      +"updated_at": null
+    }
+    26 => {#7078
+      +"legacy_detail_id": 981
+      +"legacy_staff_id": 491
+      +"legacy_full_name": "विभीषण चौधरी"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    27 => {#7079
+      +"legacy_detail_id": 1009
+      +"legacy_staff_id": 491
+      +"legacy_full_name": "विभीषण चौधरी"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2016-09-30 06:18:33"
+      +"legacy_updated_at": "2016-09-30 06:18:33"
+      +"created_at": null
+      +"updated_at": null
+    }
+    28 => {#7080
+      +"legacy_detail_id": 982
+      +"legacy_staff_id": 491
+      +"legacy_full_name": "bibhisan chaudhari "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    29 => {#7081
+      +"legacy_detail_id": 1010
+      +"legacy_staff_id": 491
+      +"legacy_full_name": "bibhisan chaudhari "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2016-09-30 06:18:33"
+      +"legacy_updated_at": "2016-09-30 06:18:33"
+      +"created_at": null
+      +"updated_at": null
+    }
+    30 => {#7082
+      +"legacy_detail_id": 999
+      +"legacy_staff_id": 500
+      +"legacy_full_name": "मंगली देवी सुनार"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    31 => {#7083
+      +"legacy_detail_id": 1007
+      +"legacy_staff_id": 500
+      +"legacy_full_name": "मंगली देवी सुनार"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2016-09-30 06:17:37"
+      +"legacy_updated_at": "2016-09-30 06:17:37"
+      +"created_at": null
+      +"updated_at": null
+    }
+    32 => {#7084
+      +"legacy_detail_id": 1000
+      +"legacy_staff_id": 500
+      +"legacy_full_name": "Mangali Devi sunaar "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    33 => {#7085
+      +"legacy_detail_id": 1008
+      +"legacy_staff_id": 500
+      +"legacy_full_name": "Mangali Devi sunaar "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2016-09-30 06:17:37"
+      +"legacy_updated_at": "2016-09-30 06:17:37"
+      +"created_at": null
+      +"updated_at": null
+    }
+    34 => {#7086
+      +"legacy_detail_id": 1017
+      +"legacy_staff_id": 507
+      +"legacy_full_name": "उपेन्द्र कुमार घिमिरे"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    35 => {#7087
+      +"legacy_detail_id": 1019
+      +"legacy_staff_id": 507
+      +"legacy_full_name": "उपेन्द्र कुमार घिमिरे"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2016-09-30 07:52:43"
+      +"legacy_updated_at": "2016-09-30 07:52:43"
+      +"created_at": null
+      +"updated_at": null
+    }
+    36 => {#7088
+      +"legacy_detail_id": 1018
+      +"legacy_staff_id": 507
+      +"legacy_full_name": "upendra Kumar Ghimire "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    37 => {#7089
+      +"legacy_detail_id": 1020
+      +"legacy_staff_id": 507
+      +"legacy_full_name": "upendra Kumar Ghimire "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2016-09-30 07:52:43"
+      +"legacy_updated_at": "2016-09-30 07:52:43"
+      +"created_at": null
+      +"updated_at": null
+    }
+    38 => {#7090
+      +"legacy_detail_id": 1343
+      +"legacy_staff_id": 669
+      +"legacy_full_name": "दिपेश रजक"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    39 => {#7091
+      +"legacy_detail_id": 3605
+      +"legacy_staff_id": 669
+      +"legacy_full_name": "दिपेश रजक"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८५११६५०२५"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-07-17 06:38:27"
+      +"legacy_updated_at": "2017-07-17 06:38:27"
+      +"created_at": null
+      +"updated_at": null
+    }
+    40 => {#7092
+      +"legacy_detail_id": 1344
+      +"legacy_staff_id": 669
+      +"legacy_full_name": "Dipak Rajak "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    41 => {#7098
+      +"legacy_detail_id": 3606
+      +"legacy_staff_id": 669
+      +"legacy_full_name": "Dipak Rajak "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9851165025"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-07-17 06:38:27"
+      +"legacy_updated_at": "2017-07-17 06:38:27"
+      +"created_at": null
+      +"updated_at": null
+    }
+    42 => {#7097
+      +"legacy_detail_id": 1351
+      +"legacy_staff_id": 673
+      +"legacy_full_name": "जनक प्रसाद दुलाल"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    43 => {#7096
+      +"legacy_detail_id": 3591
+      +"legacy_staff_id": 673
+      +"legacy_full_name": "जगतबहादुर शाह"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-07-16 12:30:30"
+      +"legacy_updated_at": "2017-07-16 12:30:30"
+      +"created_at": null
+      +"updated_at": null
+    }
+    44 => {#7099
+      +"legacy_detail_id": 1352
+      +"legacy_staff_id": 673
+      +"legacy_full_name": "Janak Prasad Dulal "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    45 => {#7095
+      +"legacy_detail_id": 3592
+      +"legacy_staff_id": 673
+      +"legacy_full_name": "Jagat Bahadur Shah"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-07-16 12:30:30"
+      +"legacy_updated_at": "2017-07-16 12:30:30"
+      +"created_at": null
+      +"updated_at": null
+    }
+    46 => {#7100
+      +"legacy_detail_id": 1359
+      +"legacy_staff_id": 677
+      +"legacy_full_name": "विरेन्द्र बहादुर चन्द"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    47 => {#6816
+      +"legacy_detail_id": 3607
+      +"legacy_staff_id": 677
+      +"legacy_full_name": "विरेन्द्र बहादुर चन्द"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-07-17 06:54:40"
+      +"legacy_updated_at": "2017-07-17 06:54:40"
+      +"created_at": null
+      +"updated_at": null
+    }
+    48 => {#7151
+      +"legacy_detail_id": 1360
+      +"legacy_staff_id": 677
+      +"legacy_full_name": "Birendra Bahadur Chand "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    49 => {#7046
+      +"legacy_detail_id": 3608
+      +"legacy_staff_id": 677
+      +"legacy_full_name": "Birendra Bahadur Chand "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-07-17 06:54:40"
+      +"legacy_updated_at": "2017-07-17 06:54:40"
+      +"created_at": null
+      +"updated_at": null
+    }
+    50 => {#7156
+      +"legacy_detail_id": 1389
+      +"legacy_staff_id": 692
+      +"legacy_full_name": "यज्ञ प्रसाद वाग्ले"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    51 => {#7047
+      +"legacy_detail_id": 3585
+      +"legacy_staff_id": 692
+      +"legacy_full_name": "यज्ञ प्रसाद वाग्ले"
+      +"legacy_permanent_address": "जिल्ला सुर्खेत, वीरेन्द्रनगर-०७, कालिन्चोक"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८४८०४००६६"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-07-16 11:31:47"
+      +"legacy_updated_at": "2017-07-16 11:31:47"
+      +"created_at": null
+      +"updated_at": null
+    }
+    52 => {#7048
+      +"legacy_detail_id": 1390
+      +"legacy_staff_id": 692
+      +"legacy_full_name": "Yaghya Prasad Wagle "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    53 => {#7045
+      +"legacy_detail_id": 3586
+      +"legacy_staff_id": 692
+      +"legacy_full_name": "Yaghya Prasad Wagle "
+      +"legacy_permanent_address": "Kalinchowk, Birendranagar-07, Surkhet"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9848040066"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-07-16 11:31:47"
+      +"legacy_updated_at": "2017-07-16 11:31:47"
+      +"created_at": null
+      +"updated_at": null
+    }
+    54 => {#7044
+      +"legacy_detail_id": 2039
+      +"legacy_staff_id": 1016
+      +"legacy_full_name": "सुजन अधिकारी"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    55 => {#7043
+      +"legacy_detail_id": 3491
+      +"legacy_staff_id": 1016
+      +"legacy_full_name": "बाबुराम सापकोटा"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-01-08 16:32:29"
+      +"legacy_updated_at": "2017-01-08 16:32:29"
+      +"created_at": null
+      +"updated_at": null
+    }
+    56 => {#7042
+      +"legacy_detail_id": 3493
+      +"legacy_staff_id": 1016
+      +"legacy_full_name": "बाबुराम सापकोटा"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-01-08 16:32:49"
+      +"legacy_updated_at": "2017-01-08 16:32:49"
+      +"created_at": null
+      +"updated_at": null
+    }
+    57 => {#7041
+      +"legacy_detail_id": 2040
+      +"legacy_staff_id": 1016
+      +"legacy_full_name": "Sujan Adhikari "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    58 => {#7040
+      +"legacy_detail_id": 3492
+      +"legacy_staff_id": 1016
+      +"legacy_full_name": "Baburam Sapkota"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-01-08 16:32:29"
+      +"legacy_updated_at": "2017-01-08 16:32:29"
+      +"created_at": null
+      +"updated_at": null
+    }
+    59 => {#7039
+      +"legacy_detail_id": 3494
+      +"legacy_staff_id": 1016
+      +"legacy_full_name": "Baburam Sapkota"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-01-08 16:32:49"
+      +"legacy_updated_at": "2017-01-08 16:32:49"
+      +"created_at": null
+      +"updated_at": null
+    }
+    60 => {#7038
+      +"legacy_detail_id": 2043
+      +"legacy_staff_id": 1018
+      +"legacy_full_name": "निरन्जन थापा"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    61 => {#7037
+      +"legacy_detail_id": 3497
+      +"legacy_staff_id": 1018
+      +"legacy_full_name": "निरन्जन थापा"
+      +"legacy_permanent_address": "धुलिखेल-७, काभ्रे"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८४११४७६५०"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-01-08 16:41:52"
+      +"legacy_updated_at": "2017-01-08 16:41:52"
+      +"created_at": null
+      +"updated_at": null
+    }
+    62 => {#7036
+      +"legacy_detail_id": 2044
+      +"legacy_staff_id": 1018
+      +"legacy_full_name": "Niranjan Thapa "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": "2016-10-17 08:06:32"
+      +"created_at": null
+      +"updated_at": null
+    }
+    63 => {#7035
+      +"legacy_detail_id": 3498
+      +"legacy_staff_id": 1018
+      +"legacy_full_name": "Niranjan Thapa "
+      +"legacy_permanent_address": "Dhulikhel-7, Kavre"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9841147650"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-01-08 16:41:52"
+      +"legacy_updated_at": "2017-01-08 16:41:52"
+      +"created_at": null
+      +"updated_at": null
+    }
+    64 => {#7034
+      +"legacy_detail_id": 2047
+      +"legacy_staff_id": 1020
+      +"legacy_full_name": "पवित्रमणी आचार्य"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    65 => {#7033
+      +"legacy_detail_id": 3499
+      +"legacy_staff_id": 1020
+      +"legacy_full_name": "विनिता श्रेष्ठ "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-01-08 16:43:07"
+      +"legacy_updated_at": "2020-07-01 05:41:00"
+      +"created_at": null
+      +"updated_at": null
+    }
+    66 => {#7032
+      +"legacy_detail_id": 2048
+      +"legacy_staff_id": 1020
+      +"legacy_full_name": "Pabitrmani Acharya "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    67 => {#7031
+      +"legacy_detail_id": 3500
+      +"legacy_staff_id": 1020
+      +"legacy_full_name": "Binita Shrestha"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-01-08 16:43:07"
+      +"legacy_updated_at": "2020-07-01 05:41:00"
+      +"created_at": null
+      +"updated_at": null
+    }
+    68 => {#7030
+      +"legacy_detail_id": 2049
+      +"legacy_staff_id": 1021
+      +"legacy_full_name": "ज्ञानु प्रसाद पनेरु"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    69 => {#7029
+      +"legacy_detail_id": 3503
+      +"legacy_staff_id": 1021
+      +"legacy_full_name": "ज्ञानु प्रसाद पनेरु"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-01-08 16:48:51"
+      +"legacy_updated_at": "2017-01-08 16:48:51"
+      +"created_at": null
+      +"updated_at": null
+    }
+    70 => {#7028
+      +"legacy_detail_id": 2050
+      +"legacy_staff_id": 1021
+      +"legacy_full_name": "Gyanu Prasad Paneru "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    71 => {#7027
+      +"legacy_detail_id": 3504
+      +"legacy_staff_id": 1021
+      +"legacy_full_name": "Gyanu Prasad Paneru "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-01-08 16:48:51"
+      +"legacy_updated_at": "2017-01-08 16:48:51"
+      +"created_at": null
+      +"updated_at": null
+    }
+    72 => {#7164
+      +"legacy_detail_id": 2051
+      +"legacy_staff_id": 1022
+      +"legacy_full_name": "निमलाल भुसाल"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    73 => {#7165
+      +"legacy_detail_id": 3505
+      +"legacy_staff_id": 1022
+      +"legacy_full_name": "निमलाल भुसाल"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-01-08 16:49:27"
+      +"legacy_updated_at": "2017-01-08 16:49:27"
+      +"created_at": null
+      +"updated_at": null
+    }
+    74 => {#6818
+      +"legacy_detail_id": 2052
+      +"legacy_staff_id": 1022
+      +"legacy_full_name": "Nimlal Bhusal "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    75 => {#7166
+      +"legacy_detail_id": 3506
+      +"legacy_staff_id": 1022
+      +"legacy_full_name": "Nimlal Bhusal "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-01-08 16:49:27"
+      +"legacy_updated_at": "2017-01-08 16:49:27"
+      +"created_at": null
+      +"updated_at": null
+    }
+    76 => {#7167
+      +"legacy_detail_id": 2971
+      +"legacy_staff_id": 1482
+      +"legacy_full_name": "प्रमोद कुमार चौधरी"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    77 => {#7168
+      +"legacy_detail_id": 2973
+      +"legacy_staff_id": 1482
+      +"legacy_full_name": "राजु दमाइ"
+      +"legacy_permanent_address": null
+      +"legacy_temporary_address": null
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": null
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": null
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2016-10-24 05:00:52"
+      +"legacy_updated_at": "2022-08-26 04:23:59"
+      +"created_at": null
+      +"updated_at": null
+    }
+    78 => {#7169
+      +"legacy_detail_id": 2972
+      +"legacy_staff_id": 1482
+      +"legacy_full_name": "Pramod Kumar Chaudhari "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    79 => {#7170
+      +"legacy_detail_id": 2974
+      +"legacy_staff_id": 1482
+      +"legacy_full_name": "Raju Damai"
+      +"legacy_permanent_address": null
+      +"legacy_temporary_address": null
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": null
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": null
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2016-10-24 05:00:52"
+      +"legacy_updated_at": "2022-08-16 08:06:49"
+      +"created_at": null
+      +"updated_at": null
+    }
+    80 => {#7171
+      +"legacy_detail_id": 3229
+      +"legacy_staff_id": 1610
+      +"legacy_full_name": "विजय कुमार साह"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    81 => {#7172
+      +"legacy_detail_id": 3519
+      +"legacy_staff_id": 1610
+      +"legacy_full_name": "अाेम बहादुर थापा"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-04-10 07:35:06"
+      +"legacy_updated_at": "2017-04-10 07:35:06"
+      +"created_at": null
+      +"updated_at": null
+    }
+    82 => {#7173
+      +"legacy_detail_id": 3527
+      +"legacy_staff_id": 1610
+      +"legacy_full_name": "अाेम बहादुर थापा"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-04-10 07:45:46"
+      +"legacy_updated_at": "2017-04-10 07:45:46"
+      +"created_at": null
+      +"updated_at": null
+    }
+    83 => {#7174
+      +"legacy_detail_id": 3529
+      +"legacy_staff_id": 1610
+      +"legacy_full_name": "अाेम बहादुर थापा"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-04-10 07:47:08"
+      +"legacy_updated_at": "2017-04-10 07:47:08"
+      +"created_at": null
+      +"updated_at": null
+    }
+    84 => {#7175
+      +"legacy_detail_id": 3230
+      +"legacy_staff_id": 1610
+      +"legacy_full_name": "Bijay Kumar Shah "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    85 => {#7176
+      +"legacy_detail_id": 3520
+      +"legacy_staff_id": 1610
+      +"legacy_full_name": "Om Bahadur Thapa"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-04-10 07:35:06"
+      +"legacy_updated_at": "2017-04-10 07:35:06"
+      +"created_at": null
+      +"updated_at": null
+    }
+    86 => {#7177
+      +"legacy_detail_id": 3528
+      +"legacy_staff_id": 1610
+      +"legacy_full_name": "Om Bahadur Thapa"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-04-10 07:45:46"
+      +"legacy_updated_at": "2017-04-10 07:45:46"
+      +"created_at": null
+      +"updated_at": null
+    }
+    87 => {#7178
+      +"legacy_detail_id": 3530
+      +"legacy_staff_id": 1610
+      +"legacy_full_name": "Om Bahadur Thapa"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-04-10 07:47:08"
+      +"legacy_updated_at": "2017-04-10 07:47:08"
+      +"created_at": null
+      +"updated_at": null
+    }
+    88 => {#7179
+      +"legacy_detail_id": 3231
+      +"legacy_staff_id": 1611
+      +"legacy_full_name": "चक्र बहादुर वली"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    89 => {#7180
+      +"legacy_detail_id": 3521
+      +"legacy_staff_id": 1611
+      +"legacy_full_name": "चक्र बहादुर वली"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-04-10 07:40:19"
+      +"legacy_updated_at": "2017-04-10 07:40:19"
+      +"created_at": null
+      +"updated_at": null
+    }
+    90 => {#7181
+      +"legacy_detail_id": 3232
+      +"legacy_staff_id": 1611
+      +"legacy_full_name": "Chakra Bahadur oli"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    91 => {#7182
+      +"legacy_detail_id": 3522
+      +"legacy_staff_id": 1611
+      +"legacy_full_name": "Chakra Bahadur oli"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-04-10 07:40:19"
+      +"legacy_updated_at": "2017-04-10 07:40:19"
+      +"created_at": null
+      +"updated_at": null
+    }
+    92 => {#7183
+      +"legacy_detail_id": 3243
+      +"legacy_staff_id": 1617
+      +"legacy_full_name": "सानु बस्याल"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    93 => {#7184
+      +"legacy_detail_id": 3523
+      +"legacy_staff_id": 1617
+      +"legacy_full_name": "सानु थापा"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-04-10 07:41:06"
+      +"legacy_updated_at": "2017-04-10 07:41:06"
+      +"created_at": null
+      +"updated_at": null
+    }
+    94 => {#7185
+      +"legacy_detail_id": 3244
+      +"legacy_staff_id": 1617
+      +"legacy_full_name": "Sanu Basyal "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    95 => {#7186
+      +"legacy_detail_id": 3524
+      +"legacy_staff_id": 1617
+      +"legacy_full_name": "Sanu Thapa"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-04-10 07:41:06"
+      +"legacy_updated_at": "2017-04-10 07:41:06"
+      +"created_at": null
+      +"updated_at": null
+    }
+    96 => {#7187
+      +"legacy_detail_id": 3245
+      +"legacy_staff_id": 1618
+      +"legacy_full_name": "निरन्जन गुप्ता"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    97 => {#7188
+      +"legacy_detail_id": 3525
+      +"legacy_staff_id": 1618
+      +"legacy_full_name": "अमृत लाल के.सी."
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-04-10 07:42:21"
+      +"legacy_updated_at": "2017-04-10 07:42:21"
+      +"created_at": null
+      +"updated_at": null
+    }
+    98 => {#7189
+      +"legacy_detail_id": 3246
+      +"legacy_staff_id": 1618
+      +"legacy_full_name": "Niranjan Gupta "
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    99 => {#7190
+      +"legacy_detail_id": 3526
+      +"legacy_staff_id": 1618
+      +"legacy_full_name": "Amrit Lal K.C."
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": ""
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-04-10 07:42:21"
+      +"legacy_updated_at": "2017-04-10 07:42:21"
+      +"created_at": null
+      +"updated_at": null
+    }
+    100 => {#7191
+      +"legacy_detail_id": 3535
+      +"legacy_staff_id": 1745
+      +"legacy_full_name": "मनिष कुमार शाह "
+      +"legacy_permanent_address": "बिरगन्ज-३, पर्सा, नारायणी"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "+९७७-९८५११७७७७८"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    101 => {#7192
+      +"legacy_detail_id": 3551
+      +"legacy_staff_id": 1745
+      +"legacy_full_name": "ई कपिल प्रसाद पन्त"
+      +"legacy_permanent_address": null
+      +"legacy_temporary_address": null
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": null
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": null
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-05-16 09:34:02"
+      +"legacy_updated_at": "2025-01-22 07:32:55"
+      +"created_at": null
+      +"updated_at": null
+    }
+    102 => {#7193
+      +"legacy_detail_id": 3536
+      +"legacy_staff_id": 1745
+      +"legacy_full_name": "Manish Kumar Shah"
+      +"legacy_permanent_address": "Birgung-3, Parsa, Narayani"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "+977-9851177778"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    103 => {#7194
+      +"legacy_detail_id": 3552
+      +"legacy_staff_id": 1745
+      +"legacy_full_name": "Er kapil prasad pant"
+      +"legacy_permanent_address": null
+      +"legacy_temporary_address": null
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": null
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": null
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-05-16 09:34:02"
+      +"legacy_updated_at": "2025-01-22 07:32:55"
+      +"created_at": null
+      +"updated_at": null
+    }
+    104 => {#7195
+      +"legacy_detail_id": 3597
+      +"legacy_staff_id": 1758
+      +"legacy_full_name": "बेल बहादुर भुजेल"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८०२५३६१०१"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    105 => {#7196
+      +"legacy_detail_id": 3599
+      +"legacy_staff_id": 1758
+      +"legacy_full_name": "बेल बहादुर भुजेल"
+      +"legacy_permanent_address": "जिल्ला चितवन, माडी-०४"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८०२५३६१०१"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-07-17 05:16:01"
+      +"legacy_updated_at": "2017-07-17 05:16:01"
+      +"created_at": null
+      +"updated_at": null
+    }
+    106 => {#7197
+      +"legacy_detail_id": 3598
+      +"legacy_staff_id": 1758
+      +"legacy_full_name": "Bel Bahadur Bhujel"
+      +"legacy_permanent_address": ""
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9802536101"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    107 => {#7198
+      +"legacy_detail_id": 3600
+      +"legacy_staff_id": 1758
+      +"legacy_full_name": "Bel Bahadur Bhujel"
+      +"legacy_permanent_address": "Madi-04, Chitawan"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9802536101"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-07-17 05:16:01"
+      +"legacy_updated_at": "2017-07-17 05:16:01"
+      +"created_at": null
+      +"updated_at": null
+    }
+    108 => {#7199
+      +"legacy_detail_id": 3633
+      +"legacy_staff_id": 1773
+      +"legacy_full_name": "विरेन्द्र रावल"
+      +"legacy_permanent_address": "तातोपानी गाउँपालिका-०७, जुम्ला"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८४८१७२६६७"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    109 => {#7200
+      +"legacy_detail_id": 3635
+      +"legacy_staff_id": 1773
+      +"legacy_full_name": "विरेन्द्र रावल "
+      +"legacy_permanent_address": "तातोपानी गाउँपालिका-०७, जुम्ला"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८४८१७२६६७"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-07-25 08:39:16"
+      +"legacy_updated_at": "2017-07-25 08:39:16"
+      +"created_at": null
+      +"updated_at": null
+    }
+    110 => {#7201
+      +"legacy_detail_id": 3639
+      +"legacy_staff_id": 1773
+      +"legacy_full_name": "विरेन्द्र रावल "
+      +"legacy_permanent_address": "तातोपानी गाउँपालिका-०७, जुम्ला"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "९८४८१७२६६७"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 1
+      +"legacy_created_at": "2017-07-25 09:19:08"
+      +"legacy_updated_at": "2017-07-25 09:19:08"
+      +"created_at": null
+      +"updated_at": null
+    }
+    111 => {#7202
+      +"legacy_detail_id": 3634
+      +"legacy_staff_id": 1773
+      +"legacy_full_name": "Birendra Rawal"
+      +"legacy_permanent_address": "Tatopani-07, Jumla"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9848172667"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": null
+      +"legacy_updated_at": null
+      +"created_at": null
+      +"updated_at": null
+    }
+    112 => {#7203
+      +"legacy_detail_id": 3636
+      +"legacy_staff_id": 1773
+      +"legacy_full_name": "Birendra Rawal"
+      +"legacy_permanent_address": "Tatopani-07, Jumla"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9848172667"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-07-25 08:39:16"
+      +"legacy_updated_at": "2017-07-25 08:39:16"
+      +"created_at": null
+      +"updated_at": null
+    }
+    113 => {#7204
+      +"legacy_detail_id": 3640
+      +"legacy_staff_id": 1773
+      +"legacy_full_name": "Birendra Rawal"
+      +"legacy_permanent_address": "Tatopani-07, Jumla"
+      +"legacy_temporary_address": ""
+      +"legacy_mobile_number": null
+      +"legacy_contact_number": "9848172667"
+      +"legacy_designation": null
+      +"legacy_label": ""
+      +"legacy_service": null
+      +"legacy_staff_group": ""
+      +"legacy_staff_subgroup": ""
+      +"legacy_remarks": ""
+      +"legacy_language_id": 2
+      +"legacy_created_at": "2017-07-25 09:19:08"
+      +"legacy_updated_at": "2017-07-25 09:19:08"
+      +"created_at": null
+      +"updated_at": null
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
-Illuminate\Support\Collection^ {#7016
-  #items: array:156 [
-    0 => {#7022
-      +"office_id": null
-      +"total": 16
-    }
-    1 => {#7017
-      +"office_id": 4
-      +"total": 19
-    }
-    2 => {#7025
-      +"office_id": 71
-      +"total": 1
-    }
-    3 => {#7012
-      +"office_id": 72
-      +"total": 1
-    }
-    4 => {#7011
-      +"office_id": 74
-      +"total": 1
-    }
-    5 => {#7010
-      +"office_id": 75
-      +"total": 1
-    }
-    6 => {#7013
-      +"office_id": 76
-      +"total": 1
-    }
-    7 => {#7009
-      +"office_id": 77
-      +"total": 1
-    }
-    8 => {#7014
-      +"office_id": 78
-      +"total": 1
-    }
-    9 => {#6816
-      +"office_id": 79
-      +"total": 1
-    }
-    10 => {#7021
-      +"office_id": 80
-      +"total": 1
-    }
-    11 => {#7004
-      +"office_id": 81
-      +"total": 1
-    }
-    12 => {#7026
-      +"office_id": 83
-      +"total": 1
-    }
-    13 => {#7005
-      +"office_id": 84
-      +"total": 1
-    }
-    14 => {#7006
-      +"office_id": 85
-      +"total": 1
-    }
-    15 => {#7003
-      +"office_id": 86
-      +"total": 1
-    }
-    16 => {#7002
-      +"office_id": 88
-      +"total": 1
-    }
-    17 => {#7001
-      +"office_id": 89
-      +"total": 1
-    }
-    18 => {#7000
-      +"office_id": 90
-      +"total": 1
-    }
-    19 => {#6999
-      +"office_id": 91
-      +"total": 1
-    }
-    20 => {#6998
-      +"office_id": 92
-      +"total": 1
-    }
-    21 => {#6997
-      +"office_id": 93
-      +"total": 1
-    }
-    22 => {#6996
-      +"office_id": 94
-      +"total": 1
-    }
-    23 => {#6995
-      +"office_id": 95
-      +"total": 1
-    }
-    24 => {#6994
-      +"office_id": 96
-      +"total": 1
-    }
-    25 => {#6993
-      +"office_id": 97
-      +"total": 1
-    }
-    26 => {#6992
-      +"office_id": 98
-      +"total": 1
-    }
-    27 => {#6991
-      +"office_id": 99
-      +"total": 1
-    }
-    28 => {#6990
-      +"office_id": 100
-      +"total": 1
-    }
-    29 => {#6989
-      +"office_id": 101
-      +"total": 2
-    }
-    30 => {#6988
-      +"office_id": 102
-      +"total": 1
-    }
-    31 => {#6987
-      +"office_id": 103
-      +"total": 1
-    }
-    32 => {#6986
-      +"office_id": 104
-      +"total": 1
-    }
-    33 => {#6985
-      +"office_id": 105
-      +"total": 2
-    }
-    34 => {#6984
-      +"office_id": 106
-      +"total": 1
-    }
-    35 => {#6983
-      +"office_id": 113
-      +"total": 1
-    }
-    36 => {#6982
-      +"office_id": 114
-      +"total": 1
-    }
-    37 => {#6981
-      +"office_id": 115
-      +"total": 1
-    }
-    38 => {#6980
-      +"office_id": 116
-      +"total": 1
-    }
-    39 => {#6979
-      +"office_id": 117
-      +"total": 1
-    }
-    40 => {#6978
-      +"office_id": 118
-      +"total": 1
-    }
-    41 => {#6977
-      +"office_id": 119
-      +"total": 1
-    }
-    42 => {#6976
-      +"office_id": 120
-      +"total": 1
-    }
-    43 => {#6975
-      +"office_id": 121
-      +"total": 1
-    }
-    44 => {#6974
-      +"office_id": 122
-      +"total": 1
-    }
-    45 => {#6973
-      +"office_id": 123
-      +"total": 1
-    }
-    46 => {#6972
-      +"office_id": 124
-      +"total": 1
-    }
-    47 => {#6971
-      +"office_id": 125
-      +"total": 2
-    }
-    48 => {#6970
-      +"office_id": 126
-      +"total": 1
-    }
-    49 => {#6969
-      +"office_id": 127
-      +"total": 1
-    }
-    50 => {#6968
-      +"office_id": 128
-      +"total": 1
-    }
-    51 => {#6967
-      +"office_id": 129
-      +"total": 1
-    }
-    52 => {#6966
-      +"office_id": 130
-      +"total": 1
-    }
-    53 => {#6965
-      +"office_id": 131
-      +"total": 1
-    }
-    54 => {#6964
-      +"office_id": 134
-      +"total": 2
-    }
-    55 => {#6963
-      +"office_id": 136
-      +"total": 2
-    }
-    56 => {#6962
-      +"office_id": 137
-      +"total": 1
-    }
-    57 => {#6961
-      +"office_id": 138
-      +"total": 1
-    }
-    58 => {#6960
-      +"office_id": 139
-      +"total": 1
-    }
-    59 => {#6959
-      +"office_id": 140
-      +"total": 1
-    }
-    60 => {#6958
-      +"office_id": 142
-      +"total": 1
-    }
-    61 => {#6957
-      +"office_id": 145
-      +"total": 2
-    }
-    62 => {#6956
-      +"office_id": 147
-      +"total": 1
-    }
-    63 => {#6955
-      +"office_id": 151
-      +"total": 1
-    }
-    64 => {#6954
-      +"office_id": 152
-      +"total": 1
-    }
-    65 => {#6953
-      +"office_id": 154
-      +"total": 1
-    }
-    66 => {#6952
-      +"office_id": 159
-      +"total": 1
-    }
-    67 => {#6951
-      +"office_id": 163
-      +"total": 1
-    }
-    68 => {#6950
-      +"office_id": 164
-      +"total": 1
-    }
-    69 => {#6949
-      +"office_id": 165
-      +"total": 1
-    }
-    70 => {#6948
-      +"office_id": 167
-      +"total": 2
-    }
-    71 => {#6947
-      +"office_id": 170
-      +"total": 1
-    }
-    72 => {#6946
-      +"office_id": 173
-      +"total": 2
-    }
-    73 => {#6945
-      +"office_id": 174
-      +"total": 1
-    }
-    74 => {#6944
-      +"office_id": 175
-      +"total": 1
-    }
-    75 => {#6943
-      +"office_id": 176
-      +"total": 1
-    }
-    76 => {#7034
-      +"office_id": 177
-      +"total": 1
-    }
-    77 => {#6818
-      +"office_id": 178
-      +"total": 2
-    }
-    78 => {#7035
-      +"office_id": 179
-      +"total": 1
-    }
-    79 => {#7036
-      +"office_id": 180
-      +"total": 1
-    }
-    80 => {#7037
-      +"office_id": 181
-      +"total": 1
-    }
-    81 => {#7038
-      +"office_id": 182
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
+===== MISSING DETAILS BY OFFICE =====
+Illuminate\Support\Collection^ {#7201
+  #items: array:10 [
+    0 => {#7197
+      +"legacy_office_id": 94
+      +"total": 18
+    }
+    1 => {#7195
+      +"legacy_office_id": 278
+      +"total": 7
+    }
+    2 => {#7199
+      +"legacy_office_id": 251
+      +"total": 4
+    }
+    3 => {#7194
+      +"legacy_office_id": 247
       +"total": 3
     }
-    82 => {#7039
-      +"office_id": 183
-      +"total": 1
-    }
-    83 => {#7040
-      +"office_id": 185
-      +"total": 1
-    }
-    84 => {#7041
-      +"office_id": 187
-      +"total": 2
-    }
-    85 => {#7042
-      +"office_id": 188
-      +"total": 2
-    }
-    86 => {#7043
-      +"office_id": 190
-      +"total": 1
-    }
-    87 => {#7044
-      +"office_id": 191
-      +"total": 1
-    }
-    88 => {#7045
-      +"office_id": 192
-      +"total": 1
-    }
-    89 => {#7046
-      +"office_id": 193
-      +"total": 1
-    }
-    90 => {#7047
-      +"office_id": 194
-      +"total": 2
-    }
-    91 => {#7048
-      +"office_id": 195
-      +"total": 1
-    }
-    92 => {#7049
-      +"office_id": 196
-      +"total": 1
-    }
-    93 => {#7050
-      +"office_id": 197
-      +"total": 1
-    }
-    94 => {#7051
-      +"office_id": 226
-      +"total": 1
-    }
-    95 => {#7052
-      +"office_id": 227
-      +"total": 1
-    }
-    96 => {#7053
-      +"office_id": 229
-      +"total": 1
-    }
-    97 => {#7054
-      +"office_id": 232
-      +"total": 1
-    }
-    98 => {#7055
-      +"office_id": 233
-      +"total": 1
-    }
-    99 => {#7056
-      +"office_id": 234
-      +"total": 1
-    }
-    100 => {#7057
-      +"office_id": 235
-      +"total": 1
-    }
-    101 => {#7058
-      +"office_id": 237
-      +"total": 1
-    }
-    102 => {#7059
-      +"office_id": 238
-      +"total": 1
-    }
-    103 => {#7060
-      +"office_id": 242
-      +"total": 1
-    }
-    104 => {#7061
-      +"office_id": 243
-      +"total": 1
-    }
-    105 => {#7062
-      +"office_id": 244
-      +"total": 2
-    }
-    106 => {#7063
-      +"office_id": 245
-      +"total": 1
-    }
-    107 => {#7064
-      +"office_id": 246
-      +"total": 1
-    }
-    108 => {#7065
-      +"office_id": 247
-      +"total": 1
-    }
-    109 => {#7066
-      +"office_id": 248
-      +"total": 1
-    }
-    110 => {#7067
-      +"office_id": 249
-      +"total": 1
-    }
-    111 => {#7068
-      +"office_id": 250
-      +"total": 1
-    }
-    112 => {#7069
-      +"office_id": 251
-      +"total": 1
-    }
-    113 => {#7070
-      +"office_id": 252
-      +"total": 1
-    }
-    114 => {#7071
-      +"office_id": 253
-      +"total": 1
-    }
-    115 => {#7072
-      +"office_id": 254
-      +"total": 1
-    }
-    116 => {#7073
-      +"office_id": 255
-      +"total": 2
-    }
-    117 => {#7074
-      +"office_id": 256
-      +"total": 1
-    }
-    118 => {#7075
-      +"office_id": 257
-      +"total": 2
-    }
-    119 => {#7076
-      +"office_id": 258
-      +"total": 1
-    }
-    120 => {#7077
-      +"office_id": 259
-      +"total": 1
-    }
-    121 => {#7078
-      +"office_id": 260
-      +"total": 1
-    }
-    122 => {#7079
-      +"office_id": 261
-      +"total": 1
-    }
-    123 => {#7080
-      +"office_id": 262
-      +"total": 1
-    }
-    124 => {#7081
-      +"office_id": 263
-      +"total": 1
-    }
-    125 => {#7082
-      +"office_id": 264
-      +"total": 1
-    }
-    126 => {#7083
-      +"office_id": 265
-      +"total": 1
-    }
-    127 => {#7084
-      +"office_id": 267
-      +"total": 1
-    }
-    128 => {#7085
-      +"office_id": 268
-      +"total": 1
-    }
-    129 => {#7086
-      +"office_id": 269
-      +"total": 1
-    }
-    130 => {#7087
-      +"office_id": 270
-      +"total": 1
-    }
-    131 => {#7088
-      +"office_id": 271
-      +"total": 1
-    }
-    132 => {#7089
-      +"office_id": 272
-      +"total": 1
-    }
-    133 => {#7090
-      +"office_id": 273
-      +"total": 2
-    }
-    134 => {#7091
-      +"office_id": 274
-      +"total": 1
-    }
-    135 => {#7092
-      +"office_id": 275
-      +"total": 1
-    }
-    136 => {#7093
-      +"office_id": 276
-      +"total": 1
-    }
-    137 => {#7094
-      +"office_id": 277
-      +"total": 1
-    }
-    138 => {#7095
-      +"office_id": 278
-      +"total": 1
-    }
-    139 => {#7096
-      +"office_id": 279
-      +"total": 1
-    }
-    140 => {#7097
-      +"office_id": 280
-      +"total": 1
-    }
-    141 => {#7098
-      +"office_id": 281
-      +"total": 1
-    }
-    142 => {#7099
-      +"office_id": 282
-      +"total": 1
-    }
-    143 => {#7100
-      +"office_id": 283
-      +"total": 1
-    }
-    144 => {#7101
-      +"office_id": 284
-      +"total": 1
-    }
-    145 => {#7102
-      +"office_id": 285
+    4 => {#7196
+      +"legacy_office_id": 275
       +"total": 3
     }
-    146 => {#7103
-      +"office_id": 286
-      +"total": 1
-    }
-    147 => {#7104
-      +"office_id": 287
-      +"total": 1
-    }
-    148 => {#7105
-      +"office_id": 288
-      +"total": 1
-    }
-    149 => {#7106
-      +"office_id": 289
-      +"total": 1
-    }
-    150 => {#7107
-      +"office_id": 290
-      +"total": 1
-    }
-    151 => {#7108
-      +"office_id": 291
-      +"total": 1
-    }
-    152 => {#7109
-      +"office_id": 292
-      +"total": 1
-    }
-    153 => {#7110
-      +"office_id": 293
-      +"total": 1
-    }
-    154 => {#7111
-      +"office_id": 295
-      +"total": 1
-    }
-    155 => {#7112
-      +"office_id": 297
-      +"total": 1
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:2
-Illuminate\Support\Collection^ {#7111
-  #items: array:2 [
-    0 => {#7110
-      +"is_active": "0"
+    5 => {#7193
+      +"legacy_office_id": 127
       +"total": 2
     }
-    1 => {#7107
-      +"is_active": "1"
-      +"total": 207
+    6 => {#7192
+      +"legacy_office_id": 145
+      +"total": 2
+    }
+    7 => {#7191
+      +"legacy_office_id": 4
+      +"total": 1
+    }
+    8 => {#7190
+      +"legacy_office_id": 119
+      +"total": 1
+    }
+    9 => {#7189
+      +"legacy_office_id": 244
+      +"total": 1
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:7 [
-  0 => {#7110
-    +"Tables_in_dor_upgrade (%user%)": "pndc_current_loggedin_user"
-  }
-  1 => {#7112
-    +"Tables_in_dor_upgrade (%user%)": "pndc_employee_user_accounts"
-  }
-  2 => {#7105
-    +"Tables_in_dor_upgrade (%user%)": "pndc_user_access_list"
-  }
-  3 => {#7106
-    +"Tables_in_dor_upgrade (%user%)": "pndc_user_details"
-  }
-  4 => {#7108
-    +"Tables_in_dor_upgrade (%user%)": "pndc_user_map"
-  }
-  5 => {#7109
-    +"Tables_in_dor_upgrade (%user%)": "pndc_users"
-  }
-  6 => {#7102
-    +"Tables_in_dor_upgrade (%user%)": "pndc_usertype"
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
 doradmin@dorweb:/var/www/dor$
