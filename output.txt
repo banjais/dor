@@ -1,1149 +1,1647 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-echo "===== ACCESS RESTRICTION MESSAGE ====="
-grep -Rni -B 8 -A 8 \
-"Contact Directory Admin access is limited to Contact Directory" \
-app routes
+php artisan tinker --execute='
+dump([
+    "active_admin_users" => DB::table("users")
+        ->where("is_active", "1")
+        ->whereNull("deleted_at")
+        ->whereIn("user_type_id", [12, 18])
+        ->select("id", "username", "user_type_id", "office_id")
+        ->orderBy("user_type_id")
+        ->orderBy("office_id")
+        ->get(),
 
-echo "===== PHOTO STUDIO ROUTES ====="
-grep -Rni -B 8 -A 12 "photo-studio" routes
+    "role12_office_summary" => DB::table("users")
+        ->where("is_active", "1")
+        ->whereNull("deleted_at")
+        ->where("user_type_id", 12)
+        ->select("office_id")
+        ->selectRaw("COUNT(*) AS admin_users")
+        ->groupBy("office_id")
+        ->orderBy("office_id")
+        ->get(),
 
-echo "===== CONTACT DIRECTORY MIDDLEWARE ====="
-grep -Rni -B 5 -A 10 "Contact Directory Admin" app
-===== ACCESS RESTRICTION MESSAGE =====
-app/Http/Middleware/RestrictAdminRoles.php-63-                    'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php-64-                    'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php-65-                ], true)
-app/Http/Middleware/RestrictAdminRoles.php-66-                || ($routeName && str_starts_with($routeName, 'admin.contact-directory.'))
-app/Http/Middleware/RestrictAdminRoles.php-67-            ) {
-app/Http/Middleware/RestrictAdminRoles.php-68-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php-69-            }
-app/Http/Middleware/RestrictAdminRoles.php-70-
-app/Http/Middleware/RestrictAdminRoles.php:71:            abort(403, 'Contact Directory Admin access is limited to Contact Directory.');
-app/Http/Middleware/RestrictAdminRoles.php-72-        }
-app/Http/Middleware/RestrictAdminRoles.php-73-
-app/Http/Middleware/RestrictAdminRoles.php-74-        // An appointed Directory Admin receives only Directory-specific access.
-app/Http/Middleware/RestrictAdminRoles.php-75-        $isDirectoryAdmin = DB::table('contact_directory_admins as cda')
-app/Http/Middleware/RestrictAdminRoles.php-76-            ->join('users as u', 'u.id', '=', 'cda.user_id')
-app/Http/Middleware/RestrictAdminRoles.php-77-            ->where('cda.user_id', Auth::id())
-app/Http/Middleware/RestrictAdminRoles.php-78-            ->where('cda.is_active', 1)
-app/Http/Middleware/RestrictAdminRoles.php-79-            ->where('u.is_active', '1')
-===== PHOTO STUDIO ROUTES =====
-routes/web.php.bak-pub-nepali-date-20261125-445-
-routes/web.php.bak-pub-nepali-date-20261125-446-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.bak-pub-nepali-date-20261125-447-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.bak-pub-nepali-date-20261125-448-
-routes/web.php.bak-pub-nepali-date-20261125-449-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.bak-pub-nepali-date-20261125-450-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.bak-pub-nepali-date-20261125-451-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.bak-pub-nepali-date-20261125-452-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.bak-pub-nepali-date-20261125:453:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.bak-pub-nepali-date-20261125:454:        'as' => 'admin.photo-studio.create',
-routes/web.php.bak-pub-nepali-date-20261125-455-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.bak-pub-nepali-date-20261125-456-    ]);
-routes/web.php.bak-pub-nepali-date-20261125:457:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.bak-pub-nepali-date-20261125:458:        'as' => 'admin.photo-studio.preview',
-routes/web.php.bak-pub-nepali-date-20261125-459-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.bak-pub-nepali-date-20261125-460-    ]);
-routes/web.php.bak-pub-nepali-date-20261125:461:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.bak-pub-nepali-date-20261125:462:        'as' => 'admin.photo-studio.download',
-routes/web.php.bak-pub-nepali-date-20261125-463-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.bak-pub-nepali-date-20261125-464-    ]);
-routes/web.php.bak-pub-nepali-date-20261125:465:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.bak-pub-nepali-date-20261125:466:        'as' => 'admin.photo-studio.reject',
-routes/web.php.bak-pub-nepali-date-20261125-467-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.bak-pub-nepali-date-20261125-468-    ]);
-routes/web.php.bak-pub-nepali-date-20261125-469-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.bak-pub-nepali-date-20261125-470-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.bak-pub-nepali-date-20261125-471-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.bak-pub-nepali-date-20261125-472-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.bak-pub-nepali-date-20261125-473-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.bak-pub-nepali-date-20261125-474-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.bak-pub-nepali-date-20261125-475-});
-routes/web.php.bak-pub-nepali-date-20261125-476-
-routes/web.php.bak-pub-nepali-date-20261125-477-//admin - laws
-routes/web.php.bak-pub-nepali-date-20261125-478-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.bak-grms-routes-20261117-335-
-routes/web.php.bak-grms-routes-20261117-336-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.bak-grms-routes-20261117-337-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.bak-grms-routes-20261117-338-
-routes/web.php.bak-grms-routes-20261117-339-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.bak-grms-routes-20261117-340-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.bak-grms-routes-20261117-341-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.bak-grms-routes-20261117-342-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.bak-grms-routes-20261117:343:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.bak-grms-routes-20261117:344:        'as' => 'admin.photo-studio.create',
-routes/web.php.bak-grms-routes-20261117-345-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.bak-grms-routes-20261117-346-    ]);
-routes/web.php.bak-grms-routes-20261117:347:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.bak-grms-routes-20261117:348:        'as' => 'admin.photo-studio.preview',
-routes/web.php.bak-grms-routes-20261117-349-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.bak-grms-routes-20261117-350-    ]);
-routes/web.php.bak-grms-routes-20261117:351:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.bak-grms-routes-20261117:352:        'as' => 'admin.photo-studio.download',
-routes/web.php.bak-grms-routes-20261117-353-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.bak-grms-routes-20261117-354-    ]);
-routes/web.php.bak-grms-routes-20261117:355:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.bak-grms-routes-20261117:356:        'as' => 'admin.photo-studio.reject',
-routes/web.php.bak-grms-routes-20261117-357-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.bak-grms-routes-20261117-358-    ]);
-routes/web.php.bak-grms-routes-20261117-359-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.bak-grms-routes-20261117-360-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.bak-grms-routes-20261117-361-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.bak-grms-routes-20261117-362-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.bak-grms-routes-20261117-363-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.bak-grms-routes-20261117-364-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.bak-grms-routes-20261117-365-});
-routes/web.php.bak-grms-routes-20261117-366-
-routes/web.php.bak-grms-routes-20261117-367-//admin - laws
-routes/web.php.bak-grms-routes-20261117-368-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.bak_legacy_mapping_20261203_160642-475-
-routes/web.php.bak_legacy_mapping_20261203_160642-476-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.bak_legacy_mapping_20261203_160642-477-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.bak_legacy_mapping_20261203_160642-478-
-routes/web.php.bak_legacy_mapping_20261203_160642-479-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.bak_legacy_mapping_20261203_160642-480-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.bak_legacy_mapping_20261203_160642-481-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.bak_legacy_mapping_20261203_160642-482-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.bak_legacy_mapping_20261203_160642:483:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.bak_legacy_mapping_20261203_160642:484:        'as' => 'admin.photo-studio.create',
-routes/web.php.bak_legacy_mapping_20261203_160642-485-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.bak_legacy_mapping_20261203_160642-486-    ]);
-routes/web.php.bak_legacy_mapping_20261203_160642:487:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.bak_legacy_mapping_20261203_160642:488:        'as' => 'admin.photo-studio.preview',
-routes/web.php.bak_legacy_mapping_20261203_160642-489-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.bak_legacy_mapping_20261203_160642-490-    ]);
-routes/web.php.bak_legacy_mapping_20261203_160642:491:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.bak_legacy_mapping_20261203_160642:492:        'as' => 'admin.photo-studio.download',
-routes/web.php.bak_legacy_mapping_20261203_160642-493-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.bak_legacy_mapping_20261203_160642-494-    ]);
-routes/web.php.bak_legacy_mapping_20261203_160642:495:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
-routes/web.php.bak_legacy_mapping_20261203_160642:496:        'as' => 'admin.photo-studio.existing-download',
-routes/web.php.bak_legacy_mapping_20261203_160642-497-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
-routes/web.php.bak_legacy_mapping_20261203_160642-498-    ]);
-routes/web.php.bak_legacy_mapping_20261203_160642:499:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.bak_legacy_mapping_20261203_160642:500:        'as' => 'admin.photo-studio.reject',
-routes/web.php.bak_legacy_mapping_20261203_160642-501-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.bak_legacy_mapping_20261203_160642-502-    ]);
-routes/web.php.bak_legacy_mapping_20261203_160642-503-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.bak_legacy_mapping_20261203_160642-504-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.bak_legacy_mapping_20261203_160642-505-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.bak_legacy_mapping_20261203_160642-506-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.bak_legacy_mapping_20261203_160642-507-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.bak_legacy_mapping_20261203_160642-508-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.bak_legacy_mapping_20261203_160642-509-});
-routes/web.php.bak_legacy_mapping_20261203_160642-510-
-routes/web.php.bak_legacy_mapping_20261203_160642-511-//admin - laws
-routes/web.php.bak_legacy_mapping_20261203_160642-512-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.bak-flash-tabs-20261116-224537-323-
-routes/web.php.bak-flash-tabs-20261116-224537-324-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.bak-flash-tabs-20261116-224537-325-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.bak-flash-tabs-20261116-224537-326-
-routes/web.php.bak-flash-tabs-20261116-224537-327-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.bak-flash-tabs-20261116-224537-328-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.bak-flash-tabs-20261116-224537-329-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.bak-flash-tabs-20261116-224537-330-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.bak-flash-tabs-20261116-224537:331:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.bak-flash-tabs-20261116-224537:332:        'as' => 'admin.photo-studio.create',
-routes/web.php.bak-flash-tabs-20261116-224537-333-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.bak-flash-tabs-20261116-224537-334-    ]);
-routes/web.php.bak-flash-tabs-20261116-224537:335:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.bak-flash-tabs-20261116-224537:336:        'as' => 'admin.photo-studio.preview',
-routes/web.php.bak-flash-tabs-20261116-224537-337-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.bak-flash-tabs-20261116-224537-338-    ]);
-routes/web.php.bak-flash-tabs-20261116-224537:339:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.bak-flash-tabs-20261116-224537:340:        'as' => 'admin.photo-studio.download',
-routes/web.php.bak-flash-tabs-20261116-224537-341-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.bak-flash-tabs-20261116-224537-342-    ]);
-routes/web.php.bak-flash-tabs-20261116-224537:343:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.bak-flash-tabs-20261116-224537:344:        'as' => 'admin.photo-studio.reject',
-routes/web.php.bak-flash-tabs-20261116-224537-345-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.bak-flash-tabs-20261116-224537-346-    ]);
-routes/web.php.bak-flash-tabs-20261116-224537-347-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.bak-flash-tabs-20261116-224537-348-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.bak-flash-tabs-20261116-224537-349-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.bak-flash-tabs-20261116-224537-350-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.bak-flash-tabs-20261116-224537-351-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.bak-flash-tabs-20261116-224537-352-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.bak-flash-tabs-20261116-224537-353-});
-routes/web.php.bak-flash-tabs-20261116-224537-354-
-routes/web.php.bak-flash-tabs-20261116-224537-355-//admin - laws
-routes/web.php.bak-flash-tabs-20261116-224537-356-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.bak-ticker-sort-20261123-221638-439-
-routes/web.php.bak-ticker-sort-20261123-221638-440-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.bak-ticker-sort-20261123-221638-441-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.bak-ticker-sort-20261123-221638-442-
-routes/web.php.bak-ticker-sort-20261123-221638-443-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.bak-ticker-sort-20261123-221638-444-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.bak-ticker-sort-20261123-221638-445-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.bak-ticker-sort-20261123-221638-446-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.bak-ticker-sort-20261123-221638:447:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.bak-ticker-sort-20261123-221638:448:        'as' => 'admin.photo-studio.create',
-routes/web.php.bak-ticker-sort-20261123-221638-449-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.bak-ticker-sort-20261123-221638-450-    ]);
-routes/web.php.bak-ticker-sort-20261123-221638:451:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.bak-ticker-sort-20261123-221638:452:        'as' => 'admin.photo-studio.preview',
-routes/web.php.bak-ticker-sort-20261123-221638-453-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.bak-ticker-sort-20261123-221638-454-    ]);
-routes/web.php.bak-ticker-sort-20261123-221638:455:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.bak-ticker-sort-20261123-221638:456:        'as' => 'admin.photo-studio.download',
-routes/web.php.bak-ticker-sort-20261123-221638-457-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.bak-ticker-sort-20261123-221638-458-    ]);
-routes/web.php.bak-ticker-sort-20261123-221638:459:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.bak-ticker-sort-20261123-221638:460:        'as' => 'admin.photo-studio.reject',
-routes/web.php.bak-ticker-sort-20261123-221638-461-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.bak-ticker-sort-20261123-221638-462-    ]);
-routes/web.php.bak-ticker-sort-20261123-221638-463-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.bak-ticker-sort-20261123-221638-464-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.bak-ticker-sort-20261123-221638-465-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.bak-ticker-sort-20261123-221638-466-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.bak-ticker-sort-20261123-221638-467-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.bak-ticker-sort-20261123-221638-468-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.bak-ticker-sort-20261123-221638-469-});
-routes/web.php.bak-ticker-sort-20261123-221638-470-
-routes/web.php.bak-ticker-sort-20261123-221638-471-//admin - laws
-routes/web.php.bak-ticker-sort-20261123-221638-472-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.backup-home-template-20261126-446-
-routes/web.php.backup-home-template-20261126-447-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.backup-home-template-20261126-448-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.backup-home-template-20261126-449-
-routes/web.php.backup-home-template-20261126-450-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.backup-home-template-20261126-451-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.backup-home-template-20261126-452-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.backup-home-template-20261126-453-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.backup-home-template-20261126:454:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.backup-home-template-20261126:455:        'as' => 'admin.photo-studio.create',
-routes/web.php.backup-home-template-20261126-456-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.backup-home-template-20261126-457-    ]);
-routes/web.php.backup-home-template-20261126:458:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.backup-home-template-20261126:459:        'as' => 'admin.photo-studio.preview',
-routes/web.php.backup-home-template-20261126-460-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.backup-home-template-20261126-461-    ]);
-routes/web.php.backup-home-template-20261126:462:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.backup-home-template-20261126:463:        'as' => 'admin.photo-studio.download',
-routes/web.php.backup-home-template-20261126-464-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.backup-home-template-20261126-465-    ]);
-routes/web.php.backup-home-template-20261126:466:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.backup-home-template-20261126:467:        'as' => 'admin.photo-studio.reject',
-routes/web.php.backup-home-template-20261126-468-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.backup-home-template-20261126-469-    ]);
-routes/web.php.backup-home-template-20261126-470-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.backup-home-template-20261126-471-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.backup-home-template-20261126-472-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.backup-home-template-20261126-473-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.backup-home-template-20261126-474-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.backup-home-template-20261126-475-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.backup-home-template-20261126-476-});
-routes/web.php.backup-home-template-20261126-477-
-routes/web.php.backup-home-template-20261126-478-//admin - laws
-routes/web.php.backup-home-template-20261126-479-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.backup-appsheet-438-
-routes/web.php.backup-appsheet-439-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.backup-appsheet-440-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.backup-appsheet-441-
-routes/web.php.backup-appsheet-442-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.backup-appsheet-443-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.backup-appsheet-444-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.backup-appsheet-445-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.backup-appsheet:446:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.backup-appsheet:447:        'as' => 'admin.photo-studio.create',
-routes/web.php.backup-appsheet-448-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.backup-appsheet-449-    ]);
-routes/web.php.backup-appsheet:450:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.backup-appsheet:451:        'as' => 'admin.photo-studio.preview',
-routes/web.php.backup-appsheet-452-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.backup-appsheet-453-    ]);
-routes/web.php.backup-appsheet:454:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.backup-appsheet:455:        'as' => 'admin.photo-studio.download',
-routes/web.php.backup-appsheet-456-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.backup-appsheet-457-    ]);
-routes/web.php.backup-appsheet:458:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.backup-appsheet:459:        'as' => 'admin.photo-studio.reject',
-routes/web.php.backup-appsheet-460-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.backup-appsheet-461-    ]);
-routes/web.php.backup-appsheet-462-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.backup-appsheet-463-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.backup-appsheet-464-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.backup-appsheet-465-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.backup-appsheet-466-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.backup-appsheet-467-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.backup-appsheet-468-});
-routes/web.php.backup-appsheet-469-
-routes/web.php.backup-appsheet-470-//admin - laws
-routes/web.php.backup-appsheet-471-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.backup_employee_master_20261208_100033-555-
-routes/web.php.backup_employee_master_20261208_100033-556-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.backup_employee_master_20261208_100033-557-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.backup_employee_master_20261208_100033-558-
-routes/web.php.backup_employee_master_20261208_100033-559-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.backup_employee_master_20261208_100033-560-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.backup_employee_master_20261208_100033-561-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.backup_employee_master_20261208_100033-562-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.backup_employee_master_20261208_100033:563:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.backup_employee_master_20261208_100033:564:        'as' => 'admin.photo-studio.create',
-routes/web.php.backup_employee_master_20261208_100033-565-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.backup_employee_master_20261208_100033-566-    ]);
-routes/web.php.backup_employee_master_20261208_100033:567:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.backup_employee_master_20261208_100033:568:        'as' => 'admin.photo-studio.preview',
-routes/web.php.backup_employee_master_20261208_100033-569-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.backup_employee_master_20261208_100033-570-    ]);
-routes/web.php.backup_employee_master_20261208_100033:571:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.backup_employee_master_20261208_100033:572:        'as' => 'admin.photo-studio.download',
-routes/web.php.backup_employee_master_20261208_100033-573-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.backup_employee_master_20261208_100033-574-    ]);
-routes/web.php.backup_employee_master_20261208_100033:575:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
-routes/web.php.backup_employee_master_20261208_100033:576:        'as' => 'admin.photo-studio.existing-download',
-routes/web.php.backup_employee_master_20261208_100033-577-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
-routes/web.php.backup_employee_master_20261208_100033-578-    ]);
-routes/web.php.backup_employee_master_20261208_100033:579:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.backup_employee_master_20261208_100033:580:        'as' => 'admin.photo-studio.reject',
-routes/web.php.backup_employee_master_20261208_100033-581-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.backup_employee_master_20261208_100033-582-    ]);
-routes/web.php.backup_employee_master_20261208_100033-583-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.backup_employee_master_20261208_100033-584-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.backup_employee_master_20261208_100033-585-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.backup_employee_master_20261208_100033-586-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.backup_employee_master_20261208_100033-587-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.backup_employee_master_20261208_100033-588-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.backup_employee_master_20261208_100033-589-});
-routes/web.php.backup_employee_master_20261208_100033-590-
-routes/web.php.backup_employee_master_20261208_100033-591-//admin - laws
-routes/web.php.backup_employee_master_20261208_100033-592-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.backup_master_routes_20261204_185432-489-
-routes/web.php.backup_master_routes_20261204_185432-490-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.backup_master_routes_20261204_185432-491-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.backup_master_routes_20261204_185432-492-
-routes/web.php.backup_master_routes_20261204_185432-493-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.backup_master_routes_20261204_185432-494-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.backup_master_routes_20261204_185432-495-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.backup_master_routes_20261204_185432-496-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.backup_master_routes_20261204_185432:497:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.backup_master_routes_20261204_185432:498:        'as' => 'admin.photo-studio.create',
-routes/web.php.backup_master_routes_20261204_185432-499-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.backup_master_routes_20261204_185432-500-    ]);
-routes/web.php.backup_master_routes_20261204_185432:501:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.backup_master_routes_20261204_185432:502:        'as' => 'admin.photo-studio.preview',
-routes/web.php.backup_master_routes_20261204_185432-503-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.backup_master_routes_20261204_185432-504-    ]);
-routes/web.php.backup_master_routes_20261204_185432:505:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.backup_master_routes_20261204_185432:506:        'as' => 'admin.photo-studio.download',
-routes/web.php.backup_master_routes_20261204_185432-507-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.backup_master_routes_20261204_185432-508-    ]);
-routes/web.php.backup_master_routes_20261204_185432:509:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
-routes/web.php.backup_master_routes_20261204_185432:510:        'as' => 'admin.photo-studio.existing-download',
-routes/web.php.backup_master_routes_20261204_185432-511-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
-routes/web.php.backup_master_routes_20261204_185432-512-    ]);
-routes/web.php.backup_master_routes_20261204_185432:513:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.backup_master_routes_20261204_185432:514:        'as' => 'admin.photo-studio.reject',
-routes/web.php.backup_master_routes_20261204_185432-515-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.backup_master_routes_20261204_185432-516-    ]);
-routes/web.php.backup_master_routes_20261204_185432-517-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.backup_master_routes_20261204_185432-518-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.backup_master_routes_20261204_185432-519-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.backup_master_routes_20261204_185432-520-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.backup_master_routes_20261204_185432-521-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.backup_master_routes_20261204_185432-522-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.backup_master_routes_20261204_185432-523-});
-routes/web.php.backup_master_routes_20261204_185432-524-
-routes/web.php.backup_master_routes_20261204_185432-525-//admin - laws
-routes/web.php.backup_master_routes_20261204_185432-526-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.pre-flash-box-settings-20261117-080141-325-
-routes/web.php.pre-flash-box-settings-20261117-080141-326-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.pre-flash-box-settings-20261117-080141-327-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.pre-flash-box-settings-20261117-080141-328-
-routes/web.php.pre-flash-box-settings-20261117-080141-329-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.pre-flash-box-settings-20261117-080141-330-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.pre-flash-box-settings-20261117-080141-331-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.pre-flash-box-settings-20261117-080141-332-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.pre-flash-box-settings-20261117-080141:333:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.pre-flash-box-settings-20261117-080141:334:        'as' => 'admin.photo-studio.create',
-routes/web.php.pre-flash-box-settings-20261117-080141-335-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.pre-flash-box-settings-20261117-080141-336-    ]);
-routes/web.php.pre-flash-box-settings-20261117-080141:337:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.pre-flash-box-settings-20261117-080141:338:        'as' => 'admin.photo-studio.preview',
-routes/web.php.pre-flash-box-settings-20261117-080141-339-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.pre-flash-box-settings-20261117-080141-340-    ]);
-routes/web.php.pre-flash-box-settings-20261117-080141:341:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.pre-flash-box-settings-20261117-080141:342:        'as' => 'admin.photo-studio.download',
-routes/web.php.pre-flash-box-settings-20261117-080141-343-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.pre-flash-box-settings-20261117-080141-344-    ]);
-routes/web.php.pre-flash-box-settings-20261117-080141:345:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.pre-flash-box-settings-20261117-080141:346:        'as' => 'admin.photo-studio.reject',
-routes/web.php.pre-flash-box-settings-20261117-080141-347-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.pre-flash-box-settings-20261117-080141-348-    ]);
-routes/web.php.pre-flash-box-settings-20261117-080141-349-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.pre-flash-box-settings-20261117-080141-350-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.pre-flash-box-settings-20261117-080141-351-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.pre-flash-box-settings-20261117-080141-352-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.pre-flash-box-settings-20261117-080141-353-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.pre-flash-box-settings-20261117-080141-354-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.pre-flash-box-settings-20261117-080141-355-});
-routes/web.php.pre-flash-box-settings-20261117-080141-356-
-routes/web.php.pre-flash-box-settings-20261117-080141-357-//admin - laws
-routes/web.php.pre-flash-box-settings-20261117-080141-358-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php-625-
-routes/web.php-626-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php-627-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php-628-
-routes/web.php-629-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php-630-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php-631-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php-632-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php:633:    Route::post('photo-studio/{type}/preview', [
-routes/web.php:634:        'as' => 'admin.photo-studio.create',
-routes/web.php-635-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php-636-    ]);
-routes/web.php:637:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php:638:        'as' => 'admin.photo-studio.preview',
-routes/web.php-639-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php-640-    ]);
-routes/web.php:641:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php:642:        'as' => 'admin.photo-studio.download',
-routes/web.php-643-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php-644-    ]);
-routes/web.php:645:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
-routes/web.php:646:        'as' => 'admin.photo-studio.existing-download',
-routes/web.php-647-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
-routes/web.php-648-    ]);
-routes/web.php:649:    Route::post('photo-studio/{type}/reject', [
-routes/web.php:650:        'as' => 'admin.photo-studio.reject',
-routes/web.php-651-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php-652-    ]);
-routes/web.php-653-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php-654-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php-655-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php-656-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php-657-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php-658-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php-659-});
-routes/web.php-660-
-routes/web.php-661-//admin - laws
-routes/web.php-662-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.backup_mapping_review_20261205_185546-543-
-routes/web.php.backup_mapping_review_20261205_185546-544-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.backup_mapping_review_20261205_185546-545-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.backup_mapping_review_20261205_185546-546-
-routes/web.php.backup_mapping_review_20261205_185546-547-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.backup_mapping_review_20261205_185546-548-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.backup_mapping_review_20261205_185546-549-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.backup_mapping_review_20261205_185546-550-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.backup_mapping_review_20261205_185546:551:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.backup_mapping_review_20261205_185546:552:        'as' => 'admin.photo-studio.create',
-routes/web.php.backup_mapping_review_20261205_185546-553-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.backup_mapping_review_20261205_185546-554-    ]);
-routes/web.php.backup_mapping_review_20261205_185546:555:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.backup_mapping_review_20261205_185546:556:        'as' => 'admin.photo-studio.preview',
-routes/web.php.backup_mapping_review_20261205_185546-557-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.backup_mapping_review_20261205_185546-558-    ]);
-routes/web.php.backup_mapping_review_20261205_185546:559:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.backup_mapping_review_20261205_185546:560:        'as' => 'admin.photo-studio.download',
-routes/web.php.backup_mapping_review_20261205_185546-561-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.backup_mapping_review_20261205_185546-562-    ]);
-routes/web.php.backup_mapping_review_20261205_185546:563:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
-routes/web.php.backup_mapping_review_20261205_185546:564:        'as' => 'admin.photo-studio.existing-download',
-routes/web.php.backup_mapping_review_20261205_185546-565-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
-routes/web.php.backup_mapping_review_20261205_185546-566-    ]);
-routes/web.php.backup_mapping_review_20261205_185546:567:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.backup_mapping_review_20261205_185546:568:        'as' => 'admin.photo-studio.reject',
-routes/web.php.backup_mapping_review_20261205_185546-569-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.backup_mapping_review_20261205_185546-570-    ]);
-routes/web.php.backup_mapping_review_20261205_185546-571-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.backup_mapping_review_20261205_185546-572-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.backup_mapping_review_20261205_185546-573-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.backup_mapping_review_20261205_185546-574-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.backup_mapping_review_20261205_185546-575-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.backup_mapping_review_20261205_185546-576-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.backup_mapping_review_20261205_185546-577-});
-routes/web.php.backup_mapping_review_20261205_185546-578-
-routes/web.php.backup_mapping_review_20261205_185546-579-//admin - laws
-routes/web.php.backup_mapping_review_20261205_185546-580-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.backup_contact_photo_route_20261204_171900-485-
-routes/web.php.backup_contact_photo_route_20261204_171900-486-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.backup_contact_photo_route_20261204_171900-487-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.backup_contact_photo_route_20261204_171900-488-
-routes/web.php.backup_contact_photo_route_20261204_171900-489-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.backup_contact_photo_route_20261204_171900-490-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.backup_contact_photo_route_20261204_171900-491-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.backup_contact_photo_route_20261204_171900-492-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.backup_contact_photo_route_20261204_171900:493:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.backup_contact_photo_route_20261204_171900:494:        'as' => 'admin.photo-studio.create',
-routes/web.php.backup_contact_photo_route_20261204_171900-495-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.backup_contact_photo_route_20261204_171900-496-    ]);
-routes/web.php.backup_contact_photo_route_20261204_171900:497:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.backup_contact_photo_route_20261204_171900:498:        'as' => 'admin.photo-studio.preview',
-routes/web.php.backup_contact_photo_route_20261204_171900-499-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.backup_contact_photo_route_20261204_171900-500-    ]);
-routes/web.php.backup_contact_photo_route_20261204_171900:501:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.backup_contact_photo_route_20261204_171900:502:        'as' => 'admin.photo-studio.download',
-routes/web.php.backup_contact_photo_route_20261204_171900-503-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.backup_contact_photo_route_20261204_171900-504-    ]);
-routes/web.php.backup_contact_photo_route_20261204_171900:505:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
-routes/web.php.backup_contact_photo_route_20261204_171900:506:        'as' => 'admin.photo-studio.existing-download',
-routes/web.php.backup_contact_photo_route_20261204_171900-507-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
-routes/web.php.backup_contact_photo_route_20261204_171900-508-    ]);
-routes/web.php.backup_contact_photo_route_20261204_171900:509:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.backup_contact_photo_route_20261204_171900:510:        'as' => 'admin.photo-studio.reject',
-routes/web.php.backup_contact_photo_route_20261204_171900-511-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.backup_contact_photo_route_20261204_171900-512-    ]);
-routes/web.php.backup_contact_photo_route_20261204_171900-513-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.backup_contact_photo_route_20261204_171900-514-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.backup_contact_photo_route_20261204_171900-515-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.backup_contact_photo_route_20261204_171900-516-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.backup_contact_photo_route_20261204_171900-517-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.backup_contact_photo_route_20261204_171900-518-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.backup_contact_photo_route_20261204_171900-519-});
-routes/web.php.backup_contact_photo_route_20261204_171900-520-
-routes/web.php.backup_contact_photo_route_20261204_171900-521-//admin - laws
-routes/web.php.backup_contact_photo_route_20261204_171900-522-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.bak_20261201_135040-450-
-routes/web.php.bak_20261201_135040-451-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.bak_20261201_135040-452-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.bak_20261201_135040-453-
-routes/web.php.bak_20261201_135040-454-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.bak_20261201_135040-455-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.bak_20261201_135040-456-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.bak_20261201_135040-457-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.bak_20261201_135040:458:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.bak_20261201_135040:459:        'as' => 'admin.photo-studio.create',
-routes/web.php.bak_20261201_135040-460-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.bak_20261201_135040-461-    ]);
-routes/web.php.bak_20261201_135040:462:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.bak_20261201_135040:463:        'as' => 'admin.photo-studio.preview',
-routes/web.php.bak_20261201_135040-464-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.bak_20261201_135040-465-    ]);
-routes/web.php.bak_20261201_135040:466:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.bak_20261201_135040:467:        'as' => 'admin.photo-studio.download',
-routes/web.php.bak_20261201_135040-468-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.bak_20261201_135040-469-    ]);
-routes/web.php.bak_20261201_135040:470:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
-routes/web.php.bak_20261201_135040:471:        'as' => 'admin.photo-studio.existing-download',
-routes/web.php.bak_20261201_135040-472-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
-routes/web.php.bak_20261201_135040-473-    ]);
-routes/web.php.bak_20261201_135040:474:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.bak_20261201_135040:475:        'as' => 'admin.photo-studio.reject',
-routes/web.php.bak_20261201_135040-476-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.bak_20261201_135040-477-    ]);
-routes/web.php.bak_20261201_135040-478-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.bak_20261201_135040-479-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.bak_20261201_135040-480-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.bak_20261201_135040-481-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.bak_20261201_135040-482-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.bak_20261201_135040-483-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.bak_20261201_135040-484-});
-routes/web.php.bak_20261201_135040-485-
-routes/web.php.bak_20261201_135040-486-//admin - laws
-routes/web.php.bak_20261201_135040-487-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.before-document-search-20261118-093902-351-
-routes/web.php.before-document-search-20261118-093902-352-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.before-document-search-20261118-093902-353-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.before-document-search-20261118-093902-354-
-routes/web.php.before-document-search-20261118-093902-355-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.before-document-search-20261118-093902-356-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.before-document-search-20261118-093902-357-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.before-document-search-20261118-093902-358-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.before-document-search-20261118-093902:359:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.before-document-search-20261118-093902:360:        'as' => 'admin.photo-studio.create',
-routes/web.php.before-document-search-20261118-093902-361-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.before-document-search-20261118-093902-362-    ]);
-routes/web.php.before-document-search-20261118-093902:363:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.before-document-search-20261118-093902:364:        'as' => 'admin.photo-studio.preview',
-routes/web.php.before-document-search-20261118-093902-365-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.before-document-search-20261118-093902-366-    ]);
-routes/web.php.before-document-search-20261118-093902:367:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.before-document-search-20261118-093902:368:        'as' => 'admin.photo-studio.download',
-routes/web.php.before-document-search-20261118-093902-369-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.before-document-search-20261118-093902-370-    ]);
-routes/web.php.before-document-search-20261118-093902:371:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.before-document-search-20261118-093902:372:        'as' => 'admin.photo-studio.reject',
-routes/web.php.before-document-search-20261118-093902-373-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.before-document-search-20261118-093902-374-    ]);
-routes/web.php.before-document-search-20261118-093902-375-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.before-document-search-20261118-093902-376-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.before-document-search-20261118-093902-377-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.before-document-search-20261118-093902-378-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.before-document-search-20261118-093902-379-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.before-document-search-20261118-093902-380-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.before-document-search-20261118-093902-381-});
-routes/web.php.before-document-search-20261118-093902-382-
-routes/web.php.before-document-search-20261118-093902-383-//admin - laws
-routes/web.php.before-document-search-20261118-093902-384-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.before-calendar-routes-351-
-routes/web.php.before-calendar-routes-352-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.before-calendar-routes-353-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.before-calendar-routes-354-
-routes/web.php.before-calendar-routes-355-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.before-calendar-routes-356-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.before-calendar-routes-357-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.before-calendar-routes-358-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.before-calendar-routes:359:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.before-calendar-routes:360:        'as' => 'admin.photo-studio.create',
-routes/web.php.before-calendar-routes-361-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.before-calendar-routes-362-    ]);
-routes/web.php.before-calendar-routes:363:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.before-calendar-routes:364:        'as' => 'admin.photo-studio.preview',
-routes/web.php.before-calendar-routes-365-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.before-calendar-routes-366-    ]);
-routes/web.php.before-calendar-routes:367:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.before-calendar-routes:368:        'as' => 'admin.photo-studio.download',
-routes/web.php.before-calendar-routes-369-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.before-calendar-routes-370-    ]);
-routes/web.php.before-calendar-routes:371:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.before-calendar-routes:372:        'as' => 'admin.photo-studio.reject',
-routes/web.php.before-calendar-routes-373-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.before-calendar-routes-374-    ]);
-routes/web.php.before-calendar-routes-375-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.before-calendar-routes-376-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.before-calendar-routes-377-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.before-calendar-routes-378-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.before-calendar-routes-379-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.before-calendar-routes-380-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.before-calendar-routes-381-});
-routes/web.php.before-calendar-routes-382-
-routes/web.php.before-calendar-routes-383-//admin - laws
-routes/web.php.before-calendar-routes-384-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.backup_hierarchy_20261205_185846-547-
-routes/web.php.backup_hierarchy_20261205_185846-548-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.backup_hierarchy_20261205_185846-549-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.backup_hierarchy_20261205_185846-550-
-routes/web.php.backup_hierarchy_20261205_185846-551-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.backup_hierarchy_20261205_185846-552-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.backup_hierarchy_20261205_185846-553-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.backup_hierarchy_20261205_185846-554-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.backup_hierarchy_20261205_185846:555:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.backup_hierarchy_20261205_185846:556:        'as' => 'admin.photo-studio.create',
-routes/web.php.backup_hierarchy_20261205_185846-557-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.backup_hierarchy_20261205_185846-558-    ]);
-routes/web.php.backup_hierarchy_20261205_185846:559:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.backup_hierarchy_20261205_185846:560:        'as' => 'admin.photo-studio.preview',
-routes/web.php.backup_hierarchy_20261205_185846-561-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.backup_hierarchy_20261205_185846-562-    ]);
-routes/web.php.backup_hierarchy_20261205_185846:563:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.backup_hierarchy_20261205_185846:564:        'as' => 'admin.photo-studio.download',
-routes/web.php.backup_hierarchy_20261205_185846-565-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.backup_hierarchy_20261205_185846-566-    ]);
-routes/web.php.backup_hierarchy_20261205_185846:567:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
-routes/web.php.backup_hierarchy_20261205_185846:568:        'as' => 'admin.photo-studio.existing-download',
-routes/web.php.backup_hierarchy_20261205_185846-569-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
-routes/web.php.backup_hierarchy_20261205_185846-570-    ]);
-routes/web.php.backup_hierarchy_20261205_185846:571:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.backup_hierarchy_20261205_185846:572:        'as' => 'admin.photo-studio.reject',
-routes/web.php.backup_hierarchy_20261205_185846-573-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.backup_hierarchy_20261205_185846-574-    ]);
-routes/web.php.backup_hierarchy_20261205_185846-575-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.backup_hierarchy_20261205_185846-576-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.backup_hierarchy_20261205_185846-577-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.backup_hierarchy_20261205_185846-578-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.backup_hierarchy_20261205_185846-579-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.backup_hierarchy_20261205_185846-580-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.backup_hierarchy_20261205_185846-581-});
-routes/web.php.backup_hierarchy_20261205_185846-582-
-routes/web.php.backup_hierarchy_20261205_185846-583-//admin - laws
-routes/web.php.backup_hierarchy_20261205_185846-584-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.backup-public-home-20261126-446-
-routes/web.php.backup-public-home-20261126-447-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.backup-public-home-20261126-448-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.backup-public-home-20261126-449-
-routes/web.php.backup-public-home-20261126-450-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.backup-public-home-20261126-451-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.backup-public-home-20261126-452-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.backup-public-home-20261126-453-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.backup-public-home-20261126:454:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.backup-public-home-20261126:455:        'as' => 'admin.photo-studio.create',
-routes/web.php.backup-public-home-20261126-456-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.backup-public-home-20261126-457-    ]);
-routes/web.php.backup-public-home-20261126:458:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.backup-public-home-20261126:459:        'as' => 'admin.photo-studio.preview',
-routes/web.php.backup-public-home-20261126-460-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.backup-public-home-20261126-461-    ]);
-routes/web.php.backup-public-home-20261126:462:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.backup-public-home-20261126:463:        'as' => 'admin.photo-studio.download',
-routes/web.php.backup-public-home-20261126-464-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.backup-public-home-20261126-465-    ]);
-routes/web.php.backup-public-home-20261126:466:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.backup-public-home-20261126:467:        'as' => 'admin.photo-studio.reject',
-routes/web.php.backup-public-home-20261126-468-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.backup-public-home-20261126-469-    ]);
-routes/web.php.backup-public-home-20261126-470-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.backup-public-home-20261126-471-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.backup-public-home-20261126-472-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.backup-public-home-20261126-473-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.backup-public-home-20261126-474-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.backup-public-home-20261126-475-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.backup-public-home-20261126-476-});
-routes/web.php.backup-public-home-20261126-477-
-routes/web.php.backup-public-home-20261126-478-//admin - laws
-routes/web.php.backup-public-home-20261126-479-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.bak-download-20261116-150141-323-
-routes/web.php.bak-download-20261116-150141-324-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.bak-download-20261116-150141-325-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.bak-download-20261116-150141-326-
-routes/web.php.bak-download-20261116-150141-327-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.bak-download-20261116-150141-328-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.bak-download-20261116-150141-329-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.bak-download-20261116-150141-330-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.bak-download-20261116-150141:331:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.bak-download-20261116-150141:332:        'as' => 'admin.photo-studio.create',
-routes/web.php.bak-download-20261116-150141-333-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.bak-download-20261116-150141-334-    ]);
-routes/web.php.bak-download-20261116-150141:335:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.bak-download-20261116-150141:336:        'as' => 'admin.photo-studio.preview',
-routes/web.php.bak-download-20261116-150141-337-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.bak-download-20261116-150141-338-    ]);
-routes/web.php.bak-download-20261116-150141:339:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.bak-download-20261116-150141:340:        'as' => 'admin.photo-studio.reject',
-routes/web.php.bak-download-20261116-150141-341-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.bak-download-20261116-150141-342-    ]);
-routes/web.php.bak-download-20261116-150141-343-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.bak-download-20261116-150141-344-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.bak-download-20261116-150141-345-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.bak-download-20261116-150141-346-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.bak-download-20261116-150141-347-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.bak-download-20261116-150141-348-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.bak-download-20261116-150141-349-});
-routes/web.php.bak-download-20261116-150141-350-
-routes/web.php.bak-download-20261116-150141-351-//admin - laws
-routes/web.php.bak-download-20261116-150141-352-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.before-document-search-20261118-094635-351-
-routes/web.php.before-document-search-20261118-094635-352-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.before-document-search-20261118-094635-353-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.before-document-search-20261118-094635-354-
-routes/web.php.before-document-search-20261118-094635-355-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.before-document-search-20261118-094635-356-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.before-document-search-20261118-094635-357-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.before-document-search-20261118-094635-358-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.before-document-search-20261118-094635:359:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.before-document-search-20261118-094635:360:        'as' => 'admin.photo-studio.create',
-routes/web.php.before-document-search-20261118-094635-361-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.before-document-search-20261118-094635-362-    ]);
-routes/web.php.before-document-search-20261118-094635:363:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.before-document-search-20261118-094635:364:        'as' => 'admin.photo-studio.preview',
-routes/web.php.before-document-search-20261118-094635-365-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.before-document-search-20261118-094635-366-    ]);
-routes/web.php.before-document-search-20261118-094635:367:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.before-document-search-20261118-094635:368:        'as' => 'admin.photo-studio.download',
-routes/web.php.before-document-search-20261118-094635-369-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.before-document-search-20261118-094635-370-    ]);
-routes/web.php.before-document-search-20261118-094635:371:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.before-document-search-20261118-094635:372:        'as' => 'admin.photo-studio.reject',
-routes/web.php.before-document-search-20261118-094635-373-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.before-document-search-20261118-094635-374-    ]);
-routes/web.php.before-document-search-20261118-094635-375-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.before-document-search-20261118-094635-376-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.before-document-search-20261118-094635-377-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.before-document-search-20261118-094635-378-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.before-document-search-20261118-094635-379-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.before-document-search-20261118-094635-380-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.before-document-search-20261118-094635-381-});
-routes/web.php.before-document-search-20261118-094635-382-
-routes/web.php.before-document-search-20261118-094635-383-//admin - laws
-routes/web.php.before-document-search-20261118-094635-384-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.backup_office_edit_20261205_184922-523-
-routes/web.php.backup_office_edit_20261205_184922-524-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.backup_office_edit_20261205_184922-525-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.backup_office_edit_20261205_184922-526-
-routes/web.php.backup_office_edit_20261205_184922-527-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.backup_office_edit_20261205_184922-528-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.backup_office_edit_20261205_184922-529-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.backup_office_edit_20261205_184922-530-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.backup_office_edit_20261205_184922:531:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.backup_office_edit_20261205_184922:532:        'as' => 'admin.photo-studio.create',
-routes/web.php.backup_office_edit_20261205_184922-533-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.backup_office_edit_20261205_184922-534-    ]);
-routes/web.php.backup_office_edit_20261205_184922:535:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.backup_office_edit_20261205_184922:536:        'as' => 'admin.photo-studio.preview',
-routes/web.php.backup_office_edit_20261205_184922-537-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.backup_office_edit_20261205_184922-538-    ]);
-routes/web.php.backup_office_edit_20261205_184922:539:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.backup_office_edit_20261205_184922:540:        'as' => 'admin.photo-studio.download',
-routes/web.php.backup_office_edit_20261205_184922-541-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.backup_office_edit_20261205_184922-542-    ]);
-routes/web.php.backup_office_edit_20261205_184922:543:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
-routes/web.php.backup_office_edit_20261205_184922:544:        'as' => 'admin.photo-studio.existing-download',
-routes/web.php.backup_office_edit_20261205_184922-545-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
-routes/web.php.backup_office_edit_20261205_184922-546-    ]);
-routes/web.php.backup_office_edit_20261205_184922:547:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.backup_office_edit_20261205_184922:548:        'as' => 'admin.photo-studio.reject',
-routes/web.php.backup_office_edit_20261205_184922-549-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.backup_office_edit_20261205_184922-550-    ]);
-routes/web.php.backup_office_edit_20261205_184922-551-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.backup_office_edit_20261205_184922-552-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.backup_office_edit_20261205_184922-553-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.backup_office_edit_20261205_184922-554-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.backup_office_edit_20261205_184922-555-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.backup_office_edit_20261205_184922-556-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.backup_office_edit_20261205_184922-557-});
-routes/web.php.backup_office_edit_20261205_184922-558-
-routes/web.php.backup_office_edit_20261205_184922-559-//admin - laws
-routes/web.php.backup_office_edit_20261205_184922-560-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.backup_contact_master_20261204_185248-489-
-routes/web.php.backup_contact_master_20261204_185248-490-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.backup_contact_master_20261204_185248-491-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.backup_contact_master_20261204_185248-492-
-routes/web.php.backup_contact_master_20261204_185248-493-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.backup_contact_master_20261204_185248-494-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.backup_contact_master_20261204_185248-495-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.backup_contact_master_20261204_185248-496-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.backup_contact_master_20261204_185248:497:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.backup_contact_master_20261204_185248:498:        'as' => 'admin.photo-studio.create',
-routes/web.php.backup_contact_master_20261204_185248-499-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.backup_contact_master_20261204_185248-500-    ]);
-routes/web.php.backup_contact_master_20261204_185248:501:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.backup_contact_master_20261204_185248:502:        'as' => 'admin.photo-studio.preview',
-routes/web.php.backup_contact_master_20261204_185248-503-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.backup_contact_master_20261204_185248-504-    ]);
-routes/web.php.backup_contact_master_20261204_185248:505:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.backup_contact_master_20261204_185248:506:        'as' => 'admin.photo-studio.download',
-routes/web.php.backup_contact_master_20261204_185248-507-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.backup_contact_master_20261204_185248-508-    ]);
-routes/web.php.backup_contact_master_20261204_185248:509:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
-routes/web.php.backup_contact_master_20261204_185248:510:        'as' => 'admin.photo-studio.existing-download',
-routes/web.php.backup_contact_master_20261204_185248-511-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
-routes/web.php.backup_contact_master_20261204_185248-512-    ]);
-routes/web.php.backup_contact_master_20261204_185248:513:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.backup_contact_master_20261204_185248:514:        'as' => 'admin.photo-studio.reject',
-routes/web.php.backup_contact_master_20261204_185248-515-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.backup_contact_master_20261204_185248-516-    ]);
-routes/web.php.backup_contact_master_20261204_185248-517-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.backup_contact_master_20261204_185248-518-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.backup_contact_master_20261204_185248-519-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.backup_contact_master_20261204_185248-520-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.backup_contact_master_20261204_185248-521-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.backup_contact_master_20261204_185248-522-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.backup_contact_master_20261204_185248-523-});
-routes/web.php.backup_contact_master_20261204_185248-524-
-routes/web.php.backup_contact_master_20261204_185248-525-//admin - laws
-routes/web.php.backup_contact_master_20261204_185248-526-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.bak-flash-control-20261117-345-
-routes/web.php.bak-flash-control-20261117-346-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.bak-flash-control-20261117-347-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.bak-flash-control-20261117-348-
-routes/web.php.bak-flash-control-20261117-349-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.bak-flash-control-20261117-350-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.bak-flash-control-20261117-351-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.bak-flash-control-20261117-352-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.bak-flash-control-20261117:353:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.bak-flash-control-20261117:354:        'as' => 'admin.photo-studio.create',
-routes/web.php.bak-flash-control-20261117-355-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.bak-flash-control-20261117-356-    ]);
-routes/web.php.bak-flash-control-20261117:357:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.bak-flash-control-20261117:358:        'as' => 'admin.photo-studio.preview',
-routes/web.php.bak-flash-control-20261117-359-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.bak-flash-control-20261117-360-    ]);
-routes/web.php.bak-flash-control-20261117:361:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.bak-flash-control-20261117:362:        'as' => 'admin.photo-studio.download',
-routes/web.php.bak-flash-control-20261117-363-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.bak-flash-control-20261117-364-    ]);
-routes/web.php.bak-flash-control-20261117:365:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.bak-flash-control-20261117:366:        'as' => 'admin.photo-studio.reject',
-routes/web.php.bak-flash-control-20261117-367-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.bak-flash-control-20261117-368-    ]);
-routes/web.php.bak-flash-control-20261117-369-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.bak-flash-control-20261117-370-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.bak-flash-control-20261117-371-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.bak-flash-control-20261117-372-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.bak-flash-control-20261117-373-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.bak-flash-control-20261117-374-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.bak-flash-control-20261117-375-});
-routes/web.php.bak-flash-control-20261117-376-
-routes/web.php.bak-flash-control-20261117-377-//admin - laws
-routes/web.php.bak-flash-control-20261117-378-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.bak-before-circular-email-otp-20261116-185939-323-
-routes/web.php.bak-before-circular-email-otp-20261116-185939-324-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.bak-before-circular-email-otp-20261116-185939-325-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.bak-before-circular-email-otp-20261116-185939-326-
-routes/web.php.bak-before-circular-email-otp-20261116-185939-327-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.bak-before-circular-email-otp-20261116-185939-328-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.bak-before-circular-email-otp-20261116-185939-329-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.bak-before-circular-email-otp-20261116-185939-330-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.bak-before-circular-email-otp-20261116-185939:331:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.bak-before-circular-email-otp-20261116-185939:332:        'as' => 'admin.photo-studio.create',
-routes/web.php.bak-before-circular-email-otp-20261116-185939-333-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.bak-before-circular-email-otp-20261116-185939-334-    ]);
-routes/web.php.bak-before-circular-email-otp-20261116-185939:335:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.bak-before-circular-email-otp-20261116-185939:336:        'as' => 'admin.photo-studio.preview',
-routes/web.php.bak-before-circular-email-otp-20261116-185939-337-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.bak-before-circular-email-otp-20261116-185939-338-    ]);
-routes/web.php.bak-before-circular-email-otp-20261116-185939:339:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.bak-before-circular-email-otp-20261116-185939:340:        'as' => 'admin.photo-studio.download',
-routes/web.php.bak-before-circular-email-otp-20261116-185939-341-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.bak-before-circular-email-otp-20261116-185939-342-    ]);
-routes/web.php.bak-before-circular-email-otp-20261116-185939:343:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.bak-before-circular-email-otp-20261116-185939:344:        'as' => 'admin.photo-studio.reject',
-routes/web.php.bak-before-circular-email-otp-20261116-185939-345-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.bak-before-circular-email-otp-20261116-185939-346-    ]);
-routes/web.php.bak-before-circular-email-otp-20261116-185939-347-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.bak-before-circular-email-otp-20261116-185939-348-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.bak-before-circular-email-otp-20261116-185939-349-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.bak-before-circular-email-otp-20261116-185939-350-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.bak-before-circular-email-otp-20261116-185939-351-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.bak-before-circular-email-otp-20261116-185939-352-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.bak-before-circular-email-otp-20261116-185939-353-});
-routes/web.php.bak-before-circular-email-otp-20261116-185939-354-
-routes/web.php.bak-before-circular-email-otp-20261116-185939-355-//admin - laws
-routes/web.php.bak-before-circular-email-otp-20261116-185939-356-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.bak-contact-bcc-20261117-335-
-routes/web.php.bak-contact-bcc-20261117-336-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.bak-contact-bcc-20261117-337-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.bak-contact-bcc-20261117-338-
-routes/web.php.bak-contact-bcc-20261117-339-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.bak-contact-bcc-20261117-340-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.bak-contact-bcc-20261117-341-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.bak-contact-bcc-20261117-342-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.bak-contact-bcc-20261117:343:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.bak-contact-bcc-20261117:344:        'as' => 'admin.photo-studio.create',
-routes/web.php.bak-contact-bcc-20261117-345-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.bak-contact-bcc-20261117-346-    ]);
-routes/web.php.bak-contact-bcc-20261117:347:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.bak-contact-bcc-20261117:348:        'as' => 'admin.photo-studio.preview',
-routes/web.php.bak-contact-bcc-20261117-349-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.bak-contact-bcc-20261117-350-    ]);
-routes/web.php.bak-contact-bcc-20261117:351:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.bak-contact-bcc-20261117:352:        'as' => 'admin.photo-studio.download',
-routes/web.php.bak-contact-bcc-20261117-353-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.bak-contact-bcc-20261117-354-    ]);
-routes/web.php.bak-contact-bcc-20261117:355:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.bak-contact-bcc-20261117:356:        'as' => 'admin.photo-studio.reject',
-routes/web.php.bak-contact-bcc-20261117-357-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.bak-contact-bcc-20261117-358-    ]);
-routes/web.php.bak-contact-bcc-20261117-359-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.bak-contact-bcc-20261117-360-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.bak-contact-bcc-20261117-361-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.bak-contact-bcc-20261117-362-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.bak-contact-bcc-20261117-363-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.bak-contact-bcc-20261117-364-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.bak-contact-bcc-20261117-365-});
-routes/web.php.bak-contact-bcc-20261117-366-
-routes/web.php.bak-contact-bcc-20261117-367-//admin - laws
-routes/web.php.bak-contact-bcc-20261117-368-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.backup_office_master_20261205_182506-513-
-routes/web.php.backup_office_master_20261205_182506-514-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.backup_office_master_20261205_182506-515-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.backup_office_master_20261205_182506-516-
-routes/web.php.backup_office_master_20261205_182506-517-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.backup_office_master_20261205_182506-518-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.backup_office_master_20261205_182506-519-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.backup_office_master_20261205_182506-520-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.backup_office_master_20261205_182506:521:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.backup_office_master_20261205_182506:522:        'as' => 'admin.photo-studio.create',
-routes/web.php.backup_office_master_20261205_182506-523-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.backup_office_master_20261205_182506-524-    ]);
-routes/web.php.backup_office_master_20261205_182506:525:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.backup_office_master_20261205_182506:526:        'as' => 'admin.photo-studio.preview',
-routes/web.php.backup_office_master_20261205_182506-527-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.backup_office_master_20261205_182506-528-    ]);
-routes/web.php.backup_office_master_20261205_182506:529:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.backup_office_master_20261205_182506:530:        'as' => 'admin.photo-studio.download',
-routes/web.php.backup_office_master_20261205_182506-531-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.backup_office_master_20261205_182506-532-    ]);
-routes/web.php.backup_office_master_20261205_182506:533:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
-routes/web.php.backup_office_master_20261205_182506:534:        'as' => 'admin.photo-studio.existing-download',
-routes/web.php.backup_office_master_20261205_182506-535-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
-routes/web.php.backup_office_master_20261205_182506-536-    ]);
-routes/web.php.backup_office_master_20261205_182506:537:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.backup_office_master_20261205_182506:538:        'as' => 'admin.photo-studio.reject',
-routes/web.php.backup_office_master_20261205_182506-539-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.backup_office_master_20261205_182506-540-    ]);
-routes/web.php.backup_office_master_20261205_182506-541-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.backup_office_master_20261205_182506-542-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.backup_office_master_20261205_182506-543-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.backup_office_master_20261205_182506-544-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.backup_office_master_20261205_182506-545-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.backup_office_master_20261205_182506-546-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.backup_office_master_20261205_182506-547-});
-routes/web.php.backup_office_master_20261205_182506-548-
-routes/web.php.backup_office_master_20261205_182506-549-//admin - laws
-routes/web.php.backup_office_master_20261205_182506-550-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.backup_type_20261205_185012-531-
-routes/web.php.backup_type_20261205_185012-532-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.backup_type_20261205_185012-533-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.backup_type_20261205_185012-534-
-routes/web.php.backup_type_20261205_185012-535-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.backup_type_20261205_185012-536-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.backup_type_20261205_185012-537-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.backup_type_20261205_185012-538-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.backup_type_20261205_185012:539:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.backup_type_20261205_185012:540:        'as' => 'admin.photo-studio.create',
-routes/web.php.backup_type_20261205_185012-541-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.backup_type_20261205_185012-542-    ]);
-routes/web.php.backup_type_20261205_185012:543:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.backup_type_20261205_185012:544:        'as' => 'admin.photo-studio.preview',
-routes/web.php.backup_type_20261205_185012-545-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.backup_type_20261205_185012-546-    ]);
-routes/web.php.backup_type_20261205_185012:547:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.backup_type_20261205_185012:548:        'as' => 'admin.photo-studio.download',
-routes/web.php.backup_type_20261205_185012-549-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.backup_type_20261205_185012-550-    ]);
-routes/web.php.backup_type_20261205_185012:551:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
-routes/web.php.backup_type_20261205_185012:552:        'as' => 'admin.photo-studio.existing-download',
-routes/web.php.backup_type_20261205_185012-553-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
-routes/web.php.backup_type_20261205_185012-554-    ]);
-routes/web.php.backup_type_20261205_185012:555:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.backup_type_20261205_185012:556:        'as' => 'admin.photo-studio.reject',
-routes/web.php.backup_type_20261205_185012-557-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.backup_type_20261205_185012-558-    ]);
-routes/web.php.backup_type_20261205_185012-559-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.backup_type_20261205_185012-560-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.backup_type_20261205_185012-561-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.backup_type_20261205_185012-562-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.backup_type_20261205_185012-563-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.backup_type_20261205_185012-564-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.backup_type_20261205_185012-565-});
-routes/web.php.backup_type_20261205_185012-566-
-routes/web.php.backup_type_20261205_185012-567-//admin - laws
-routes/web.php.backup_type_20261205_185012-568-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
---
-routes/web.php.backup-remove-appsheet-443-
-routes/web.php.backup-remove-appsheet-444-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-routes/web.php.backup-remove-appsheet-445-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-routes/web.php.backup-remove-appsheet-446-
-routes/web.php.backup-remove-appsheet-447-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-routes/web.php.backup-remove-appsheet-448-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-routes/web.php.backup-remove-appsheet-449-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-routes/web.php.backup-remove-appsheet-450-    // Internal AI Photo Studio (Staff and Office Chief)
-routes/web.php.backup-remove-appsheet:451:    Route::post('photo-studio/{type}/preview', [
-routes/web.php.backup-remove-appsheet:452:        'as' => 'admin.photo-studio.create',
-routes/web.php.backup-remove-appsheet-453-        'uses' => 'Admin\PhotoStudioController@createPreview'
-routes/web.php.backup-remove-appsheet-454-    ]);
-routes/web.php.backup-remove-appsheet:455:    Route::get('photo-studio/{type}/preview/{token}', [
-routes/web.php.backup-remove-appsheet:456:        'as' => 'admin.photo-studio.preview',
-routes/web.php.backup-remove-appsheet-457-        'uses' => 'Admin\PhotoStudioController@showPreview'
-routes/web.php.backup-remove-appsheet-458-    ]);
-routes/web.php.backup-remove-appsheet:459:    Route::get('photo-studio/{type}/download/{token}', [
-routes/web.php.backup-remove-appsheet:460:        'as' => 'admin.photo-studio.download',
-routes/web.php.backup-remove-appsheet-461-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
-routes/web.php.backup-remove-appsheet-462-    ]);
-routes/web.php.backup-remove-appsheet:463:    Route::post('photo-studio/{type}/reject', [
-routes/web.php.backup-remove-appsheet:464:        'as' => 'admin.photo-studio.reject',
-routes/web.php.backup-remove-appsheet-465-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
-routes/web.php.backup-remove-appsheet-466-    ]);
-routes/web.php.backup-remove-appsheet-467-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
-routes/web.php.backup-remove-appsheet-468-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
-routes/web.php.backup-remove-appsheet-469-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
-routes/web.php.backup-remove-appsheet-470-    Route::post('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.update', 'uses' => 'Admin\OfficeChiefController@editStaff'));
-routes/web.php.backup-remove-appsheet-471-    Route::post('office_chiefs/delete', array('as' => 'admin.office_chiefs.delete', 'uses' => 'Admin\OfficeChiefController@deleteStaff'));
-routes/web.php.backup-remove-appsheet-472-    Route::post('office_chiefs/change-status', array('as' => 'admin.office_chiefs.change.status', 'uses' => 'Admin\OfficeChiefController@changeStatus'));
-routes/web.php.backup-remove-appsheet-473-});
-routes/web.php.backup-remove-appsheet-474-
-routes/web.php.backup-remove-appsheet-475-//admin - laws
-routes/web.php.backup-remove-appsheet-476-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-===== CONTACT DIRECTORY MIDDLEWARE =====
-app/Http/Middleware/RestrictAdminRoles.php-41-                    'You are not authorized to manage legacy access controls.'
-app/Http/Middleware/RestrictAdminRoles.php-42-                );
-app/Http/Middleware/RestrictAdminRoles.php-43-            }
-app/Http/Middleware/RestrictAdminRoles.php-44-        }
-app/Http/Middleware/RestrictAdminRoles.php-45-
-app/Http/Middleware/RestrictAdminRoles.php:46:        // Dedicated Contact Directory Admin: allow Directory routes only.
-app/Http/Middleware/RestrictAdminRoles.php-47-        if ($roleId === 18) {
-app/Http/Middleware/RestrictAdminRoles.php-48-            $user = Auth::user();
-app/Http/Middleware/RestrictAdminRoles.php-49-
-app/Http/Middleware/RestrictAdminRoles.php-50-            abort_unless(
-app/Http/Middleware/RestrictAdminRoles.php-51-                (string) $user->is_active === '1' && $user->deleted_at === null,
-app/Http/Middleware/RestrictAdminRoles.php-52-                403,
-app/Http/Middleware/RestrictAdminRoles.php-53-                'This account is inactive.'
-app/Http/Middleware/RestrictAdminRoles.php-54-            );
-app/Http/Middleware/RestrictAdminRoles.php-55-
-app/Http/Middleware/RestrictAdminRoles.php-56-            $route = $request->route();
---
-app/Http/Middleware/RestrictAdminRoles.php-66-                || ($routeName && str_starts_with($routeName, 'admin.contact-directory.'))
-app/Http/Middleware/RestrictAdminRoles.php-67-            ) {
-app/Http/Middleware/RestrictAdminRoles.php-68-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php-69-            }
-app/Http/Middleware/RestrictAdminRoles.php-70-
-app/Http/Middleware/RestrictAdminRoles.php:71:            abort(403, 'Contact Directory Admin access is limited to Contact Directory.');
-app/Http/Middleware/RestrictAdminRoles.php-72-        }
-app/Http/Middleware/RestrictAdminRoles.php-73-
-app/Http/Middleware/RestrictAdminRoles.php-74-        // An appointed Directory Admin receives only Directory-specific access.
-app/Http/Middleware/RestrictAdminRoles.php-75-        $isDirectoryAdmin = DB::table('contact_directory_admins as cda')
-app/Http/Middleware/RestrictAdminRoles.php-76-            ->join('users as u', 'u.id', '=', 'cda.user_id')
-app/Http/Middleware/RestrictAdminRoles.php-77-            ->where('cda.user_id', Auth::id())
-app/Http/Middleware/RestrictAdminRoles.php-78-            ->where('cda.is_active', 1)
-app/Http/Middleware/RestrictAdminRoles.php-79-            ->where('u.is_active', '1')
-app/Http/Middleware/RestrictAdminRoles.php-80-            ->whereNull('u.deleted_at')
-app/Http/Middleware/RestrictAdminRoles.php-81-            ->exists();
---
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823-18-            $user
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823-19-            && (string) $user->is_active === '1'
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823-20-            && $user->deleted_at === null
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823-21-            && in_array((int) $user->user_type_id, [2, 18], true),
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823-22-            403,
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823:23:            'Only Super Admin and Contact Directory Admin can manage Office Master.'
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823-24-        );
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823-25-    }
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823-26-
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823-27-    public function index(Request $request)
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823-28-    {
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823-29-        $this->authorizeOfficeMaster();
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823-30-
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823-31-        $search = trim((string) $request->input('search', ''));
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823-32-
-app/Http/Controllers/Admin/ContactDirectoryOfficeMasterController.php.backup_20261205_184823-33-        $query = DB::table('contact_directory_offices as o')
---
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-12-    private function authorizeSuperAdmin(): void
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-13-    {
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-14-        abort_unless(
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-15-            Auth::check() && (int) Auth::user()->user_type_id === 2,
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-16-            403,
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php:17:            'Only Super Admin can appoint Contact Directory Admins.'
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-18-        );
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-19-    }
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-20-
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-21-    public function index()
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-22-    {
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-23-        $this->authorizeSuperAdmin();
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-24-
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-25-        $admins = DB::table('contact_directory_admins as cda')
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-26-            ->join('users as u', 'u.id', '=', 'cda.user_id')
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-27-            ->leftJoin('usertype as ut', 'ut.id', '=', 'u.user_type_id')
---
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-156-                'updated_at' => $now,
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-157-            ]);
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-158-        });
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-159-
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-160-        return redirect()->route('admin.contact-directory-admins.index')
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php:161:            ->with('message', 'Contact Directory Admin assignment processed.');
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-162-    }
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-163-
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-164-    public function revoke(Request $request, $id)
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-165-    {
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-166-        $this->authorizeSuperAdmin();
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-167-
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-168-        $validated = $request->validate([
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-169-            'remarks' => 'nullable|string|max:500',
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-170-        ]);
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-171-
---
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-203-                'updated_at' => $now,
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-204-            ]);
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-205-        });
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-206-
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-207-        return redirect()->route('admin.contact-directory-admins.index')
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php:208:            ->with('message', 'Contact Directory Admin access revoked.');
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-209-    }
-app/Http/Controllers/Admin/ContactDirectoryAdminController.php-210-}
+    "employee_assignment_count" => DB::table("employee_office_assignments")
+        ->whereNull("valid_to")
+        ->where("is_primary", 1)
+        ->count()
+]);
+'
+array:3 [
+  "active_admin_users" => Illuminate\Support\Collection^ {#7108
+    #items: array:166 [
+      0 => {#7104
+        +"id": 240
+        +"username": "w.gesuunit@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 4
+      }
+      1 => {#7109
+        +"id": 203
+        +"username": "ssdrp1@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 4
+      }
+      2 => {#7103
+        +"id": 180
+        +"username": "rtunit@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 4
+      }
+      3 => {#7102
+        +"id": 5
+        +"username": "frsmo_itahari@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 71
+      }
+      4 => {#7101
+        +"id": 6
+        +"username": "frsmo_surkhet@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 72
+      }
+      5 => {#7100
+        +"id": 8
+        +"username": "rd_ilam@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 74
+      }
+      6 => {#7099
+        +"id": 9
+        +"username": "rd_damak@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 75
+      }
+      7 => {#7098
+        +"id": 10
+        +"username": "rd_biratnagar@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 76
+      }
+      8 => {#7097
+        +"id": 11
+        +"username": "rd_dhankuta@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 77
+      }
+      9 => {#7096
+        +"id": 12
+        +"username": "rd_lahan@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 78
+      }
+      10 => {#7095
+        +"id": 13
+        +"username": "rd_tumlingtar@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 79
+      }
+      11 => {#7094
+        +"id": 14
+        +"username": "rd_janakpur@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 80
+      }
+      12 => {#7093
+        +"id": 15
+        +"username": "rd_chandranigahapur@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 81
+      }
+      13 => {#7092
+        +"id": 17
+        +"username": "rd_bharatpur@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 83
+      }
+      14 => {#7091
+        +"id": 18
+        +"username": "rd_charikot@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 84
+      }
+      15 => {#7090
+        +"id": 19
+        +"username": "rd_khurkot@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 85
+      }
+      16 => {#7089
+        +"id": 20
+        +"username": "rd_kathmandu@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 86
+      }
+      17 => {#7088
+        +"id": 22
+        +"username": "rd_lalitpur@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 88
+      }
+      18 => {#7087
+        +"id": 23
+        +"username": "rd_bhaktapur@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 89
+      }
+      19 => {#7086
+        +"id": 24
+        +"username": "rd_nuwakot@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 90
+      }
+      20 => {#7085
+        +"id": 25
+        +"username": "rd_damauli@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 91
+      }
+      21 => {#7084
+        +"id": 26
+        +"username": "rd_pokhara@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 92
+      }
+      22 => {#7083
+        +"id": 27
+        +"username": "rd_baglung@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 93
+      }
+      23 => {#7082
+        +"id": 28
+        +"username": "rd_palpa@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 94
+      }
+      24 => {#7081
+        +"id": 29
+        +"username": "rd_butwal@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 95
+      }
+      25 => {#7080
+        +"id": 30
+        +"username": "rd_shivapur@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 96
+      }
+      26 => {#7079
+        +"id": 31
+        +"username": "rd_pyuthan@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 97
+      }
+      27 => {#7078
+        +"id": 32
+        +"username": "rd_dang@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 98
+      }
+      28 => {#7077
+        +"id": 33
+        +"username": "rd_nepalgunj@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 99
+      }
+      29 => {#7076
+        +"id": 34
+        +"username": "rd_surkhet@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 100
+      }
+      30 => {#7075
+        +"id": 281
+        +"username": "rd_jumla@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 101
+      }
+      31 => {#7074
+        +"id": 35
+        +"username": "rd_khalanga@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 101
+      }
+      32 => {#7073
+        +"id": 36
+        +"username": "rd_chaurjahari@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 102
+      }
+      33 => {#7072
+        +"id": 37
+        +"username": "rd_mahendranagar@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 103
+      }
+      34 => {#7071
+        +"id": 38
+        +"username": "rd_doti@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 104
+      }
+      35 => {#7070
+        +"id": 39
+        +"username": "rd_sanphebagar@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 105
+      }
+      36 => {#7069
+        +"id": 40
+        +"username": "rd_baitadi@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 106
+      }
+      37 => {#7068
+        +"id": 41
+        +"username": "hed_itahari@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 113
+      }
+      38 => {#7067
+        +"id": 42
+        +"username": "hed_hetauda@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 114
+      }
+      39 => {#7066
+        +"id": 43
+        +"username": "hed_kathmandu@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 115
+      }
+      40 => {#7065
+        +"id": 44
+        +"username": "hed_pokhara@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 116
+      }
+      41 => {#7064
+        +"id": 45
+        +"username": "hed_butwal@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 117
+      }
+      42 => {#7063
+        +"id": 46
+        +"username": "hed_nepalgunj@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 118
+      }
+      43 => {#7062
+        +"id": 47
+        +"username": "hed_godawari@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 119
+      }
+      44 => {#7061
+        +"id": 48
+        +"username": "mo_phidim@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 120
+      }
+      45 => {#7060
+        +"id": 49
+        +"username": "mo_birtamod@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 121
+      }
+      46 => {#7059
+        +"id": 50
+        +"username": "mo_lahan@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 122
+      }
+      47 => {#7058
+        +"id": 51
+        +"username": "mo_janakpur@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 123
+      }
+      48 => {#7057
+        +"id": 52
+        +"username": "mo_bharatpur@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 124
+      }
+      49 => {#7056
+        +"id": 53
+        +"username": "mo_lalitpur@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 125
+      }
+      50 => {#7055
+        +"id": 249
+        +"username": "mo_nuwakot@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 125
+      }
+      51 => {#7054
+        +"id": 54
+        +"username": "mo_dumre@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 126
+      }
+      52 => {#7053
+        +"id": 55
+        +"username": "mo_dang@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 127
+      }
+      53 => {#7052
+        +"id": 56
+        +"username": "mo_surkhet@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 128
+      }
+      54 => {#7051
+        +"id": 57
+        +"username": "mtc@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 129
+      }
+      55 => {#7050
+        +"id": 58
+        +"username": "mo_budar@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 130
+      }
+      56 => {#7049
+        +"id": 59
+        +"username": "rd_harkapur@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 131
+      }
+      57 => {#7048
+        +"id": 67
+        +"username": "nshpd@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 134
+      }
+      58 => {#7047
+        +"id": 231
+        +"username": "pdadb@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 136
+      }
+      59 => {#7046
+        +"id": 68
+        +"username": "adb@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 136
+      }
+      60 => {#7045
+        +"id": 69
+        +"username": "midhille@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 137
+      }
+      61 => {#7044
+        +"id": 218
+        +"username": "pmhpd@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 138
+      }
+      62 => {#7043
+        +"id": 71
+        +"username": "phpd@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 139
+      }
+      63 => {#7042
+        +"id": 72
+        +"username": "dtrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 140
+      }
+      64 => {#7041
+        +"id": 73
+        +"username": "nmrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 142
+      }
+      65 => {#7040
+        +"id": 83
+        +"username": "bpwasn3@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 145
+      }
+      66 => {#7039
+        +"id": 292
+        +"username": "bs-dang@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 145
+      }
+      67 => {#7038
+        +"id": 87
+        +"username": "qrdc@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 147
+      }
+      68 => {#7037
+        +"id": 170
+        +"username": "pmhp_phidim@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 151
+      }
+      69 => {#7036
+        +"id": 185
+        +"username": "krrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 152
+      }
+      70 => {#7035
+        +"id": 313
+        +"username": "rbidroadp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 154
+      }
+      71 => {#7034
+        +"id": 117
+        +"username": "tripd@gmail.com"
+        +"user_type_id": 12
+        +"office_id": 163
+      }
+      72 => {#7033
+        +"id": 216
+        +"username": "ridp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 164
+      }
+      73 => {#7032
+        +"id": 118
+        +"username": "mabhpd@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 165
+      }
+      74 => {#7031
+        +"id": 147
+        +"username": "dorfcb@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 170
+      }
+      75 => {#7030
+        +"id": 154
+        +"username": "web.mbhpod@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 173
+      }
+      76 => {#7029
+        +"id": 302
+        +"username": "mbhpod@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 173
+      }
+      77 => {#7028
+        +"id": 155
+        +"username": "pmhpod@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 174
+      }
+      78 => {#7027
+        +"id": 157
+        +"username": "pmhp_dhulikhel@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 175
+      }
+      79 => {#7026
+        +"id": 284
+        +"username": "phpobirgunj@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 176
+      }
+      80 => {#7025
+        +"id": 159
+        +"username": "mprpwestern@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 177
+      }
+      81 => {#7024
+        +"id": 359
+        +"username": "bridgesectorktm@gmail.com"
+        +"user_type_id": 12
+        +"office_id": 178
+      }
+      82 => {#7023
+        +"id": 326
+        +"username": "bs-kathmandu@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 178
+      }
+      83 => {#7022
+        +"id": 161
+        +"username": "pmh.gorkha@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 179
+      }
+      84 => {#7021
+        +"id": 165
+        +"username": "shahidmargaroadproject@gmail.com"
+        +"user_type_id": 12
+        +"office_id": 180
+      }
+      85 => {#7020
+        +"id": 169
+        +"username": "khutiyadipayal@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 181
+      }
+      86 => {#7019
+        +"id": 172
+        +"username": "tspgulmi@gmail.com"
+        +"user_type_id": 12
+        +"office_id": 182
+      }
+      87 => {#7018
+        +"id": 303
+        +"username": "mbhpotamghas@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 182
+      }
+      88 => {#7017
+        +"id": 174
+        +"username": "phpokapilvastu@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 183
+      }
+      89 => {#7016
+        +"id": 179
+        +"username": "mbpom@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 185
+      }
+      90 => {#7015
+        +"id": 338
+        +"username": "raptihighway@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 187
+      }
+      91 => {#7014
+        +"id": 187
+        +"username": "kvrip@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 187
+      }
+      92 => {#7013
+        +"id": 265
+        +"username": "rp_bardibas@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 188
+      }
+      93 => {#7012
+        +"id": 342
+        +"username": "pkhsrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 188
+      }
+      94 => {#7011
+        +"id": 324
+        +"username": "bs-pokhara@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 190
+      }
+      95 => {#7010
+        +"id": 199
+        +"username": "nsrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 191
+      }
+      96 => {#7009
+        +"id": 204
+        +"username": "mbhpog@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 192
+      }
+      97 => {#7008
+        +"id": 207
+        +"username": "hed_janakpur@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 193
+      }
+      98 => {#7007
+        +"id": 280
+        +"username": "nbrp-east@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 194
+      }
+      99 => {#7118
+        +"id": 215
+        +"username": "gtmsrrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 196
+      }
+      100 => {#7119
+        +"id": 358
+        +"username": "srrproadproject@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 197
+      }
+      101 => {#6825
+        +"id": 293
+        +"username": "bs-surkhet@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 226
+      }
+      102 => {#7120
+        +"id": 258
+        +"username": "sdsbrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 227
+      }
+      103 => {#7121
+        +"id": 270
+        +"username": "mkgrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 229
+      }
+      104 => {#7122
+        +"id": 273
+        +"username": "gorkharoad@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 232
+      }
+      105 => {#7123
+        +"id": 272
+        +"username": "srrpn@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 233
+      }
+      106 => {#7124
+        +"id": 220
+        +"username": "maintb@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 234
+      }
+      107 => {#7125
+        +"id": 339
+        +"username": "nmrp-east@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 235
+      }
+      108 => {#7126
+        +"id": 278
+        +"username": "dgrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 237
+      }
+      109 => {#7127
+        +"id": 340
+        +"username": "kdprp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 238
+      }
+      110 => {#7128
+        +"id": 297
+        +"username": "phpdhangadhi@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 242
+      }
+      111 => {#7129
+        +"id": 287
+        +"username": "phpojanakpur@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 243
+      }
+      112 => {#7130
+        +"id": 289
+        +"username": "bimp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 244
+      }
+      113 => {#7131
+        +"id": 288
+        +"username": "bridgebranch@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 244
+      }
+      114 => {#7132
+        +"id": 290
+        +"username": "bs-dharan@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 245
+      }
+      115 => {#7133
+        +"id": 205
+        +"username": "mechb@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 246
+      }
+      116 => {#7134
+        +"id": 253
+        +"username": "mo_mulkot@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 247
+      }
+      117 => {#7135
+        +"id": 252
+        +"username": "mo_jumla@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 248
+      }
+      118 => {#7136
+        +"id": 4
+        +"username": "frsmo_kathmandu@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 249
+      }
+      119 => {#7137
+        +"id": 3
+        +"username": "frsmo_pokhara@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 250
+      }
+      120 => {#7138
+        +"id": 16
+        +"username": "rd_hetauda@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 251
+      }
+      121 => {#7139
+        +"id": 294
+        +"username": "mbhpohtd@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 252
+      }
+      122 => {#7140
+        +"id": 256
+        +"username": "rtrep@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 253
+      }
+      123 => {#7141
+        +"id": 296
+        +"username": "ntcp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 254
+      }
+      124 => {#7142
+        +"id": 337
+        +"username": "gcrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 255
+      }
+      125 => {#7143
+        +"id": 261
+        +"username": "jinstrep@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 255
+      }
+      126 => {#7144
+        +"id": 322
+        +"username": "ridp.ltj@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 256
+      }
+      127 => {#7145
+        +"id": 266
+        +"username": "bnsbt@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 257
+      }
+      128 => {#7146
+        +"id": 264
+        +"username": "brrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 258
+      }
+      129 => {#7147
+        +"id": 267
+        +"username": "gandak@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 259
+      }
+      130 => {#7148
+        +"id": 268
+        +"username": "bbbcklgt@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 260
+      }
+      131 => {#7149
+        +"id": 269
+        +"username": "sbdp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 261
+      }
+      132 => {#7150
+        +"id": 285
+        +"username": "phpoitahari@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 262
+      }
+      133 => {#7151
+        +"id": 298
+        +"username": "nbrp-west@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 263
+      }
+      134 => {#7152
+        +"id": 299
+        +"username": "kkrp-east@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 264
+      }
+      135 => {#7153
+        +"id": 300
+        +"username": "kkrp-west@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 265
+      }
+      136 => {#7154
+        +"id": 301
+        +"username": "mprp-east@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 267
+      }
+      137 => {#7155
+        +"id": 304
+        +"username": "mbhpos@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 268
+      }
+      138 => {#7156
+        +"id": 305
+        +"username": "mhhpparbat@gmail.com"
+        +"user_type_id": 12
+        +"office_id": 269
+      }
+      139 => {#7157
+        +"id": 306
+        +"username": "tamorcorridor@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 270
+      }
+      140 => {#7158
+        +"id": 307
+        +"username": "tcrp-sdo@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 271
+      }
+      141 => {#7159
+        +"id": 308
+        +"username": "nskrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 272
+      }
+      142 => {#7160
+        +"id": 309
+        +"username": "kcrp-bjk@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 273
+      }
+      143 => {#7161
+        +"id": 310
+        +"username": "kaligandakicorridor@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 274
+      }
+      144 => {#7162
+        +"id": 311
+        +"username": "bcrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 275
+      }
+      145 => {#7163
+        +"id": 312
+        +"username": "kcrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 276
+      }
+      146 => {#7164
+        +"id": 314
+        +"username": "birgunj6lane@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 277
+      }
+      147 => {#7165
+        +"id": 341
+        +"username": "bgcrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 278
+      }
+      148 => {#7166
+        +"id": 316
+        +"username": "dorshahidmarga@gmail.com"
+        +"user_type_id": 12
+        +"office_id": 279
+      }
+      149 => {#7167
+        +"id": 116
+        +"username": "ssdrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 280
+      }
+      150 => {#7168
+        +"id": 318
+        +"username": "klrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 281
+      }
+      151 => {#7169
+        +"id": 319
+        +"username": "gnrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 282
+      }
+      152 => {#7170
+        +"id": 177
+        +"username": "dbcrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 283
+      }
+      153 => {#7171
+        +"id": 321
+        +"username": "tcrp.ktm@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 284
+      }
+      154 => {#7172
+        +"id": 1
+        +"username": "mis@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 285
+      }
+      155 => {#7173
+        +"id": 329
+        +"username": "kvlrp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 286
+      }
+      156 => {#7174
+        +"id": 332
+        +"username": "kcrp-south@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 287
+      }
+      157 => {#7175
+        +"id": 333
+        +"username": "sbtp@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 288
+      }
+      158 => {#7176
+        +"id": 334
+        +"username": "kblrp-east@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 289
+      }
+      159 => {#7177
+        +"id": 335
+        +"username": "klrp-west@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 290
+      }
+      160 => {#7178
+        +"id": 336
+        +"username": "phponepalgunj@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 291
+      }
+      161 => {#7179
+        +"id": 221
+        +"username": "pmb@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 292
+      }
+      162 => {#7180
+        +"id": 350
+        +"username": "bs-dhi@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 293
+      }
+      163 => {#7181
+        +"id": 351
+        +"username": "kdpwest@dor.gov.np"
+        +"user_type_id": 12
+        +"office_id": 295
+      }
+      164 => {#7182
+        +"id": 353
+        +"username": "dcid2078@gmail.com"
+        +"user_type_id": 12
+        +"office_id": 297
+      }
+      165 => {#7183
+        +"id": 361
+        +"username": "departmentofroadsnepal@gmail.com"
+        +"user_type_id": 18
+        +"office_id": 4
+      }
+    ]
+    #escapeWhenCastingToString: false
+  }
+  "role12_office_summary" => Illuminate\Support\Collection^ {#6823
+    #items: array:152 [
+      0 => {#7186
+        +"office_id": 4
+        +"admin_users": 3
+      }
+      1 => {#7184
+        +"office_id": 71
+        +"admin_users": 1
+      }
+      2 => {#7188
+        +"office_id": 72
+        +"admin_users": 1
+      }
+      3 => {#7189
+        +"office_id": 74
+        +"admin_users": 1
+      }
+      4 => {#7190
+        +"office_id": 75
+        +"admin_users": 1
+      }
+      5 => {#7191
+        +"office_id": 76
+        +"admin_users": 1
+      }
+      6 => {#7192
+        +"office_id": 77
+        +"admin_users": 1
+      }
+      7 => {#7193
+        +"office_id": 78
+        +"admin_users": 1
+      }
+      8 => {#7194
+        +"office_id": 79
+        +"admin_users": 1
+      }
+      9 => {#7195
+        +"office_id": 80
+        +"admin_users": 1
+      }
+      10 => {#7196
+        +"office_id": 81
+        +"admin_users": 1
+      }
+      11 => {#7197
+        +"office_id": 83
+        +"admin_users": 1
+      }
+      12 => {#7198
+        +"office_id": 84
+        +"admin_users": 1
+      }
+      13 => {#7199
+        +"office_id": 85
+        +"admin_users": 1
+      }
+      14 => {#7200
+        +"office_id": 86
+        +"admin_users": 1
+      }
+      15 => {#7201
+        +"office_id": 88
+        +"admin_users": 1
+      }
+      16 => {#7202
+        +"office_id": 89
+        +"admin_users": 1
+      }
+      17 => {#7203
+        +"office_id": 90
+        +"admin_users": 1
+      }
+      18 => {#7204
+        +"office_id": 91
+        +"admin_users": 1
+      }
+      19 => {#7205
+        +"office_id": 92
+        +"admin_users": 1
+      }
+      20 => {#7206
+        +"office_id": 93
+        +"admin_users": 1
+      }
+      21 => {#7207
+        +"office_id": 94
+        +"admin_users": 1
+      }
+      22 => {#7208
+        +"office_id": 95
+        +"admin_users": 1
+      }
+      23 => {#7209
+        +"office_id": 96
+        +"admin_users": 1
+      }
+      24 => {#7210
+        +"office_id": 97
+        +"admin_users": 1
+      }
+      25 => {#7211
+        +"office_id": 98
+        +"admin_users": 1
+      }
+      26 => {#7212
+        +"office_id": 99
+        +"admin_users": 1
+      }
+      27 => {#7213
+        +"office_id": 100
+        +"admin_users": 1
+      }
+      28 => {#7214
+        +"office_id": 101
+        +"admin_users": 2
+      }
+      29 => {#7215
+        +"office_id": 102
+        +"admin_users": 1
+      }
+      30 => {#7216
+        +"office_id": 103
+        +"admin_users": 1
+      }
+      31 => {#7217
+        +"office_id": 104
+        +"admin_users": 1
+      }
+      32 => {#7218
+        +"office_id": 105
+        +"admin_users": 1
+      }
+      33 => {#7219
+        +"office_id": 106
+        +"admin_users": 1
+      }
+      34 => {#7220
+        +"office_id": 113
+        +"admin_users": 1
+      }
+      35 => {#7221
+        +"office_id": 114
+        +"admin_users": 1
+      }
+      36 => {#7222
+        +"office_id": 115
+        +"admin_users": 1
+      }
+      37 => {#7223
+        +"office_id": 116
+        +"admin_users": 1
+      }
+      38 => {#7224
+        +"office_id": 117
+        +"admin_users": 1
+      }
+      39 => {#7225
+        +"office_id": 118
+        +"admin_users": 1
+      }
+      40 => {#7226
+        +"office_id": 119
+        +"admin_users": 1
+      }
+      41 => {#7227
+        +"office_id": 120
+        +"admin_users": 1
+      }
+      42 => {#7228
+        +"office_id": 121
+        +"admin_users": 1
+      }
+      43 => {#7229
+        +"office_id": 122
+        +"admin_users": 1
+      }
+      44 => {#7230
+        +"office_id": 123
+        +"admin_users": 1
+      }
+      45 => {#7231
+        +"office_id": 124
+        +"admin_users": 1
+      }
+      46 => {#7232
+        +"office_id": 125
+        +"admin_users": 2
+      }
+      47 => {#7233
+        +"office_id": 126
+        +"admin_users": 1
+      }
+      48 => {#7234
+        +"office_id": 127
+        +"admin_users": 1
+      }
+      49 => {#7235
+        +"office_id": 128
+        +"admin_users": 1
+      }
+      50 => {#7236
+        +"office_id": 129
+        +"admin_users": 1
+      }
+      51 => {#7237
+        +"office_id": 130
+        +"admin_users": 1
+      }
+      52 => {#7238
+        +"office_id": 131
+        +"admin_users": 1
+      }
+      53 => {#7239
+        +"office_id": 134
+        +"admin_users": 1
+      }
+      54 => {#7240
+        +"office_id": 136
+        +"admin_users": 2
+      }
+      55 => {#7241
+        +"office_id": 137
+        +"admin_users": 1
+      }
+      56 => {#7242
+        +"office_id": 138
+        +"admin_users": 1
+      }
+      57 => {#7243
+        +"office_id": 139
+        +"admin_users": 1
+      }
+      58 => {#7244
+        +"office_id": 140
+        +"admin_users": 1
+      }
+      59 => {#7245
+        +"office_id": 142
+        +"admin_users": 1
+      }
+      60 => {#7246
+        +"office_id": 145
+        +"admin_users": 2
+      }
+      61 => {#7247
+        +"office_id": 147
+        +"admin_users": 1
+      }
+      62 => {#7248
+        +"office_id": 151
+        +"admin_users": 1
+      }
+      63 => {#7249
+        +"office_id": 152
+        +"admin_users": 1
+      }
+      64 => {#7250
+        +"office_id": 154
+        +"admin_users": 1
+      }
+      65 => {#7251
+        +"office_id": 163
+        +"admin_users": 1
+      }
+      66 => {#7252
+        +"office_id": 164
+        +"admin_users": 1
+      }
+      67 => {#7253
+        +"office_id": 165
+        +"admin_users": 1
+      }
+      68 => {#7254
+        +"office_id": 170
+        +"admin_users": 1
+      }
+      69 => {#7255
+        +"office_id": 173
+        +"admin_users": 2
+      }
+      70 => {#7256
+        +"office_id": 174
+        +"admin_users": 1
+      }
+      71 => {#7257
+        +"office_id": 175
+        +"admin_users": 1
+      }
+      72 => {#7258
+        +"office_id": 176
+        +"admin_users": 1
+      }
+      73 => {#7259
+        +"office_id": 177
+        +"admin_users": 1
+      }
+      74 => {#7260
+        +"office_id": 178
+        +"admin_users": 2
+      }
+      75 => {#7261
+        +"office_id": 179
+        +"admin_users": 1
+      }
+      76 => {#7262
+        +"office_id": 180
+        +"admin_users": 1
+      }
+      77 => {#7263
+        +"office_id": 181
+        +"admin_users": 1
+      }
+      78 => {#7264
+        +"office_id": 182
+        +"admin_users": 2
+      }
+      79 => {#7265
+        +"office_id": 183
+        +"admin_users": 1
+      }
+      80 => {#7266
+        +"office_id": 185
+        +"admin_users": 1
+      }
+      81 => {#7267
+        +"office_id": 187
+        +"admin_users": 2
+      }
+      82 => {#7268
+        +"office_id": 188
+        +"admin_users": 2
+      }
+      83 => {#7269
+        +"office_id": 190
+        +"admin_users": 1
+      }
+      84 => {#7270
+        +"office_id": 191
+        +"admin_users": 1
+      }
+      85 => {#7271
+        +"office_id": 192
+        +"admin_users": 1
+      }
+      86 => {#7272
+        +"office_id": 193
+        +"admin_users": 1
+      }
+      87 => {#7273
+        +"office_id": 194
+        +"admin_users": 1
+      }
+      88 => {#7274
+        +"office_id": 196
+        +"admin_users": 1
+      }
+      89 => {#7275
+        +"office_id": 197
+        +"admin_users": 1
+      }
+      90 => {#7276
+        +"office_id": 226
+        +"admin_users": 1
+      }
+      91 => {#7277
+        +"office_id": 227
+        +"admin_users": 1
+      }
+      92 => {#7278
+        +"office_id": 229
+        +"admin_users": 1
+      }
+      93 => {#7279
+        +"office_id": 232
+        +"admin_users": 1
+      }
+      94 => {#7280
+        +"office_id": 233
+        +"admin_users": 1
+      }
+      95 => {#7281
+        +"office_id": 234
+        +"admin_users": 1
+      }
+      96 => {#7282
+        +"office_id": 235
+        +"admin_users": 1
+      }
+      97 => {#7283
+        +"office_id": 237
+        +"admin_users": 1
+      }
+      98 => {#7284
+        +"office_id": 238
+        +"admin_users": 1
+      }
+      99 => {#7285
+        +"office_id": 242
+        +"admin_users": 1
+      }
+      100 => {#7286
+        +"office_id": 243
+        +"admin_users": 1
+      }
+      101 => {#7287
+        +"office_id": 244
+        +"admin_users": 2
+      }
+      102 => {#7288
+        +"office_id": 245
+        +"admin_users": 1
+      }
+      103 => {#7289
+        +"office_id": 246
+        +"admin_users": 1
+      }
+      104 => {#7290
+        +"office_id": 247
+        +"admin_users": 1
+      }
+      105 => {#7291
+        +"office_id": 248
+        +"admin_users": 1
+      }
+      106 => {#7292
+        +"office_id": 249
+        +"admin_users": 1
+      }
+      107 => {#7293
+        +"office_id": 250
+        +"admin_users": 1
+      }
+      108 => {#7294
+        +"office_id": 251
+        +"admin_users": 1
+      }
+      109 => {#7295
+        +"office_id": 252
+        +"admin_users": 1
+      }
+      110 => {#7296
+        +"office_id": 253
+        +"admin_users": 1
+      }
+      111 => {#7297
+        +"office_id": 254
+        +"admin_users": 1
+      }
+      112 => {#7298
+        +"office_id": 255
+        +"admin_users": 2
+      }
+      113 => {#7299
+        +"office_id": 256
+        +"admin_users": 1
+      }
+      114 => {#7300
+        +"office_id": 257
+        +"admin_users": 1
+      }
+      115 => {#7301
+        +"office_id": 258
+        +"admin_users": 1
+      }
+      116 => {#7302
+        +"office_id": 259
+        +"admin_users": 1
+      }
+      117 => {#7303
+        +"office_id": 260
+        +"admin_users": 1
+      }
+      118 => {#7304
+        +"office_id": 261
+        +"admin_users": 1
+      }
+      119 => {#7305
+        +"office_id": 262
+        +"admin_users": 1
+      }
+      120 => {#7306
+        +"office_id": 263
+        +"admin_users": 1
+      }
+      121 => {#7307
+        +"office_id": 264
+        +"admin_users": 1
+      }
+      122 => {#7308
+        +"office_id": 265
+        +"admin_users": 1
+      }
+      123 => {#7309
+        +"office_id": 267
+        +"admin_users": 1
+      }
+      124 => {#7310
+        +"office_id": 268
+        +"admin_users": 1
+      }
+      125 => {#7311
+        +"office_id": 269
+        +"admin_users": 1
+      }
+      126 => {#7312
+        +"office_id": 270
+        +"admin_users": 1
+      }
+      127 => {#7313
+        +"office_id": 271
+        +"admin_users": 1
+      }
+      128 => {#7314
+        +"office_id": 272
+        +"admin_users": 1
+      }
+      129 => {#7315
+        +"office_id": 273
+        +"admin_users": 1
+      }
+      130 => {#7316
+        +"office_id": 274
+        +"admin_users": 1
+      }
+      131 => {#7317
+        +"office_id": 275
+        +"admin_users": 1
+      }
+      132 => {#7318
+        +"office_id": 276
+        +"admin_users": 1
+      }
+      133 => {#7319
+        +"office_id": 277
+        +"admin_users": 1
+      }
+      134 => {#7320
+        +"office_id": 278
+        +"admin_users": 1
+      }
+      135 => {#7321
+        +"office_id": 279
+        +"admin_users": 1
+      }
+      136 => {#7322
+        +"office_id": 280
+        +"admin_users": 1
+      }
+      137 => {#7323
+        +"office_id": 281
+        +"admin_users": 1
+      }
+      138 => {#7324
+        +"office_id": 282
+        +"admin_users": 1
+      }
+      139 => {#7325
+        +"office_id": 283
+        +"admin_users": 1
+      }
+      140 => {#7326
+        +"office_id": 284
+        +"admin_users": 1
+      }
+      141 => {#7327
+        +"office_id": 285
+        +"admin_users": 1
+      }
+      142 => {#7328
+        +"office_id": 286
+        +"admin_users": 1
+      }
+      143 => {#7329
+        +"office_id": 287
+        +"admin_users": 1
+      }
+      144 => {#7330
+        +"office_id": 288
+        +"admin_users": 1
+      }
+      145 => {#7331
+        +"office_id": 289
+        +"admin_users": 1
+      }
+      146 => {#7332
+        +"office_id": 290
+        +"admin_users": 1
+      }
+      147 => {#7333
+        +"office_id": 291
+        +"admin_users": 1
+      }
+      148 => {#7334
+        +"office_id": 292
+        +"admin_users": 1
+      }
+      149 => {#7335
+        +"office_id": 293
+        +"admin_users": 1
+      }
+      150 => {#7336
+        +"office_id": 295
+        +"admin_users": 1
+      }
+      151 => {#7337
+        +"office_id": 297
+        +"admin_users": 1
+      }
+    ]
+    #escapeWhenCastingToString: false
+  }
+  "employee_assignment_count" => 242
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
 doradmin@dorweb:/var/www/dor$
