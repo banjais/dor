@@ -1,1647 +1,976 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
+echo "===== EMAIL HELPER IMPLEMENTATION ====="
+sed -n '55,180p' app/Helpers/Helper.php
+
+echo "===== LOGIN PAGE CONTROLLER ====="
+grep -R -n -B8 -A35 "function getLogin" app/Http/Controllers/Admin
+
+echo "===== LOGIN VIEW RETURN LOCATION ====="
+grep -R -n -B5 -A12 "users.login" app/Http/Controllers/Admin
+
+echo "===== ACTIVE ENGLISH OFFICE DROPDOWN DATA ====="
 php artisan tinker --execute='
-dump([
-    "active_admin_users" => DB::table("users")
-        ->where("is_active", "1")
-        ->whereNull("deleted_at")
-        ->whereIn("user_type_id", [12, 18])
-        ->select("id", "username", "user_type_id", "office_id")
-        ->orderBy("user_type_id")
-        ->orderBy("office_id")
-        ->get(),
-
-    "role12_office_summary" => DB::table("users")
-        ->where("is_active", "1")
-        ->whereNull("deleted_at")
-        ->where("user_type_id", 12)
-        ->select("office_id")
-        ->selectRaw("COUNT(*) AS admin_users")
-        ->groupBy("office_id")
-        ->orderBy("office_id")
-        ->get(),
-
-    "employee_assignment_count" => DB::table("employee_office_assignments")
-        ->whereNull("valid_to")
-        ->where("is_primary", 1)
+dump(
+    DB::table("office as o")
+        ->join("office_detail as od", "od.office_id", "=", "o.id")
+        ->where("od.language_id", 2)
+        ->where("o.is_active", "1")
+        ->where("o.is_deleted", "0")
+        ->orderBy("od.office_name")
+        ->get(["o.id", "od.office_name"])
         ->count()
-]);
+);
+dump(
+    DB::table("office as o")
+        ->join("office_detail as od", "od.office_id", "=", "o.id")
+        ->where("od.language_id", 2)
+        ->where("o.is_active", "1")
+        ->where("o.is_deleted", "0")
+        ->orderBy("od.office_name")
+        ->limit(8)
+        ->get(["o.id", "od.office_name"])
+);
 '
-array:3 [
-  "active_admin_users" => Illuminate\Support\Collection^ {#7108
-    #items: array:166 [
-      0 => {#7104
-        +"id": 240
-        +"username": "w.gesuunit@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 4
-      }
-      1 => {#7109
-        +"id": 203
-        +"username": "ssdrp1@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 4
-      }
-      2 => {#7103
-        +"id": 180
-        +"username": "rtunit@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 4
-      }
-      3 => {#7102
-        +"id": 5
-        +"username": "frsmo_itahari@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 71
-      }
-      4 => {#7101
-        +"id": 6
-        +"username": "frsmo_surkhet@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 72
-      }
-      5 => {#7100
-        +"id": 8
-        +"username": "rd_ilam@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 74
-      }
-      6 => {#7099
-        +"id": 9
-        +"username": "rd_damak@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 75
-      }
-      7 => {#7098
-        +"id": 10
-        +"username": "rd_biratnagar@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 76
-      }
-      8 => {#7097
-        +"id": 11
-        +"username": "rd_dhankuta@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 77
-      }
-      9 => {#7096
-        +"id": 12
-        +"username": "rd_lahan@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 78
-      }
-      10 => {#7095
-        +"id": 13
-        +"username": "rd_tumlingtar@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 79
-      }
-      11 => {#7094
-        +"id": 14
-        +"username": "rd_janakpur@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 80
-      }
-      12 => {#7093
-        +"id": 15
-        +"username": "rd_chandranigahapur@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 81
-      }
-      13 => {#7092
-        +"id": 17
-        +"username": "rd_bharatpur@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 83
-      }
-      14 => {#7091
-        +"id": 18
-        +"username": "rd_charikot@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 84
-      }
-      15 => {#7090
-        +"id": 19
-        +"username": "rd_khurkot@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 85
-      }
-      16 => {#7089
-        +"id": 20
-        +"username": "rd_kathmandu@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 86
-      }
-      17 => {#7088
-        +"id": 22
-        +"username": "rd_lalitpur@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 88
-      }
-      18 => {#7087
-        +"id": 23
-        +"username": "rd_bhaktapur@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 89
-      }
-      19 => {#7086
-        +"id": 24
-        +"username": "rd_nuwakot@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 90
-      }
-      20 => {#7085
-        +"id": 25
-        +"username": "rd_damauli@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 91
-      }
-      21 => {#7084
-        +"id": 26
-        +"username": "rd_pokhara@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 92
-      }
-      22 => {#7083
-        +"id": 27
-        +"username": "rd_baglung@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 93
-      }
-      23 => {#7082
-        +"id": 28
-        +"username": "rd_palpa@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 94
-      }
-      24 => {#7081
-        +"id": 29
-        +"username": "rd_butwal@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 95
-      }
-      25 => {#7080
-        +"id": 30
-        +"username": "rd_shivapur@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 96
-      }
-      26 => {#7079
-        +"id": 31
-        +"username": "rd_pyuthan@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 97
-      }
-      27 => {#7078
-        +"id": 32
-        +"username": "rd_dang@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 98
-      }
-      28 => {#7077
-        +"id": 33
-        +"username": "rd_nepalgunj@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 99
-      }
-      29 => {#7076
-        +"id": 34
-        +"username": "rd_surkhet@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 100
-      }
-      30 => {#7075
-        +"id": 281
-        +"username": "rd_jumla@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 101
-      }
-      31 => {#7074
-        +"id": 35
-        +"username": "rd_khalanga@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 101
-      }
-      32 => {#7073
-        +"id": 36
-        +"username": "rd_chaurjahari@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 102
-      }
-      33 => {#7072
-        +"id": 37
-        +"username": "rd_mahendranagar@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 103
-      }
-      34 => {#7071
-        +"id": 38
-        +"username": "rd_doti@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 104
-      }
-      35 => {#7070
-        +"id": 39
-        +"username": "rd_sanphebagar@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 105
-      }
-      36 => {#7069
-        +"id": 40
-        +"username": "rd_baitadi@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 106
-      }
-      37 => {#7068
-        +"id": 41
-        +"username": "hed_itahari@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 113
-      }
-      38 => {#7067
-        +"id": 42
-        +"username": "hed_hetauda@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 114
-      }
-      39 => {#7066
-        +"id": 43
-        +"username": "hed_kathmandu@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 115
-      }
-      40 => {#7065
-        +"id": 44
-        +"username": "hed_pokhara@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 116
-      }
-      41 => {#7064
-        +"id": 45
-        +"username": "hed_butwal@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 117
-      }
-      42 => {#7063
-        +"id": 46
-        +"username": "hed_nepalgunj@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 118
-      }
-      43 => {#7062
-        +"id": 47
-        +"username": "hed_godawari@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 119
-      }
-      44 => {#7061
-        +"id": 48
-        +"username": "mo_phidim@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 120
-      }
-      45 => {#7060
-        +"id": 49
-        +"username": "mo_birtamod@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 121
-      }
-      46 => {#7059
-        +"id": 50
-        +"username": "mo_lahan@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 122
-      }
-      47 => {#7058
-        +"id": 51
-        +"username": "mo_janakpur@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 123
-      }
-      48 => {#7057
-        +"id": 52
-        +"username": "mo_bharatpur@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 124
-      }
-      49 => {#7056
-        +"id": 53
-        +"username": "mo_lalitpur@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 125
-      }
-      50 => {#7055
-        +"id": 249
-        +"username": "mo_nuwakot@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 125
-      }
-      51 => {#7054
-        +"id": 54
-        +"username": "mo_dumre@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 126
-      }
-      52 => {#7053
-        +"id": 55
-        +"username": "mo_dang@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 127
-      }
-      53 => {#7052
-        +"id": 56
-        +"username": "mo_surkhet@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 128
-      }
-      54 => {#7051
-        +"id": 57
-        +"username": "mtc@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 129
-      }
-      55 => {#7050
-        +"id": 58
-        +"username": "mo_budar@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 130
-      }
-      56 => {#7049
-        +"id": 59
-        +"username": "rd_harkapur@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 131
-      }
-      57 => {#7048
-        +"id": 67
-        +"username": "nshpd@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 134
-      }
-      58 => {#7047
-        +"id": 231
-        +"username": "pdadb@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 136
-      }
-      59 => {#7046
-        +"id": 68
-        +"username": "adb@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 136
-      }
-      60 => {#7045
-        +"id": 69
-        +"username": "midhille@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 137
-      }
-      61 => {#7044
-        +"id": 218
-        +"username": "pmhpd@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 138
-      }
-      62 => {#7043
-        +"id": 71
-        +"username": "phpd@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 139
-      }
-      63 => {#7042
-        +"id": 72
-        +"username": "dtrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 140
-      }
-      64 => {#7041
-        +"id": 73
-        +"username": "nmrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 142
-      }
-      65 => {#7040
-        +"id": 83
-        +"username": "bpwasn3@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 145
-      }
-      66 => {#7039
-        +"id": 292
-        +"username": "bs-dang@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 145
-      }
-      67 => {#7038
-        +"id": 87
-        +"username": "qrdc@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 147
-      }
-      68 => {#7037
-        +"id": 170
-        +"username": "pmhp_phidim@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 151
-      }
-      69 => {#7036
-        +"id": 185
-        +"username": "krrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 152
-      }
-      70 => {#7035
-        +"id": 313
-        +"username": "rbidroadp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 154
-      }
-      71 => {#7034
-        +"id": 117
-        +"username": "tripd@gmail.com"
-        +"user_type_id": 12
-        +"office_id": 163
-      }
-      72 => {#7033
-        +"id": 216
-        +"username": "ridp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 164
-      }
-      73 => {#7032
-        +"id": 118
-        +"username": "mabhpd@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 165
-      }
-      74 => {#7031
-        +"id": 147
-        +"username": "dorfcb@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 170
-      }
-      75 => {#7030
-        +"id": 154
-        +"username": "web.mbhpod@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 173
-      }
-      76 => {#7029
-        +"id": 302
-        +"username": "mbhpod@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 173
-      }
-      77 => {#7028
-        +"id": 155
-        +"username": "pmhpod@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 174
-      }
-      78 => {#7027
-        +"id": 157
-        +"username": "pmhp_dhulikhel@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 175
-      }
-      79 => {#7026
-        +"id": 284
-        +"username": "phpobirgunj@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 176
-      }
-      80 => {#7025
-        +"id": 159
-        +"username": "mprpwestern@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 177
-      }
-      81 => {#7024
-        +"id": 359
-        +"username": "bridgesectorktm@gmail.com"
-        +"user_type_id": 12
-        +"office_id": 178
-      }
-      82 => {#7023
-        +"id": 326
-        +"username": "bs-kathmandu@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 178
-      }
-      83 => {#7022
-        +"id": 161
-        +"username": "pmh.gorkha@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 179
-      }
-      84 => {#7021
-        +"id": 165
-        +"username": "shahidmargaroadproject@gmail.com"
-        +"user_type_id": 12
-        +"office_id": 180
-      }
-      85 => {#7020
-        +"id": 169
-        +"username": "khutiyadipayal@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 181
-      }
-      86 => {#7019
-        +"id": 172
-        +"username": "tspgulmi@gmail.com"
-        +"user_type_id": 12
-        +"office_id": 182
-      }
-      87 => {#7018
-        +"id": 303
-        +"username": "mbhpotamghas@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 182
-      }
-      88 => {#7017
-        +"id": 174
-        +"username": "phpokapilvastu@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 183
-      }
-      89 => {#7016
-        +"id": 179
-        +"username": "mbpom@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 185
-      }
-      90 => {#7015
-        +"id": 338
-        +"username": "raptihighway@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 187
-      }
-      91 => {#7014
-        +"id": 187
-        +"username": "kvrip@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 187
-      }
-      92 => {#7013
-        +"id": 265
-        +"username": "rp_bardibas@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 188
-      }
-      93 => {#7012
-        +"id": 342
-        +"username": "pkhsrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 188
-      }
-      94 => {#7011
-        +"id": 324
-        +"username": "bs-pokhara@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 190
-      }
-      95 => {#7010
-        +"id": 199
-        +"username": "nsrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 191
-      }
-      96 => {#7009
-        +"id": 204
-        +"username": "mbhpog@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 192
-      }
-      97 => {#7008
-        +"id": 207
-        +"username": "hed_janakpur@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 193
-      }
-      98 => {#7007
-        +"id": 280
-        +"username": "nbrp-east@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 194
-      }
-      99 => {#7118
-        +"id": 215
-        +"username": "gtmsrrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 196
-      }
-      100 => {#7119
-        +"id": 358
-        +"username": "srrproadproject@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 197
-      }
-      101 => {#6825
-        +"id": 293
-        +"username": "bs-surkhet@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 226
-      }
-      102 => {#7120
-        +"id": 258
-        +"username": "sdsbrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 227
-      }
-      103 => {#7121
-        +"id": 270
-        +"username": "mkgrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 229
-      }
-      104 => {#7122
-        +"id": 273
-        +"username": "gorkharoad@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 232
-      }
-      105 => {#7123
-        +"id": 272
-        +"username": "srrpn@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 233
-      }
-      106 => {#7124
-        +"id": 220
-        +"username": "maintb@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 234
-      }
-      107 => {#7125
-        +"id": 339
-        +"username": "nmrp-east@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 235
-      }
-      108 => {#7126
-        +"id": 278
-        +"username": "dgrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 237
-      }
-      109 => {#7127
-        +"id": 340
-        +"username": "kdprp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 238
-      }
-      110 => {#7128
-        +"id": 297
-        +"username": "phpdhangadhi@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 242
-      }
-      111 => {#7129
-        +"id": 287
-        +"username": "phpojanakpur@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 243
-      }
-      112 => {#7130
-        +"id": 289
-        +"username": "bimp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 244
-      }
-      113 => {#7131
-        +"id": 288
-        +"username": "bridgebranch@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 244
-      }
-      114 => {#7132
-        +"id": 290
-        +"username": "bs-dharan@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 245
-      }
-      115 => {#7133
-        +"id": 205
-        +"username": "mechb@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 246
-      }
-      116 => {#7134
-        +"id": 253
-        +"username": "mo_mulkot@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 247
-      }
-      117 => {#7135
-        +"id": 252
-        +"username": "mo_jumla@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 248
-      }
-      118 => {#7136
-        +"id": 4
-        +"username": "frsmo_kathmandu@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 249
-      }
-      119 => {#7137
-        +"id": 3
-        +"username": "frsmo_pokhara@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 250
-      }
-      120 => {#7138
-        +"id": 16
-        +"username": "rd_hetauda@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 251
-      }
-      121 => {#7139
-        +"id": 294
-        +"username": "mbhpohtd@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 252
-      }
-      122 => {#7140
-        +"id": 256
-        +"username": "rtrep@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 253
-      }
-      123 => {#7141
-        +"id": 296
-        +"username": "ntcp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 254
-      }
-      124 => {#7142
-        +"id": 337
-        +"username": "gcrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 255
-      }
-      125 => {#7143
-        +"id": 261
-        +"username": "jinstrep@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 255
-      }
-      126 => {#7144
-        +"id": 322
-        +"username": "ridp.ltj@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 256
-      }
-      127 => {#7145
-        +"id": 266
-        +"username": "bnsbt@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 257
-      }
-      128 => {#7146
-        +"id": 264
-        +"username": "brrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 258
-      }
-      129 => {#7147
-        +"id": 267
-        +"username": "gandak@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 259
-      }
-      130 => {#7148
-        +"id": 268
-        +"username": "bbbcklgt@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 260
-      }
-      131 => {#7149
-        +"id": 269
-        +"username": "sbdp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 261
-      }
-      132 => {#7150
-        +"id": 285
-        +"username": "phpoitahari@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 262
-      }
-      133 => {#7151
-        +"id": 298
-        +"username": "nbrp-west@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 263
-      }
-      134 => {#7152
-        +"id": 299
-        +"username": "kkrp-east@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 264
-      }
-      135 => {#7153
-        +"id": 300
-        +"username": "kkrp-west@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 265
-      }
-      136 => {#7154
-        +"id": 301
-        +"username": "mprp-east@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 267
-      }
-      137 => {#7155
-        +"id": 304
-        +"username": "mbhpos@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 268
-      }
-      138 => {#7156
-        +"id": 305
-        +"username": "mhhpparbat@gmail.com"
-        +"user_type_id": 12
-        +"office_id": 269
-      }
-      139 => {#7157
-        +"id": 306
-        +"username": "tamorcorridor@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 270
-      }
-      140 => {#7158
-        +"id": 307
-        +"username": "tcrp-sdo@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 271
-      }
-      141 => {#7159
-        +"id": 308
-        +"username": "nskrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 272
-      }
-      142 => {#7160
-        +"id": 309
-        +"username": "kcrp-bjk@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 273
-      }
-      143 => {#7161
-        +"id": 310
-        +"username": "kaligandakicorridor@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 274
-      }
-      144 => {#7162
-        +"id": 311
-        +"username": "bcrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 275
-      }
-      145 => {#7163
-        +"id": 312
-        +"username": "kcrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 276
-      }
-      146 => {#7164
-        +"id": 314
-        +"username": "birgunj6lane@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 277
-      }
-      147 => {#7165
-        +"id": 341
-        +"username": "bgcrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 278
-      }
-      148 => {#7166
-        +"id": 316
-        +"username": "dorshahidmarga@gmail.com"
-        +"user_type_id": 12
-        +"office_id": 279
-      }
-      149 => {#7167
-        +"id": 116
-        +"username": "ssdrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 280
-      }
-      150 => {#7168
-        +"id": 318
-        +"username": "klrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 281
-      }
-      151 => {#7169
-        +"id": 319
-        +"username": "gnrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 282
-      }
-      152 => {#7170
-        +"id": 177
-        +"username": "dbcrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 283
-      }
-      153 => {#7171
-        +"id": 321
-        +"username": "tcrp.ktm@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 284
-      }
-      154 => {#7172
-        +"id": 1
-        +"username": "mis@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 285
-      }
-      155 => {#7173
-        +"id": 329
-        +"username": "kvlrp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 286
-      }
-      156 => {#7174
-        +"id": 332
-        +"username": "kcrp-south@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 287
-      }
-      157 => {#7175
-        +"id": 333
-        +"username": "sbtp@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 288
-      }
-      158 => {#7176
-        +"id": 334
-        +"username": "kblrp-east@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 289
-      }
-      159 => {#7177
-        +"id": 335
-        +"username": "klrp-west@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 290
-      }
-      160 => {#7178
-        +"id": 336
-        +"username": "phponepalgunj@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 291
-      }
-      161 => {#7179
-        +"id": 221
-        +"username": "pmb@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 292
-      }
-      162 => {#7180
-        +"id": 350
-        +"username": "bs-dhi@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 293
-      }
-      163 => {#7181
-        +"id": 351
-        +"username": "kdpwest@dor.gov.np"
-        +"user_type_id": 12
-        +"office_id": 295
-      }
-      164 => {#7182
-        +"id": 353
-        +"username": "dcid2078@gmail.com"
-        +"user_type_id": 12
-        +"office_id": 297
-      }
-      165 => {#7183
-        +"id": 361
-        +"username": "departmentofroadsnepal@gmail.com"
-        +"user_type_id": 18
-        +"office_id": 4
-      }
-    ]
-    #escapeWhenCastingToString: false
-  }
-  "role12_office_summary" => Illuminate\Support\Collection^ {#6823
-    #items: array:152 [
-      0 => {#7186
-        +"office_id": 4
-        +"admin_users": 3
-      }
-      1 => {#7184
-        +"office_id": 71
-        +"admin_users": 1
-      }
-      2 => {#7188
-        +"office_id": 72
-        +"admin_users": 1
-      }
-      3 => {#7189
-        +"office_id": 74
-        +"admin_users": 1
-      }
-      4 => {#7190
-        +"office_id": 75
-        +"admin_users": 1
-      }
-      5 => {#7191
-        +"office_id": 76
-        +"admin_users": 1
-      }
-      6 => {#7192
-        +"office_id": 77
-        +"admin_users": 1
-      }
-      7 => {#7193
-        +"office_id": 78
-        +"admin_users": 1
-      }
-      8 => {#7194
-        +"office_id": 79
-        +"admin_users": 1
-      }
-      9 => {#7195
-        +"office_id": 80
-        +"admin_users": 1
-      }
-      10 => {#7196
-        +"office_id": 81
-        +"admin_users": 1
-      }
-      11 => {#7197
-        +"office_id": 83
-        +"admin_users": 1
-      }
-      12 => {#7198
-        +"office_id": 84
-        +"admin_users": 1
-      }
-      13 => {#7199
-        +"office_id": 85
-        +"admin_users": 1
-      }
-      14 => {#7200
-        +"office_id": 86
-        +"admin_users": 1
-      }
-      15 => {#7201
-        +"office_id": 88
-        +"admin_users": 1
-      }
-      16 => {#7202
-        +"office_id": 89
-        +"admin_users": 1
-      }
-      17 => {#7203
-        +"office_id": 90
-        +"admin_users": 1
-      }
-      18 => {#7204
-        +"office_id": 91
-        +"admin_users": 1
-      }
-      19 => {#7205
-        +"office_id": 92
-        +"admin_users": 1
-      }
-      20 => {#7206
-        +"office_id": 93
-        +"admin_users": 1
-      }
-      21 => {#7207
-        +"office_id": 94
-        +"admin_users": 1
-      }
-      22 => {#7208
-        +"office_id": 95
-        +"admin_users": 1
-      }
-      23 => {#7209
-        +"office_id": 96
-        +"admin_users": 1
-      }
-      24 => {#7210
-        +"office_id": 97
-        +"admin_users": 1
-      }
-      25 => {#7211
-        +"office_id": 98
-        +"admin_users": 1
-      }
-      26 => {#7212
-        +"office_id": 99
-        +"admin_users": 1
-      }
-      27 => {#7213
-        +"office_id": 100
-        +"admin_users": 1
-      }
-      28 => {#7214
-        +"office_id": 101
-        +"admin_users": 2
-      }
-      29 => {#7215
-        +"office_id": 102
-        +"admin_users": 1
-      }
-      30 => {#7216
-        +"office_id": 103
-        +"admin_users": 1
-      }
-      31 => {#7217
-        +"office_id": 104
-        +"admin_users": 1
-      }
-      32 => {#7218
-        +"office_id": 105
-        +"admin_users": 1
-      }
-      33 => {#7219
-        +"office_id": 106
-        +"admin_users": 1
-      }
-      34 => {#7220
-        +"office_id": 113
-        +"admin_users": 1
-      }
-      35 => {#7221
-        +"office_id": 114
-        +"admin_users": 1
-      }
-      36 => {#7222
-        +"office_id": 115
-        +"admin_users": 1
-      }
-      37 => {#7223
-        +"office_id": 116
-        +"admin_users": 1
-      }
-      38 => {#7224
-        +"office_id": 117
-        +"admin_users": 1
-      }
-      39 => {#7225
-        +"office_id": 118
-        +"admin_users": 1
-      }
-      40 => {#7226
-        +"office_id": 119
-        +"admin_users": 1
-      }
-      41 => {#7227
-        +"office_id": 120
-        +"admin_users": 1
-      }
-      42 => {#7228
-        +"office_id": 121
-        +"admin_users": 1
-      }
-      43 => {#7229
-        +"office_id": 122
-        +"admin_users": 1
-      }
-      44 => {#7230
-        +"office_id": 123
-        +"admin_users": 1
-      }
-      45 => {#7231
-        +"office_id": 124
-        +"admin_users": 1
-      }
-      46 => {#7232
-        +"office_id": 125
-        +"admin_users": 2
-      }
-      47 => {#7233
-        +"office_id": 126
-        +"admin_users": 1
-      }
-      48 => {#7234
-        +"office_id": 127
-        +"admin_users": 1
-      }
-      49 => {#7235
-        +"office_id": 128
-        +"admin_users": 1
-      }
-      50 => {#7236
-        +"office_id": 129
-        +"admin_users": 1
-      }
-      51 => {#7237
-        +"office_id": 130
-        +"admin_users": 1
-      }
-      52 => {#7238
-        +"office_id": 131
-        +"admin_users": 1
-      }
-      53 => {#7239
-        +"office_id": 134
-        +"admin_users": 1
-      }
-      54 => {#7240
-        +"office_id": 136
-        +"admin_users": 2
-      }
-      55 => {#7241
-        +"office_id": 137
-        +"admin_users": 1
-      }
-      56 => {#7242
-        +"office_id": 138
-        +"admin_users": 1
-      }
-      57 => {#7243
-        +"office_id": 139
-        +"admin_users": 1
-      }
-      58 => {#7244
-        +"office_id": 140
-        +"admin_users": 1
-      }
-      59 => {#7245
-        +"office_id": 142
-        +"admin_users": 1
-      }
-      60 => {#7246
-        +"office_id": 145
-        +"admin_users": 2
-      }
-      61 => {#7247
-        +"office_id": 147
-        +"admin_users": 1
-      }
-      62 => {#7248
-        +"office_id": 151
-        +"admin_users": 1
-      }
-      63 => {#7249
-        +"office_id": 152
-        +"admin_users": 1
-      }
-      64 => {#7250
-        +"office_id": 154
-        +"admin_users": 1
-      }
-      65 => {#7251
-        +"office_id": 163
-        +"admin_users": 1
-      }
-      66 => {#7252
-        +"office_id": 164
-        +"admin_users": 1
-      }
-      67 => {#7253
-        +"office_id": 165
-        +"admin_users": 1
-      }
-      68 => {#7254
-        +"office_id": 170
-        +"admin_users": 1
-      }
-      69 => {#7255
-        +"office_id": 173
-        +"admin_users": 2
-      }
-      70 => {#7256
-        +"office_id": 174
-        +"admin_users": 1
-      }
-      71 => {#7257
-        +"office_id": 175
-        +"admin_users": 1
-      }
-      72 => {#7258
-        +"office_id": 176
-        +"admin_users": 1
-      }
-      73 => {#7259
-        +"office_id": 177
-        +"admin_users": 1
-      }
-      74 => {#7260
-        +"office_id": 178
-        +"admin_users": 2
-      }
-      75 => {#7261
-        +"office_id": 179
-        +"admin_users": 1
-      }
-      76 => {#7262
-        +"office_id": 180
-        +"admin_users": 1
-      }
-      77 => {#7263
-        +"office_id": 181
-        +"admin_users": 1
-      }
-      78 => {#7264
-        +"office_id": 182
-        +"admin_users": 2
-      }
-      79 => {#7265
-        +"office_id": 183
-        +"admin_users": 1
-      }
-      80 => {#7266
-        +"office_id": 185
-        +"admin_users": 1
-      }
-      81 => {#7267
-        +"office_id": 187
-        +"admin_users": 2
-      }
-      82 => {#7268
-        +"office_id": 188
-        +"admin_users": 2
-      }
-      83 => {#7269
-        +"office_id": 190
-        +"admin_users": 1
-      }
-      84 => {#7270
-        +"office_id": 191
-        +"admin_users": 1
-      }
-      85 => {#7271
-        +"office_id": 192
-        +"admin_users": 1
-      }
-      86 => {#7272
-        +"office_id": 193
-        +"admin_users": 1
-      }
-      87 => {#7273
-        +"office_id": 194
-        +"admin_users": 1
-      }
-      88 => {#7274
-        +"office_id": 196
-        +"admin_users": 1
-      }
-      89 => {#7275
-        +"office_id": 197
-        +"admin_users": 1
-      }
-      90 => {#7276
-        +"office_id": 226
-        +"admin_users": 1
-      }
-      91 => {#7277
-        +"office_id": 227
-        +"admin_users": 1
-      }
-      92 => {#7278
-        +"office_id": 229
-        +"admin_users": 1
-      }
-      93 => {#7279
-        +"office_id": 232
-        +"admin_users": 1
-      }
-      94 => {#7280
-        +"office_id": 233
-        +"admin_users": 1
-      }
-      95 => {#7281
-        +"office_id": 234
-        +"admin_users": 1
-      }
-      96 => {#7282
-        +"office_id": 235
-        +"admin_users": 1
-      }
-      97 => {#7283
-        +"office_id": 237
-        +"admin_users": 1
-      }
-      98 => {#7284
-        +"office_id": 238
-        +"admin_users": 1
-      }
-      99 => {#7285
-        +"office_id": 242
-        +"admin_users": 1
-      }
-      100 => {#7286
-        +"office_id": 243
-        +"admin_users": 1
-      }
-      101 => {#7287
-        +"office_id": 244
-        +"admin_users": 2
-      }
-      102 => {#7288
-        +"office_id": 245
-        +"admin_users": 1
-      }
-      103 => {#7289
-        +"office_id": 246
-        +"admin_users": 1
-      }
-      104 => {#7290
-        +"office_id": 247
-        +"admin_users": 1
-      }
-      105 => {#7291
-        +"office_id": 248
-        +"admin_users": 1
-      }
-      106 => {#7292
-        +"office_id": 249
-        +"admin_users": 1
-      }
-      107 => {#7293
-        +"office_id": 250
-        +"admin_users": 1
-      }
-      108 => {#7294
-        +"office_id": 251
-        +"admin_users": 1
-      }
-      109 => {#7295
-        +"office_id": 252
-        +"admin_users": 1
-      }
-      110 => {#7296
-        +"office_id": 253
-        +"admin_users": 1
-      }
-      111 => {#7297
-        +"office_id": 254
-        +"admin_users": 1
-      }
-      112 => {#7298
-        +"office_id": 255
-        +"admin_users": 2
-      }
-      113 => {#7299
-        +"office_id": 256
-        +"admin_users": 1
-      }
-      114 => {#7300
-        +"office_id": 257
-        +"admin_users": 1
-      }
-      115 => {#7301
-        +"office_id": 258
-        +"admin_users": 1
-      }
-      116 => {#7302
-        +"office_id": 259
-        +"admin_users": 1
-      }
-      117 => {#7303
-        +"office_id": 260
-        +"admin_users": 1
-      }
-      118 => {#7304
-        +"office_id": 261
-        +"admin_users": 1
-      }
-      119 => {#7305
-        +"office_id": 262
-        +"admin_users": 1
-      }
-      120 => {#7306
-        +"office_id": 263
-        +"admin_users": 1
-      }
-      121 => {#7307
-        +"office_id": 264
-        +"admin_users": 1
-      }
-      122 => {#7308
-        +"office_id": 265
-        +"admin_users": 1
-      }
-      123 => {#7309
-        +"office_id": 267
-        +"admin_users": 1
-      }
-      124 => {#7310
-        +"office_id": 268
-        +"admin_users": 1
-      }
-      125 => {#7311
-        +"office_id": 269
-        +"admin_users": 1
-      }
-      126 => {#7312
-        +"office_id": 270
-        +"admin_users": 1
-      }
-      127 => {#7313
-        +"office_id": 271
-        +"admin_users": 1
-      }
-      128 => {#7314
-        +"office_id": 272
-        +"admin_users": 1
-      }
-      129 => {#7315
-        +"office_id": 273
-        +"admin_users": 1
-      }
-      130 => {#7316
-        +"office_id": 274
-        +"admin_users": 1
-      }
-      131 => {#7317
-        +"office_id": 275
-        +"admin_users": 1
-      }
-      132 => {#7318
-        +"office_id": 276
-        +"admin_users": 1
-      }
-      133 => {#7319
-        +"office_id": 277
-        +"admin_users": 1
-      }
-      134 => {#7320
-        +"office_id": 278
-        +"admin_users": 1
-      }
-      135 => {#7321
-        +"office_id": 279
-        +"admin_users": 1
-      }
-      136 => {#7322
-        +"office_id": 280
-        +"admin_users": 1
-      }
-      137 => {#7323
-        +"office_id": 281
-        +"admin_users": 1
-      }
-      138 => {#7324
-        +"office_id": 282
-        +"admin_users": 1
-      }
-      139 => {#7325
-        +"office_id": 283
-        +"admin_users": 1
-      }
-      140 => {#7326
-        +"office_id": 284
-        +"admin_users": 1
-      }
-      141 => {#7327
-        +"office_id": 285
-        +"admin_users": 1
-      }
-      142 => {#7328
-        +"office_id": 286
-        +"admin_users": 1
-      }
-      143 => {#7329
-        +"office_id": 287
-        +"admin_users": 1
-      }
-      144 => {#7330
-        +"office_id": 288
-        +"admin_users": 1
-      }
-      145 => {#7331
-        +"office_id": 289
-        +"admin_users": 1
-      }
-      146 => {#7332
-        +"office_id": 290
-        +"admin_users": 1
-      }
-      147 => {#7333
-        +"office_id": 291
-        +"admin_users": 1
-      }
-      148 => {#7334
-        +"office_id": 292
-        +"admin_users": 1
-      }
-      149 => {#7335
-        +"office_id": 293
-        +"admin_users": 1
-      }
-      150 => {#7336
-        +"office_id": 295
-        +"admin_users": 1
-      }
-      151 => {#7337
-        +"office_id": 297
-        +"admin_users": 1
-      }
-    ]
-    #escapeWhenCastingToString: false
-  }
-  "employee_assignment_count" => 242
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
+
+echo "===== NEW REQUEST MIGRATION STATUS ====="
+php artisan migrate:status | grep -E "employee_registration_requests|Migration"
+===== EMAIL HELPER IMPLEMENTATION =====
+
+    /*
+     * send email
+     * @param string $receiverEmail
+     * @param string $subject
+     * @param string $content
+     * @param string $replyTo
+     * @param array $ccBCC
+     * @return boolean
+     */
+    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null, $mailer = null, $senderEmailOverride = null, $suppressConfiguredCc = false, $bccRecipients = [])
+    {
+        $senderEmail = Configuration::getValueFromName('no_reply_email');
+        $senderName  = Configuration::getValueFromName('from_name');
+
+        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
+        $configuredCc = is_string($cc_str) && trim($cc_str) !== ''
+            ? explode(',', $cc_str)
+            : [];
+
+        // Contact Form can suppress global automatic CC and use visitor CC only.
+        $cc_array = $suppressConfiguredCc
+            ? (is_array($ccBCC) ? $ccBCC : [])
+            : array_merge($configuredCc, is_array($ccBCC) ? $ccBCC : []);
+
+        //see if email sending is in test mode
+        $is_email_test_mode = config('general.email.is_test_mode');
+        if ($is_email_test_mode) {
+            $senderEmail = config('general.email.test_email_from');
+
+            // In Contact Form test mode, never CC a visitor-supplied address.
+            if ($suppressConfiguredCc) {
+                $cc_array = [];
+                $bccRecipients = [];
+            }
+        }
+
+        // Test mode must retain its configured sender address.
+        // Outside test mode, use the explicitly selected SMTP account's address.
+        if (!$is_email_test_mode && $senderEmailOverride) {
+            $senderEmail = $senderEmailOverride;
+        }
+
+        // dd($senderEmail);
+
+        $sitePath    = Configuration::getValueFromName('absolute_site_path');
+        $siteName    = Configuration::getValueFromName('site_name');
+        // $office = Office::with('detail')->find(Auth::User()->office_id);
+
+
+        $data = array(
+            'logopath' => 'assets/admin/img/logo.png',
+            'content'  => $content,
+            'footer'   => ' Copyright ' . date('Y') . ' ',
+            'sitepath' => $sitePath,
+            'sitename' => $siteName,
+        );
+
+        // Normalize recipients to support both single and multiple addresses.
+        $receiverEmails = is_array($receiverEmail) ? $receiverEmail : [$receiverEmail];
+        $receiverEmailKeys = array_map(function ($email) {
+            return strtolower(trim((string) $email));
+        }, $receiverEmails);
+
+        // Remove sender and all primary recipients from CC.
+        $cc_array = array_values(array_filter($cc_array, function ($cc) use ($senderEmail, $receiverEmailKeys) {
+            $cc = strtolower(trim((string) $cc));
+            return $cc !== "" &&
+                filter_var($cc, FILTER_VALIDATE_EMAIL) &&
+                $cc !== strtolower(trim((string) $senderEmail)) &&
+                !in_array($cc, $receiverEmailKeys, true);
+        }));
+
+        // Normalize and validate BCC recipients; remove duplicates and addresses
+        // already present in To, CC, or the effective sender address.
+        $effectiveSenderEmail = $office_email ?: $senderEmail;
+        $excludedRecipientKeys = array_merge(
+            $receiverEmailKeys,
+            array_map(function ($email) {
+                return strtolower(trim((string) $email));
+            }, $cc_array),
+            [strtolower(trim((string) $effectiveSenderEmail))]
+        );
+
+        $bcc_array = [];
+        $seenBccKeys = [];
+
+        foreach ((array) $bccRecipients as $bccEmail) {
+            $bccEmail = trim((string) $bccEmail);
+            $bccKey = strtolower($bccEmail);
+
+            if (
+                $bccEmail !== '' &&
+                filter_var($bccEmail, FILTER_VALIDATE_EMAIL) &&
+                !in_array($bccKey, $excludedRecipientKeys, true) &&
+                !isset($seenBccKeys[$bccKey])
+            ) {
+                $seenBccKeys[$bccKey] = true;
+                $bcc_array[] = $bccEmail;
+            }
+        }
+
+        try {
+            $mailService = $mailer ? Mail::mailer($mailer) : Mail::mailer();
+
+            $sentMessage = $mailService->send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array, $bcc_array) {
+                if ($office_email) {
+                    if (!$office_name) $office_name = $office_email;
+                    $message->from($office_email, $office_name);
+                } else {
+                    $message->from($senderEmail, $senderName);
+                }
+
+                $message->to($receiverEmail)->subject($subject);
+
+                if (!empty($cc_array)) {
+                    $message->cc($cc_array);
+                }
+
+                if (!empty($bcc_array)) {
+                    $message->bcc($bcc_array);
+                }
+
+                if (count($attachments) > 0) {
+                    foreach ($attachments as $attachment) {
+                        $message->attach($attachment);
+===== LOGIN PAGE CONTROLLER =====
+app/Http/Controllers/Admin/LoginController.php-32-
+app/Http/Controllers/Admin/LoginController.php-33-    public function __construct()
+app/Http/Controllers/Admin/LoginController.php-34-    {
+app/Http/Controllers/Admin/LoginController.php-35-        $this->abs_site_url = ConfigurationController::abs_site_url();
+app/Http/Controllers/Admin/LoginController.php-36-        $this->rel_site_url = ConfigurationController::rel_site_url();
+app/Http/Controllers/Admin/LoginController.php-37-        $this->site_name    = ConfigurationController::site_name();
+app/Http/Controllers/Admin/LoginController.php-38-    }
+app/Http/Controllers/Admin/LoginController.php-39-
+app/Http/Controllers/Admin/LoginController.php:40:    public function getLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php-41-    {
+app/Http/Controllers/Admin/LoginController.php-42-        // Employee accounts must return to their separate portal.
+app/Http/Controllers/Admin/LoginController.php-43-        $authenticatedUser = Auth::user();
+app/Http/Controllers/Admin/LoginController.php-44-        if ($authenticatedUser && (int) $authenticatedUser->user_type_id === 19) {
+app/Http/Controllers/Admin/LoginController.php-45-            return Redirect::route('employee.dashboard');
+app/Http/Controllers/Admin/LoginController.php-46-        }
+app/Http/Controllers/Admin/LoginController.php-47-
+app/Http/Controllers/Admin/LoginController.php-48-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php-49-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php-50-            return Redirect::to('/admin/home');
+app/Http/Controllers/Admin/LoginController.php-51-        }
+app/Http/Controllers/Admin/LoginController.php-52-        $officeContext = [];
+app/Http/Controllers/Admin/LoginController.php-53-        $slug = (string) $request->query('office', '');
+app/Http/Controllers/Admin/LoginController.php-54-        $signature = (string) $request->query('office_sig', '');
+app/Http/Controllers/Admin/LoginController.php-55-        if ($slug !== '' && $signature !== '' &&
+app/Http/Controllers/Admin/LoginController.php-56-            hash_equals(hash_hmac('sha256', $slug, config('app.key')), $signature)) {
+app/Http/Controllers/Admin/LoginController.php-57-            $office = DB::table('office')->where('office_subdomain', $slug)
+app/Http/Controllers/Admin/LoginController.php-58-                ->where('is_active', '1')->where('is_deleted', '0')->first(['id', 'office_subdomain']);
+app/Http/Controllers/Admin/LoginController.php-59-            if ($office) {
+app/Http/Controllers/Admin/LoginController.php-60-                $officeContext = ['office' => $office->office_subdomain, 'office_sig' => $signature];
+app/Http/Controllers/Admin/LoginController.php-61-            }
+app/Http/Controllers/Admin/LoginController.php-62-        }
+app/Http/Controllers/Admin/LoginController.php-63-
+app/Http/Controllers/Admin/LoginController.php-64-        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php-65-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php-66-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php-67-            ->with('officeContext', $officeContext)
+app/Http/Controllers/Admin/LoginController.php-68-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php-69-    }
+app/Http/Controllers/Admin/LoginController.php-70-
+app/Http/Controllers/Admin/LoginController.php-71-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php-72-    {
+app/Http/Controllers/Admin/LoginController.php-73-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php-74-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php-75-            'password' => 'Required');
+--
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112132-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112133-    public function __construct()
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112134-    {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112135-        $this->abs_site_url = ConfigurationController::abs_site_url();
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112136-        $this->rel_site_url = ConfigurationController::rel_site_url();
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112137-        $this->site_name    = ConfigurationController::site_name();
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112138-    }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112139-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112140:    public function getLogin()
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112141-    {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112142-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112143-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112144-            return Redirect::to('/admin/home');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112145-        }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112146-        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112147-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112148-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112149-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112150-    }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112151-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112152-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112153-    {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112154-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112155-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112156-            'password' => 'Required');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112157-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112158-        $v = Validator::make($request->all(), $rules);
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112159-        if (!$v->fails()) {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112160-            $auth = Auth::attempt(array(
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112161-                'username'   => $request->get('username'),
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112162-                'password'   => $request->get('password'),
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112163-                'is_active'  => '1'));
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112164-            // print_r($request->all());
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112165-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112166-            if ($auth) {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112167-                $authUser = Auth::User();
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112168-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112169-                $data = array(
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112170-                    'user_id'      => $authUser->id,
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112171-                    'user_type_id' => $authUser->user_type_id,
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112172-                    'office_id'    => $authUser->office_id,
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112173-                    'username'     => $authUser->username,
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112174-                    'ip_address'   => $_SERVER['REMOTE_ADDR'],
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112175-                    'login_ts'     => date('Y-m-d H:i:s'),
+--
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-32-
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-33-    public function __construct()
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-34-    {
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-35-        $this->abs_site_url = ConfigurationController::abs_site_url();
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-36-        $this->rel_site_url = ConfigurationController::rel_site_url();
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-37-        $this->site_name    = ConfigurationController::site_name();
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-38-    }
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-39-
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix:40:    public function getLogin()
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-41-    {
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-42-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-43-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-44-            return Redirect::to('/admin/home');
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-45-        }
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-46-        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-47-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-48-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-49-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-50-    }
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-51-
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-52-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-53-    {
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-54-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-55-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-56-            'password' => 'Required');
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-57-
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-58-        $v = Validator::make($request->all(), $rules);
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-59-        if ($v->validated()) {
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-60-            $auth = Auth::attempt(array(
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-61-                'username'   => $request->get('username'),
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-62-                'password'   => $request->get('password'),
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-63-                'is_active'  => '1'));
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-64-            // print_r($request->all());
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-65-
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-66-            if ($auth) {
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-67-                $authUser = Auth::User();
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-68-
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-69-                $data = array(
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-70-                    'user_id'      => $authUser->id,
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-71-                    'user_type_id' => $authUser->user_type_id,
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-72-                    'office_id'    => $authUser->office_id,
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-73-                    'username'     => $authUser->username,
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-74-                    'ip_address'   => $_SERVER['REMOTE_ADDR'],
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-75-                    'login_ts'     => date('y-m-d H:i:s'),
+--
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-32-
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-33-    public function __construct()
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-34-    {
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-35-        $this->abs_site_url = ConfigurationController::abs_site_url();
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-36-        $this->rel_site_url = ConfigurationController::rel_site_url();
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-37-        $this->site_name    = ConfigurationController::site_name();
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-38-    }
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-39-
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix:40:    public function getLogin()
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-41-    {
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-42-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-43-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-44-            return Redirect::to('/admin/home');
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-45-        }
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-46-        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-47-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-48-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-49-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-50-    }
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-51-
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-52-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-53-    {
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-54-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-55-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-56-            'password' => 'Required');
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-57-
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-58-        $v = Validator::make($request->all(), $rules);
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-59-        if ($v->validated()) {
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-60-            $auth = Auth::attempt(array(
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-61-                'username'   => $request->get('username'),
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-62-                'password'   => $request->get('password'),
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-63-                'is_active'  => '1'));
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-64-            // print_r($request->all());
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-65-
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-66-            if ($auth) {
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-67-                $authUser = Auth::User();
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-68-
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-69-                $data = array(
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-70-                    'user_id'      => $authUser->id,
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-71-                    'user_type_id' => $authUser->user_type_id,
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-72-                    'office_id'    => $authUser->office_id,
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-73-                    'username'     => $authUser->username,
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-74-                    'ip_address'   => $_SERVER['REMOTE_ADDR'],
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-75-                    'login_ts'     => date('Y-m-d H:i:s'),
+--
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-32-
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-33-    public function __construct()
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-34-    {
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-35-        $this->abs_site_url = ConfigurationController::abs_site_url();
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-36-        $this->rel_site_url = ConfigurationController::rel_site_url();
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-37-        $this->site_name    = ConfigurationController::site_name();
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-38-    }
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-39-
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134:40:    public function getLogin()
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-41-    {
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-42-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-43-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-44-            return Redirect::to('/admin/home');
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-45-        }
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-46-        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-47-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-48-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-49-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-50-    }
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-51-
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-52-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-53-    {
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-54-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-55-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-56-            'password' => 'Required');
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-57-
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-58-        $v = Validator::make($request->all(), $rules);
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-59-        if (!$v->fails()) {
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-60-            $auth = Auth::attempt(array(
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-61-                'username'   => $request->get('username'),
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-62-                'password'   => $request->get('password'),
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-63-                'is_active'  => '1'));
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-64-            // print_r($request->all());
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-65-
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-66-            if ($auth) {
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-67-                $authUser = Auth::User();
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-68-
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-69-                // Project User accounts are no longer permitted to log in.
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-70-                if ((int) $authUser->user_type_id === 3) {
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-71-                    Auth::logout();
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-72-                    $request->session()->invalidate();
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-73-                    $request->session()->regenerateToken();
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-74-
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-75-                    return view('users.login')->with('error_message', 'Invalid username or password')
+--
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-32-
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-33-    public function __construct()
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-34-    {
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-35-        $this->abs_site_url = ConfigurationController::abs_site_url();
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-36-        $this->rel_site_url = ConfigurationController::rel_site_url();
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-37-        $this->site_name    = ConfigurationController::site_name();
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-38-    }
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-39-
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix:40:    public function getLogin()
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-41-    {
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-42-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-43-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-44-            return Redirect::to('/admin/home');
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-45-        }
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-46-        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-47-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-48-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-49-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-50-    }
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-51-
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-52-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-53-    {
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-54-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-55-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-56-            'password' => 'Required');
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-57-
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-58-        $v = Validator::make($request->all(), $rules);
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-59-        if ($v->validated()) {
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-60-            $auth = Auth::attempt(array(
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-61-                'username'   => $request->get('username'),
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-62-                'password'   => $request->get('password'),
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-63-                'is_active'  => '1'));
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-64-            // print_r($request->all());
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-65-
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-66-            if ($auth) {
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-67-                $authUser = Auth::User();
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-68-
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-69-                $data = array(
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-70-                    'user_id'      => $authUser->id,
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-71-                    'user_type_id' => $authUser->user_type_id,
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-72-                    'office_id'    => $authUser->office_id,
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-73-                    'username'     => $authUser->username,
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-74-                    'ip_address'   => $_SERVER['REMOTE_ADDR'],
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-75-                    'login_ts'     => date('y-m-d H:i:s'),
+--
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-32-
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-33-    public function __construct()
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-34-    {
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-35-        $this->abs_site_url = ConfigurationController::abs_site_url();
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-36-        $this->rel_site_url = ConfigurationController::rel_site_url();
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-37-        $this->site_name    = ConfigurationController::site_name();
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-38-    }
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-39-
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix:40:    public function getLogin()
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-41-    {
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-42-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-43-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-44-            return Redirect::to('/admin/home');
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-45-        }
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-46-        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-47-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-48-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-49-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-50-    }
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-51-
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-52-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-53-    {
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-54-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-55-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-56-            'password' => 'Required');
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-57-
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-58-        $v = Validator::make($request->all(), $rules);
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-59-        if ($v->validated()) {
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-60-            $auth = Auth::attempt(array(
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-61-                'username'   => $request->get('username'),
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-62-                'password'   => $request->get('password'),
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-63-                'is_active'  => '1'));
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-64-            // print_r($request->all());
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-65-
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-66-            if ($auth) {
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-67-                $authUser = Auth::User();
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-68-
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-69-                $data = array(
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-70-                    'user_id'      => $authUser->user_id,
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-71-                    'user_type_id' => $authUser->user_type_id,
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-72-                    'office_id'    => $authUser->office_id,
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-73-                    'username'     => $authUser->username,
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-74-                    'ip_address'   => $_SERVER['REMOTE_ADDR'],
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-75-                    'login_ts'     => date('y-m-d H:i:s'),
+--
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-32-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-33-    public function __construct()
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-34-    {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-35-        $this->abs_site_url = ConfigurationController::abs_site_url();
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-36-        $this->rel_site_url = ConfigurationController::rel_site_url();
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-37-        $this->site_name    = ConfigurationController::site_name();
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-38-    }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-39-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121:40:    public function getLogin()
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-41-    {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-42-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-43-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-44-            return Redirect::to('/admin/home');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-45-        }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-46-        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-47-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-48-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-49-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-50-    }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-51-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-52-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-53-    {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-54-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-55-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-56-            'password' => 'Required');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-57-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-58-        $v = Validator::make($request->all(), $rules);
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-59-        if (!$v->fails()) {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-60-            $auth = Auth::attempt(array(
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-61-                'username'   => $request->get('username'),
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-62-                'password'   => $request->get('password'),
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-63-                'is_active'  => '1'));
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-64-            // print_r($request->all());
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-65-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-66-            if ($auth) {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-67-                $authUser = Auth::User();
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-68-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-69-                // Project User accounts are no longer permitted to log in.
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-70-                if ((int) $authUser->user_type_id === 3) {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-71-                    Auth::logout();
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-72-                    $request->session()->invalidate();
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-73-                    $request->session()->regenerateToken();
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-74-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-75-                    return view('users.login')->with('error_message', 'Invalid username or password')
+===== LOGIN VIEW RETURN LOCATION =====
+app/Http/Controllers/Admin/LoginController.php-59-            if ($office) {
+app/Http/Controllers/Admin/LoginController.php-60-                $officeContext = ['office' => $office->office_subdomain, 'office_sig' => $signature];
+app/Http/Controllers/Admin/LoginController.php-61-            }
+app/Http/Controllers/Admin/LoginController.php-62-        }
+app/Http/Controllers/Admin/LoginController.php-63-
+app/Http/Controllers/Admin/LoginController.php:64:        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php-65-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php-66-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php-67-            ->with('officeContext', $officeContext)
+app/Http/Controllers/Admin/LoginController.php-68-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php-69-    }
+app/Http/Controllers/Admin/LoginController.php-70-
+app/Http/Controllers/Admin/LoginController.php-71-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php-72-    {
+app/Http/Controllers/Admin/LoginController.php-73-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php-74-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php-75-            'password' => 'Required');
+app/Http/Controllers/Admin/LoginController.php-76-
+--
+app/Http/Controllers/Admin/LoginController.php-89-                if (in_array((int) $authUser->user_type_id, [3, 19], true)) {
+app/Http/Controllers/Admin/LoginController.php-90-                    Auth::logout();
+app/Http/Controllers/Admin/LoginController.php-91-                    $request->session()->invalidate();
+app/Http/Controllers/Admin/LoginController.php-92-                    $request->session()->regenerateToken();
+app/Http/Controllers/Admin/LoginController.php-93-
+app/Http/Controllers/Admin/LoginController.php:94:                    return view('users.login')->with('error_message', 'Invalid username or password')
+app/Http/Controllers/Admin/LoginController.php-95-                        ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php-96-                        ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php-97-                        ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php-98-                }
+app/Http/Controllers/Admin/LoginController.php-99-
+app/Http/Controllers/Admin/LoginController.php-100-                // Regenerate the session ID after successful authentication.
+app/Http/Controllers/Admin/LoginController.php-101-                $request->session()->regenerate();
+app/Http/Controllers/Admin/LoginController.php-102-
+app/Http/Controllers/Admin/LoginController.php-103-                $data = array(
+app/Http/Controllers/Admin/LoginController.php-104-                    'user_id'      => $authUser->id,
+app/Http/Controllers/Admin/LoginController.php-105-                    'user_type_id' => $authUser->user_type_id,
+app/Http/Controllers/Admin/LoginController.php-106-                    'office_id'    => $authUser->office_id,
+--
+app/Http/Controllers/Admin/LoginController.php-132-                }
+app/Http/Controllers/Admin/LoginController.php-133-
+app/Http/Controllers/Admin/LoginController.php-134-                return Redirect::route('dashboard');
+app/Http/Controllers/Admin/LoginController.php-135-            } else {
+app/Http/Controllers/Admin/LoginController.php-136-
+app/Http/Controllers/Admin/LoginController.php:137:                return view('users.login')->with('error_message', 'Invalid username or password')
+app/Http/Controllers/Admin/LoginController.php-138-                    ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php-139-                    ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php-140-                    ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php-141-            }
+app/Http/Controllers/Admin/LoginController.php-142-        } else {
+app/Http/Controllers/Admin/LoginController.php:143:            return view('users.login')->with('error_message', 'Either username or password is empty.')
+app/Http/Controllers/Admin/LoginController.php-144-                ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php-145-                ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php-146-                ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php-147-        }
+app/Http/Controllers/Admin/LoginController.php-148-    }
+app/Http/Controllers/Admin/LoginController.php-149-    public function logoutUser(Request $request)
+app/Http/Controllers/Admin/LoginController.php-150-    {
+app/Http/Controllers/Admin/LoginController.php-151-        $log_id = $request->session()->get('log_id');
+app/Http/Controllers/Admin/LoginController.php-152-
+app/Http/Controllers/Admin/LoginController.php-153-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php-154-            $user = IpMapping::find($log_id);
+app/Http/Controllers/Admin/LoginController.php-155-
+--
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112141-    {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112142-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112143-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112144-            return Redirect::to('/admin/home');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112145-        }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112146:        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112147-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112148-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112149-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112150-    }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112151-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112152-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112153-    {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112154-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112155-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112156-            'password' => 'Required');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112157-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112158-        $v = Validator::make($request->all(), $rules);
+--
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112184-                } else{
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112185-                   return Redirect::route('dashboard');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112186-                }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112187-            } else {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112188-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112189:                return view('users.login')->with('error_message', 'Invalid username or password')
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112190-                    ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112191-                    ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112192-                    ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112193-            }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112194-        } else {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112195:            return view('users.login')->with('error_message', 'Either username or password is empty.')
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112196-                ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112197-                ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112198-                ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-2026112199-        }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-20261121100-    }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-20261121101-    public function logoutUser()
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-20261121102-    {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-20261121103-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-20261121104-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-20261121105-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-20261121106-            $user = IpMapping::find($log_id);
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-20261121107-
+--
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-41-    {
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-42-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-43-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-44-            return Redirect::to('/admin/home');
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-45-        }
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix:46:        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-47-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-48-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-49-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-50-    }
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-51-
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-52-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-53-    {
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-54-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-55-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-56-            'password' => 'Required');
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-57-
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-58-        $v = Validator::make($request->all(), $rules);
+--
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-84-                } else{
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-85-                   return Redirect::route('dashboard');
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-86-                }
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-87-            } else {
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-88-
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix:89:                return view('users.login')->with('error_message', 'Invalid username or password')
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-90-                    ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-91-                    ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-92-                    ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-93-            }
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-94-        } else {
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix:95:            return view('users.login')->with('error_message', 'Either username or password is empty.')
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-96-                ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-97-                ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-98-                ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-99-        }
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-100-    }
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-101-    public function logoutUser()
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-102-    {
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-103-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-104-
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-105-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-106-            $user = IpMapping::find($log_id);
+app/Http/Controllers/Admin/LoginController.php.before-login-timestamp-fix-107-
+--
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-41-    {
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-42-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-43-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-44-            return Redirect::to('/admin/home');
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-45-        }
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix:46:        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-47-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-48-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-49-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-50-    }
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-51-
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-52-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-53-    {
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-54-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-55-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-56-            'password' => 'Required');
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-57-
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-58-        $v = Validator::make($request->all(), $rules);
+--
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-84-                } else{
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-85-                   return Redirect::route('dashboard');
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-86-                }
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-87-            } else {
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-88-
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix:89:                return view('users.login')->with('error_message', 'Invalid username or password')
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-90-                    ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-91-                    ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-92-                    ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-93-            }
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-94-        } else {
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix:95:            return view('users.login')->with('error_message', 'Either username or password is empty.')
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-96-                ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-97-                ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-98-                ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-99-        }
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-100-    }
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-101-    public function logoutUser()
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-102-    {
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-103-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-104-
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-105-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-106-            $user = IpMapping::find($log_id);
+app/Http/Controllers/Admin/LoginController.php.before-validation-fix-107-
+--
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-41-    {
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-42-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-43-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-44-            return Redirect::to('/admin/home');
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-45-        }
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134:46:        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-47-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-48-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-49-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-50-    }
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-51-
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-52-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-53-    {
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-54-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-55-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-56-            'password' => 'Required');
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-57-
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-58-        $v = Validator::make($request->all(), $rules);
+--
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-70-                if ((int) $authUser->user_type_id === 3) {
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-71-                    Auth::logout();
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-72-                    $request->session()->invalidate();
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-73-                    $request->session()->regenerateToken();
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-74-
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134:75:                    return view('users.login')->with('error_message', 'Invalid username or password')
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-76-                        ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-77-                        ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-78-                        ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-79-                }
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-80-
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-81-                // Regenerate the session ID after successful authentication.
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-82-                $request->session()->regenerate();
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-83-
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-84-                $data = array(
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-85-                    'user_id'      => $authUser->id,
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-86-                    'user_type_id' => $authUser->user_type_id,
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-87-                    'office_id'    => $authUser->office_id,
+--
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-95-                Session::put('log_id', $insertedId);
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-96-
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-97-                return Redirect::route('dashboard');
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-98-            } else {
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-99-
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134:100:                return view('users.login')->with('error_message', 'Invalid username or password')
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-101-                    ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-102-                    ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-103-                    ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-104-            }
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-105-        } else {
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134:106:            return view('users.login')->with('error_message', 'Either username or password is empty.')
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-107-                ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-108-                ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-109-                ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-110-        }
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-111-    }
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-112-    public function logoutUser(Request $request)
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-113-    {
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-114-        $log_id = $request->session()->get('log_id');
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-115-
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-116-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-117-            $user = IpMapping::find($log_id);
+app/Http/Controllers/Admin/LoginController.php.bak_20261201_164134-118-
+--
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-41-    {
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-42-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-43-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-44-            return Redirect::to('/admin/home');
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-45-        }
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix:46:        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-47-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-48-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-49-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-50-    }
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-51-
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-52-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-53-    {
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-54-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-55-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-56-            'password' => 'Required');
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-57-
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-58-        $v = Validator::make($request->all(), $rules);
+--
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-84-                } else{
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-85-                   return Redirect::route('dashboard');
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-86-                }
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-87-            } else {
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-88-
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix:89:                return view('users.login')->with('error_message', 'Invalid username or password')
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-90-                    ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-91-                    ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-92-                    ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-93-            }
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-94-        } else {
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix:95:            return view('users.login')->with('error_message', 'Either username or password is empty.')
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-96-                ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-97-                ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-98-                ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-99-        }
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-100-    }
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-101-    public function logoutUser()
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-102-    {
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-103-        $log_id          = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-104-        $user            = IpMapping::find($log_id);
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-105-        $user->logout_ts = date('y-m-d H:i:s');
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-106-        $user->save();
+app/Http/Controllers/Admin/LoginController.php.before-logout-fix-107-        Auth::logout();
+--
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-41-    {
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-42-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-43-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-44-            return Redirect::to('/admin/home');
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-45-        }
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix:46:        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-47-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-48-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-49-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-50-    }
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-51-
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-52-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-53-    {
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-54-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-55-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-56-            'password' => 'Required');
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-57-
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-58-        $v = Validator::make($request->all(), $rules);
+--
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-84-                } else{
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-85-                   return Redirect::route('dashboard');
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-86-                }
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-87-            } else {
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-88-
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix:89:                return view('users.login')->with('error_message', 'Invalid username or password')
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-90-                    ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-91-                    ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-92-                    ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-93-            }
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-94-        } else {
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix:95:            return view('users.login')->with('error_message', 'Either username or password is empty.')
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-96-                ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-97-                ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-98-                ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-99-        }
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-100-    }
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-101-    public function logoutUser()
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-102-    {
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-103-        $log_id          = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-104-        $user            = IpMapping::find($log_id);
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-105-        $user->logout_ts = date('y-m-d H:i:s');
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-106-        $user->save();
+app/Http/Controllers/Admin/LoginController.php.before-user-id-fix-107-        Auth::logout();
+--
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-41-    {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-42-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-43-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-44-            return Redirect::to('/admin/home');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-45-        }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121:46:        return view('users.login')->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-47-            ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-48-            ->with('site_name', $this->site_name)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-49-            ->with('error_message', '');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-50-    }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-51-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-52-    public function postLogin(Request $request)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-53-    {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-54-        $rules = array(
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-55-            'username' => 'Required',
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-56-            'password' => 'Required');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-57-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-58-        $v = Validator::make($request->all(), $rules);
+--
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-70-                if ((int) $authUser->user_type_id === 3) {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-71-                    Auth::logout();
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-72-                    $request->session()->invalidate();
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-73-                    $request->session()->regenerateToken();
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-74-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121:75:                    return view('users.login')->with('error_message', 'Invalid username or password')
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-76-                        ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-77-                        ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-78-                        ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-79-                }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-80-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-81-                $data = array(
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-82-                    'user_id'      => $authUser->id,
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-83-                    'user_type_id' => $authUser->user_type_id,
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-84-                    'office_id'    => $authUser->office_id,
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-85-                    'username'     => $authUser->username,
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-86-                    'ip_address'   => $_SERVER['REMOTE_ADDR'],
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-87-                    'login_ts'     => date('Y-m-d H:i:s'),
+--
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-96-                } else{
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-97-                   return Redirect::route('dashboard');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-98-                }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-99-            } else {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-100-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121:101:                return view('users.login')->with('error_message', 'Invalid username or password')
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-102-                    ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-103-                    ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-104-                    ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-105-            }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-106-        } else {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121:107:            return view('users.login')->with('error_message', 'Either username or password is empty.')
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-108-                ->with('rel_site_url', $this->rel_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-109-                ->with('abs_site_url', $this->abs_site_url)
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-110-                ->with('site_name', $this->site_name);
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-111-        }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-112-    }
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-113-    public function logoutUser()
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-114-    {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-115-        $log_id = Session::get('log_id');
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-116-
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-117-        if ($log_id) {
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-118-            $user = IpMapping::find($log_id);
+app/Http/Controllers/Admin/LoginController.php.backup-disable-project-users-redirect-20261121-119-
+===== ACTIVE ENGLISH OFFICE DROPDOWN DATA =====
+149 // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
+Illuminate\Support\Collection^ {#7151
+  #items: array:8 [
+    0 => {#7148
+      +"id": 275
+      +"office_name": "Bheri Corridor (Jajarkot-Dunai-Marim-Tinje Dho) Road Project"
+    }
+    1 => {#7087
+      +"id": 277
+      +"office_name": "Birgunj-Pathalaiya Road Expansion Project"
+    }
+    2 => {#7153
+      +"id": 244
+      +"office_name": "Bridge Branch, Department of Roads"
+    }
+    3 => {#7147
+      +"id": 178
+      +"office_name": "Bridge Sector Kathmandu"
+    }
+    4 => {#7149
+      +"id": 293
+      +"office_name": "Bridge Sector, Dhangadhi"
+    }
+    5 => {#7146
+      +"id": 245
+      +"office_name": "Bridge Sector, Dharan"
+    }
+    6 => {#7145
+      +"id": 145
+      +"office_name": "Bridge Sector, Nepalgunj"
+    }
+    7 => {#7144
+      +"id": 190
+      +"office_name": "Bridge Sector, Pokhara"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:2
+===== NEW REQUEST MIGRATION STATUS =====
+  Migration name ................................................... Batch / Status
+  2026_12_12_173158_create_employee_registration_requests_table .......... [57] Ran
 doradmin@dorweb:/var/www/dor$
