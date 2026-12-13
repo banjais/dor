@@ -1,832 +1,1166 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-echo "===== SIDEBAR FILE LOCATION ====="
-grep -R -l "admin.email.request" resources/views
+echo "===== EMAIL REQUEST VIEW ====="
+sed -n '1,260p' resources/views/staff/staffs/emailrequest.blade.php
 
-echo "===== EMAIL REQUEST CONTROLLER ====="
-sed -n '1,300p' app/Http/Controllers/Admin/EmailRequestController.php
+echo "===== HELPER SEND EMAIL FULL CODE ====="
+grep -R -n -A180 "function sendEmail" app
 
-echo "===== SIDEBAR EMAIL REQUEST SECTION ====="
-grep -R -n -B12 -A15 "admin.email.request" resources/views
-===== SIDEBAR FILE LOCATION =====
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655
-resources/views/layout/admin/sidebar.blade.php
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117
-resources/views/staff/staffs/emailrequest.blade.php
-resources/views/staff/staffs/listforms.blade.php
-===== EMAIL REQUEST CONTROLLER =====
-<?php
+echo "===== SUPERADMIN SIDEBAR ====="
+sed -n '220,270p' resources/views/layout/admin/sidebar.blade.php
 
-namespace App\Http\Controllers\Admin;
+echo "===== ROLE12 SIDEBAR ====="
+sed -n '425,465p' resources/views/layout/admin/sidebar.blade.php
 
-use App\Http\Controllers\ConfigurationController;
-use App\Models\Configuration;
-use App\Models\EmailRequest;
-use App\Models\StaffDesignation;
-use Helper;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Redirect;
+echo "===== EMAIL REQUEST ROUTES ====="
+grep -n -B3 -A8 "email/request" routes/web.php
+===== EMAIL REQUEST VIEW =====
+@extends('layout.admin.masters')
 
-class EmailRequestController extends ConfigurationController
-{
-    public $abs_site_url;
-    public $rel_site_url;
-    public $site_name;
+@section('content')
+<div id="main-content">
+    <div class="container-fluid">
+        <div class="row-fluid">
+            <div class="span12">
+                <h3 class="page-title">Email Request</h3>
+                <ul class="breadcrumb">
+                    <li>
+                        <a href="{{ route('dashboard') }}"><i class="icon-home"></i></a>
+                        <span class="divider">&nbsp;</span>
+                    </li>
+                    <li>Email Request</li>
+                </ul>
+            </div>
+        </div>
 
-    public function __construct()
-    {
-        $this->abs_site_url = ConfigurationController::abs_site_url();
-        $this->rel_site_url = ConfigurationController::rel_site_url();
-        $this->site_name = ConfigurationController::site_name();
+        <div class="row-fluid">
+            <div class="span12">
+                <div class="widget">
+                    <div class="widget-title">
+                        <h4><i class="icon-envelope"></i> Primary Office Email Password Request</h4>
+                    </div>
+
+                    <div class="widget-body form">
+                        @include('layout.admin.alert')
+
+                        <div class="alert alert-info">
+                            Select an employee from your office's active primary Employee Master list.
+                            This request is only for the employee's Primary Office Email password.
+                        </div>
+
+                        <form action="{{ route('admin.email.request.store') }}"
+                              method="POST" class="form-horizontal">
+                            @csrf
+
+                            <div class="control-group">
+                                <label class="control-label">Employee *</label>
+                                <div class="controls">
+                                    <select name="employee_master_id" id="employee_master_id"
+                                            class="span6" required>
+                                        <option value="">Select Employee</option>
+                                        @foreach ($employees as $employee)
+                                            <option value="{{ $employee->id }}"
+                                                data-name="{{ $employee->employee_name }}"
+                                                data-employee-id="{{ $employee->employee_id ?: 'Not yet verified' }}"
+                                                data-designation="{{ $employee->designation_name }}"
+                                                {{ old('employee_master_id') == $employee->id ? 'selected' : '' }}>
+                                                {{ $employee->employee_name }}
+                                                @if ($employee->employee_id)
+                                                    ({{ $employee->employee_id }})
+                                                @endif
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    @error('employee_master_id')
+                                        <span class="help-block">{{ $message }}</span>
+                                    @enderror
+                                </div>
+                            </div>
+
+                            <div class="control-group">
+                                <label class="control-label">Employee Details</label>
+                                <div class="controls">
+                                    <p><strong>Name:</strong> <span id="selected_employee_name">-</span></p>
+                                    <p><strong>Official Employee ID:</strong> <span id="selected_employee_id">-</span></p>
+                                    <p><strong>Designation:</strong> <span id="selected_employee_designation">-</span></p>
+                                </div>
+                            </div>
+
+                            <div class="control-group">
+                                <label class="control-label">Request Type</label>
+                                <div class="controls">
+                                    <input type="text" class="span6"
+                                           value="Primary Office Email password only"
+                                           readonly>
+                                </div>
+                            </div>
+
+                            <div class="control-group">
+                                <label class="control-label">Reason *</label>
+                                <div class="controls">
+                                    <textarea name="request_reason" class="span6" rows="5"
+                                              maxlength="10000" required>{{ old('request_reason') }}</textarea>
+                                    @error('request_reason')
+                                        <span class="help-block">{{ $message }}</span>
+                                    @enderror
+                                </div>
+                            </div>
+
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="icon-ok-sign"></i> Submit Request
+                                </button>
+                                <a href="{{ route('dashboard') }}" class="btn">Cancel</a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var select = document.getElementById('employee_master_id');
+
+    function updateEmployeeDetails() {
+        var option = select.options[select.selectedIndex];
+
+        document.getElementById('selected_employee_name').textContent =
+            option && option.value ? option.dataset.name : '-';
+
+        document.getElementById('selected_employee_id').textContent =
+            option && option.value ? option.dataset.employeeId : '-';
+
+        document.getElementById('selected_employee_designation').textContent =
+            option && option.value ? option.dataset.designation : '-';
     }
 
-    private function allowRoles(array $roles): void
-    {
-        abort_unless(
-            Auth::check() && in_array((int) Auth::user()->user_type_id, $roles, true),
-            403
-        );
-    }
-
-    private function ownOfficeEmployees()
-    {
-        $user = Auth::user();
-
-        abort_unless(
-            (int) $user->user_type_id === 12 &&
-            (int) ($user->office_id ?? 0) > 0 &&
-            (int) $user->office_id !== 4,
-            403
-        );
-
-        return DB::table('employees as e')
-            ->join('employee_office_assignments as a', function ($join) use ($user) {
-                $join->on('a.employee_master_id', '=', 'e.id')
-                    ->where('a.office_id', '=', (int) $user->office_id)
-                    ->where('a.is_primary', '=', 1)
-                    ->whereNull('a.valid_to');
-            })
-            ->leftJoin('employee_details as en', function ($join) {
-                $join->on('en.employee_master_id', '=', 'e.id')
-                    ->where('en.language_id', '=', 2);
-            })
-            ->leftJoin('employee_details as ne', function ($join) {
-                $join->on('ne.employee_master_id', '=', 'e.id')
-                    ->where('ne.language_id', '=', 1);
-            })
-            ->leftJoin('designation_masters as d', 'd.id', '=', 'a.designation_master_id')
-            ->whereNull('e.deleted_at')
-            ->select([
-                'e.id',
-                'e.employee_id',
-                DB::raw('COALESCE(en.full_name, ne.full_name) as employee_name'),
-                DB::raw('COALESCE(d.name_english, a.designation) as designation_name'),
-            ])
-            ->orderBy('employee_name')
-            ->get();
-    }
-
-    public function getEmailRequestForm()
-    {
-        $this->allowRoles([12]);
-
-        return view('staff.staffs.emailrequest', [
-            'abs_site_url' => $this->abs_site_url,
-            'rel_site_url' => $this->rel_site_url,
-            'site_name' => $this->site_name,
-            'employees' => $this->ownOfficeEmployees(),
-        ]);
-    }
-
-    public function submitEmailRequestForm(Request $request)
-    {
-        $this->allowRoles([12]);
-
-        $employees = $this->ownOfficeEmployees();
-
-        $validated = $request->validate([
-            'employee_master_id' => ['required', 'integer'],
-            'request_reason' => ['required', 'string', 'max:10000'],
-        ]);
-
-        // Re-fetch from the current user's own active primary office assignment.
-        $employee = $employees->firstWhere('id', (int) $validated['employee_master_id']);
-
-        if (!$employee) {
-            return Redirect::back()
-                ->withInput()
-                ->with('type', 'error')
-                ->with('message', 'Selected employee is not in your office active primary Employee Master list.');
-        }
-
-        $adminEmail = Configuration::getValueFromName('email_password_request_address');
-
-        if (!$adminEmail || !filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) {
-            return Redirect::back()
-                ->withInput()
-                ->with('type', 'error')
-                ->with('message', 'Email Password Request Address is not configured. Please contact Superadmin.');
-        }
-
-        $user = Auth::user();
-
-        $office = DB::table('office as o')
-            ->leftJoin('office_detail as od', function ($join) {
-                $join->on('od.office_id', '=', 'o.id')
-                    ->where('od.language_id', '=', 2);
-            })
-            ->where('o.id', (int) $user->office_id)
-            ->first(['o.id', 'o.office_email_address', 'od.office_name']);
-
-        $emailRequest = new EmailRequest();
-        $emailRequest->office_id = (int) $user->office_id;
-        $emailRequest->employee_master_id = (int) $employee->id;
-        $emailRequest->request_reason = $validated['request_reason'];
-        $emailRequest->name = $employee->employee_name;
-        $emailRequest->designation_id = null;
-        $emailRequest->username = null;
-        $emailRequest->email_address = null;
-        $emailRequest->contact_number = null;
-        $emailRequest->is_created = '0';
-        $emailRequest->download_count = 0;
-        $emailRequest->created_by = $user->id;
-        $emailRequest->status = 'pending';
-        $emailRequest->save();
-
-        $escape = static fn ($value) => e((string) ($value ?? '-'));
-
-        $officeName = $office->office_name ?? 'DoR Office';
-        $employeeId = $employee->employee_id ?: 'Not yet verified';
-
-        $content = '<p>A Primary Office Email password request has been submitted.</p>';
-        $content .= '<table border="1" cellpadding="7" cellspacing="0" style="border-collapse:collapse">';
-        $content .= '<tr><td>Request ID</td><td>' . $emailRequest->id . '</td></tr>';
-        $content .= '<tr><td>Office</td><td>' . $escape($officeName) . '</td></tr>';
-        $content .= '<tr><td>Employee</td><td>' . $escape($employee->employee_name) . '</td></tr>';
-        $content .= '<tr><td>Employee ID</td><td>' . $escape($employeeId) . '</td></tr>';
-        $content .= '<tr><td>Designation</td><td>' . $escape($employee->designation_name) . '</td></tr>';
-        $content .= '<tr><td>Request</td><td>Primary Office Email password only</td></tr>';
-        $content .= '<tr><td>Reason</td><td>' . nl2br($escape($validated['request_reason'])) . '</td></tr>';
-        $content .= '</table>';
-
-        try {
-            $sent = Helper::sendEmail(
-                $adminEmail,
-                'DoR Primary Office Email Password Request #' . $emailRequest->id,
-                $content,
-                [],
-                '',
-                [],
-                $office->office_email_address ?? null,
-                $officeName
-            );
-
-            if (!$sent) {
-                return Redirect::back()
-                    ->with('type', 'warning')
-                    ->with('message', 'Request saved, but notification email could not be sent. Superadmin can still see the pending request.');
-            }
-        } catch (\Throwable $exception) {
-            report($exception);
-
-            return Redirect::back()
-                ->with('type', 'warning')
-                ->with('message', 'Request saved, but notification email could not be sent. Superadmin can still see the pending request.');
-        }
-
-        return Redirect::back()
-            ->with('type', 'success')
-            ->with('message', 'Primary Office Email password request submitted successfully.');
-    }
-
-    public function emailRequestForms()
-    {
-        $this->allowRoles([2]);
-
-        return redirect()->route('admin.contact-bcc-settings.index', ['tab' => 'email-request']);
-    }
-
-    public function changeStatus(Request $request)
-    {
-        $this->allowRoles([2]);
-
-        $request->validate([
-            'id' => ['required', 'integer', 'exists:emailrequests,id'],
-        ]);
-
-        $emailRequest = EmailRequest::whereNull('employee_master_id')
-            ->whereNull('status')
-            ->findOrFail($request->id);
-
-        $emailRequest->is_created = $emailRequest->is_created ? '0' : '1';
-        $emailRequest->save();
-
-        return redirect()
-            ->route('admin.contact-bcc-settings.index', ['tab' => 'email-request'])
-            ->with('type', 'success')
-            ->with('message', 'Legacy email request status updated successfully.');
-    }
-
-    public function getForceDownload($id)
-    {
-        $this->allowRoles([2]);
-
-        abort(404, 'PDF request attachments are no longer used.');
-    }
-}
-===== SIDEBAR EMAIL REQUEST SECTION =====
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-199-                @if (in_array(29, $accessList))
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-200-                    <li id="staffs"><a class="" href=" {{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-201-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-202-                @php
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-203-
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-204-                @endphp
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-205-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-206-                    <li id="office_chiefs"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-207-                            href=" {{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-208-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-209-                @if (in_array(26, $accessList) && Auth::User()->user_type_id != 2)
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-210-                    {{-- <li id="emailrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117:211:                            href=" {{ route('admin.email.request') }}">Request
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-212-                            Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-213-                @else
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-214-                    <li id="loginrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-215-                            href=" {{ route('admin.login-credentials.request') }}">Login Credential
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-216-                            Requests</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-217-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-218-            </ul>
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-219-        </li>
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-220-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-221-
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-222-        <?php if(in_array(13,$accessList) || in_array(24,$accessList) || in_array(15,$accessList) || in_array(19,$accessList) || in_array(21,$accessList) || in_array(25,$accessList) || in_array(28,$accessList)) { ?>
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-223-        <li id="misc" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-224-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-225-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Misc
-resources/views/layout/admin/sidebar.blade.php.bak-contact-bcc-20261117-226-                <span class="arrow"></span>
+    select.addEventListener('change', updateEmployeeDetails);
+    updateEmployeeDetails();
+});
+</script>
+@endsection
+===== HELPER SEND EMAIL FULL CODE =====
+app/Helpers/Helper.php:65:    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null, $mailer = null, $senderEmailOverride = null, $suppressConfiguredCc = false, $bccRecipients = [])
+app/Helpers/Helper.php-66-    {
+app/Helpers/Helper.php-67-        $senderEmail = Configuration::getValueFromName('no_reply_email');
+app/Helpers/Helper.php-68-        $senderName  = Configuration::getValueFromName('from_name');
+app/Helpers/Helper.php-69-
+app/Helpers/Helper.php-70-        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
+app/Helpers/Helper.php-71-        $configuredCc = is_string($cc_str) && trim($cc_str) !== ''
+app/Helpers/Helper.php-72-            ? explode(',', $cc_str)
+app/Helpers/Helper.php-73-            : [];
+app/Helpers/Helper.php-74-
+app/Helpers/Helper.php-75-        // Contact Form can suppress global automatic CC and use visitor CC only.
+app/Helpers/Helper.php-76-        $cc_array = $suppressConfiguredCc
+app/Helpers/Helper.php-77-            ? (is_array($ccBCC) ? $ccBCC : [])
+app/Helpers/Helper.php-78-            : array_merge($configuredCc, is_array($ccBCC) ? $ccBCC : []);
+app/Helpers/Helper.php-79-
+app/Helpers/Helper.php-80-        //see if email sending is in test mode
+app/Helpers/Helper.php-81-        $is_email_test_mode = config('general.email.is_test_mode');
+app/Helpers/Helper.php-82-        if ($is_email_test_mode) {
+app/Helpers/Helper.php-83-            $senderEmail = config('general.email.test_email_from');
+app/Helpers/Helper.php-84-
+app/Helpers/Helper.php-85-            // In Contact Form test mode, never CC a visitor-supplied address.
+app/Helpers/Helper.php-86-            if ($suppressConfiguredCc) {
+app/Helpers/Helper.php-87-                $cc_array = [];
+app/Helpers/Helper.php-88-                $bccRecipients = [];
+app/Helpers/Helper.php-89-            }
+app/Helpers/Helper.php-90-        }
+app/Helpers/Helper.php-91-
+app/Helpers/Helper.php-92-        // Test mode must retain its configured sender address.
+app/Helpers/Helper.php-93-        // Outside test mode, use the explicitly selected SMTP account's address.
+app/Helpers/Helper.php-94-        if (!$is_email_test_mode && $senderEmailOverride) {
+app/Helpers/Helper.php-95-            $senderEmail = $senderEmailOverride;
+app/Helpers/Helper.php-96-        }
+app/Helpers/Helper.php-97-
+app/Helpers/Helper.php-98-        // dd($senderEmail);
+app/Helpers/Helper.php-99-
+app/Helpers/Helper.php-100-        $sitePath    = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php-101-        $siteName    = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php-102-        // $office = Office::with('detail')->find(Auth::User()->office_id);
+app/Helpers/Helper.php-103-
+app/Helpers/Helper.php-104-
+app/Helpers/Helper.php-105-        $data = array(
+app/Helpers/Helper.php-106-            'logopath' => 'assets/admin/img/logo.png',
+app/Helpers/Helper.php-107-            'content'  => $content,
+app/Helpers/Helper.php-108-            'footer'   => ' Copyright ' . date('Y') . ' ',
+app/Helpers/Helper.php-109-            'sitepath' => $sitePath,
+app/Helpers/Helper.php-110-            'sitename' => $siteName,
+app/Helpers/Helper.php-111-        );
+app/Helpers/Helper.php-112-
+app/Helpers/Helper.php-113-        // Normalize recipients to support both single and multiple addresses.
+app/Helpers/Helper.php-114-        $receiverEmails = is_array($receiverEmail) ? $receiverEmail : [$receiverEmail];
+app/Helpers/Helper.php-115-        $receiverEmailKeys = array_map(function ($email) {
+app/Helpers/Helper.php-116-            return strtolower(trim((string) $email));
+app/Helpers/Helper.php-117-        }, $receiverEmails);
+app/Helpers/Helper.php-118-
+app/Helpers/Helper.php-119-        // Remove sender and all primary recipients from CC.
+app/Helpers/Helper.php-120-        $cc_array = array_values(array_filter($cc_array, function ($cc) use ($senderEmail, $receiverEmailKeys) {
+app/Helpers/Helper.php-121-            $cc = strtolower(trim((string) $cc));
+app/Helpers/Helper.php-122-            return $cc !== "" &&
+app/Helpers/Helper.php-123-                filter_var($cc, FILTER_VALIDATE_EMAIL) &&
+app/Helpers/Helper.php-124-                $cc !== strtolower(trim((string) $senderEmail)) &&
+app/Helpers/Helper.php-125-                !in_array($cc, $receiverEmailKeys, true);
+app/Helpers/Helper.php-126-        }));
+app/Helpers/Helper.php-127-
+app/Helpers/Helper.php-128-        // Normalize and validate BCC recipients; remove duplicates and addresses
+app/Helpers/Helper.php-129-        // already present in To, CC, or the effective sender address.
+app/Helpers/Helper.php-130-        $effectiveSenderEmail = $office_email ?: $senderEmail;
+app/Helpers/Helper.php-131-        $excludedRecipientKeys = array_merge(
+app/Helpers/Helper.php-132-            $receiverEmailKeys,
+app/Helpers/Helper.php-133-            array_map(function ($email) {
+app/Helpers/Helper.php-134-                return strtolower(trim((string) $email));
+app/Helpers/Helper.php-135-            }, $cc_array),
+app/Helpers/Helper.php-136-            [strtolower(trim((string) $effectiveSenderEmail))]
+app/Helpers/Helper.php-137-        );
+app/Helpers/Helper.php-138-
+app/Helpers/Helper.php-139-        $bcc_array = [];
+app/Helpers/Helper.php-140-        $seenBccKeys = [];
+app/Helpers/Helper.php-141-
+app/Helpers/Helper.php-142-        foreach ((array) $bccRecipients as $bccEmail) {
+app/Helpers/Helper.php-143-            $bccEmail = trim((string) $bccEmail);
+app/Helpers/Helper.php-144-            $bccKey = strtolower($bccEmail);
+app/Helpers/Helper.php-145-
+app/Helpers/Helper.php-146-            if (
+app/Helpers/Helper.php-147-                $bccEmail !== '' &&
+app/Helpers/Helper.php-148-                filter_var($bccEmail, FILTER_VALIDATE_EMAIL) &&
+app/Helpers/Helper.php-149-                !in_array($bccKey, $excludedRecipientKeys, true) &&
+app/Helpers/Helper.php-150-                !isset($seenBccKeys[$bccKey])
+app/Helpers/Helper.php-151-            ) {
+app/Helpers/Helper.php-152-                $seenBccKeys[$bccKey] = true;
+app/Helpers/Helper.php-153-                $bcc_array[] = $bccEmail;
+app/Helpers/Helper.php-154-            }
+app/Helpers/Helper.php-155-        }
+app/Helpers/Helper.php-156-
+app/Helpers/Helper.php-157-        try {
+app/Helpers/Helper.php-158-            $mailService = $mailer ? Mail::mailer($mailer) : Mail::mailer();
+app/Helpers/Helper.php-159-
+app/Helpers/Helper.php-160-            $sentMessage = $mailService->send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array, $bcc_array) {
+app/Helpers/Helper.php-161-                if ($office_email) {
+app/Helpers/Helper.php-162-                    if (!$office_name) $office_name = $office_email;
+app/Helpers/Helper.php-163-                    $message->from($office_email, $office_name);
+app/Helpers/Helper.php-164-                } else {
+app/Helpers/Helper.php-165-                    $message->from($senderEmail, $senderName);
+app/Helpers/Helper.php-166-                }
+app/Helpers/Helper.php-167-
+app/Helpers/Helper.php-168-                $message->to($receiverEmail)->subject($subject);
+app/Helpers/Helper.php-169-
+app/Helpers/Helper.php-170-                if (!empty($cc_array)) {
+app/Helpers/Helper.php-171-                    $message->cc($cc_array);
+app/Helpers/Helper.php-172-                }
+app/Helpers/Helper.php-173-
+app/Helpers/Helper.php-174-                if (!empty($bcc_array)) {
+app/Helpers/Helper.php-175-                    $message->bcc($bcc_array);
+app/Helpers/Helper.php-176-                }
+app/Helpers/Helper.php-177-
+app/Helpers/Helper.php-178-                if (count($attachments) > 0) {
+app/Helpers/Helper.php-179-                    foreach ($attachments as $attachment) {
+app/Helpers/Helper.php-180-                        $message->attach($attachment);
+app/Helpers/Helper.php-181-                    }
+app/Helpers/Helper.php-182-                }
+app/Helpers/Helper.php-183-            });
+app/Helpers/Helper.php-184-            if ($sentMessage === null) {
+app/Helpers/Helper.php-185-                \Illuminate\Support\Facades\Log::warning("Password reset email returned no sent message.", [
+app/Helpers/Helper.php-186-                    "mailer" => $mailer ?: config("mail.default"),
+app/Helpers/Helper.php-187-                    "sender_configured" => !empty($senderEmail),
+app/Helpers/Helper.php-188-                ]);
+app/Helpers/Helper.php-189-                return false;
+app/Helpers/Helper.php-190-            }
+app/Helpers/Helper.php-191-
+app/Helpers/Helper.php-192-            return true;
+app/Helpers/Helper.php-193-        } catch (RfcComplianceException | TransportExceptionInterface $e) {
+app/Helpers/Helper.php-194-            \Illuminate\Support\Facades\Log::warning("Password reset email transport failed.", [
+app/Helpers/Helper.php-195-                "exception" => get_class($e),
+app/Helpers/Helper.php-196-                "code" => $e->getCode(),
+app/Helpers/Helper.php-197-                "message" => preg_replace("/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i", "[EMAIL HIDDEN]", $e->getMessage()),
+app/Helpers/Helper.php-198-            ]);
+app/Helpers/Helper.php-199-            return false;
+app/Helpers/Helper.php-200-        }
+app/Helpers/Helper.php-201-    }
+app/Helpers/Helper.php-202-
+app/Helpers/Helper.php-203-    /**
+app/Helpers/Helper.php-204-     * create captcha image dynamically
+app/Helpers/Helper.php-205-     *
+app/Helpers/Helper.php-206-     * @return string
+app/Helpers/Helper.php-207-     */
+app/Helpers/Helper.php-208-    public static function create_captcha()
+app/Helpers/Helper.php-209-    {
+app/Helpers/Helper.php-210-        $builder = new CaptchaBuilder;
+app/Helpers/Helper.php-211-        $builder->build();
+app/Helpers/Helper.php-212-        $captcha = $builder->inline();
+app/Helpers/Helper.php-213-        Session::put('phrase', $builder->getPhrase());
+app/Helpers/Helper.php-214-        return $captcha;
+app/Helpers/Helper.php-215-    }
+app/Helpers/Helper.php-216-
+app/Helpers/Helper.php-217-    /**
+app/Helpers/Helper.php-218-     * Text is limited as provided length
+app/Helpers/Helper.php-219-     *
+app/Helpers/Helper.php-220-     * @return string
+app/Helpers/Helper.php-221-     */
+app/Helpers/Helper.php-222-    public static function charcut($text, $max_length = 450, $tail = ' ...')
+app/Helpers/Helper.php-223-    {
+app/Helpers/Helper.php-224-        $tail_len = strlen($tail);
+app/Helpers/Helper.php-225-        if (strlen($text) > $max_length) {
+app/Helpers/Helper.php-226-            $tmp_text = substr($text, 0, $max_length - $tail_len);
+app/Helpers/Helper.php-227-            if (substr($text, $max_length - $tail_len, 1) == ' ') {
+app/Helpers/Helper.php-228-                $text = $tmp_text;
+app/Helpers/Helper.php-229-            } else {
+app/Helpers/Helper.php-230-                $pos  = strrpos($tmp_text, ' ');
+app/Helpers/Helper.php-231-                $text = substr($text, 0, $pos);
+app/Helpers/Helper.php-232-            }
+app/Helpers/Helper.php-233-            $text = $text . $tail;
+app/Helpers/Helper.php-234-        }
+app/Helpers/Helper.php-235-        return $text;
+app/Helpers/Helper.php-236-    }
+app/Helpers/Helper.php-237-
+app/Helpers/Helper.php-238-    // get subheader in content
+app/Helpers/Helper.php-239-    public static function GetSubContentlist($parenturl, $parentId, $counter = "1")
+app/Helpers/Helper.php-240-    {
+app/Helpers/Helper.php-241-        $sitePath = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php-242-        $siteName = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php-243-
+app/Helpers/Helper.php-244-        $menuList = "";
+app/Helpers/Helper.php-245-        $newCount = $counter + 1;
 --
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-193-                @if (in_array(29, $accessList))
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-194-                    <li id="staffs"><a class="" href=" {{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-195-                @endif
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-196-                @php
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-197-
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-198-                @endphp
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-199-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-200-                    <li id="office_chiefs"><a class=""
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-201-                            href=" {{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-202-                @endif
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-203-                @if (in_array(26, $accessList) && Auth::User()->user_type_id != 2)
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-204-                    {{-- <li id="emailrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final:205:                            href=" {{ route('admin.email.request') }}">Request
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-206-                            Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-207-                @else
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-208-                    <li id="loginrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-209-                            href=" {{ route('admin.login-credentials.request') }}">Login Credential
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-210-                            Requests</a></li>
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-211-                @endif
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-212-            </ul>
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-213-        </li>
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-214-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-215-
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-216-        <?php if(in_array(13,$accessList) || in_array(24,$accessList) || in_array(15,$accessList) || in_array(19,$accessList) || in_array(21,$accessList) || in_array(25,$accessList) || in_array(28,$accessList)) { ?>
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-217-        <li id="misc" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-218-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-219-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Misc
-resources/views/layout/admin/sidebar.blade.php.before-role12-restore-final-220-                <span class="arrow"></span>
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627:65:    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null, $mailer = null, $senderEmailOverride = null)
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-66-    {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-67-        $senderEmail = Configuration::getValueFromName('no_reply_email');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-68-        $senderName  = Configuration::getValueFromName('from_name');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-69-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-70-        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-71-        $cc_array = is_string($cc_str) && trim($cc_str) !== ''
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-72-            ? explode(',', $cc_str)
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-73-            : [];
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-74-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-75-        //see if email sending is in test mode
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-76-        $is_email_test_mode = config('general.email.is_test_mode');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-77-        if ($is_email_test_mode) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-78-            $senderEmail = config('general.email.test_email_from');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-79-        }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-80-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-81-        // Test mode must retain its configured sender address.
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-82-        // Outside test mode, use the explicitly selected SMTP account's address.
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-83-        if (!$is_email_test_mode && $senderEmailOverride) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-84-            $senderEmail = $senderEmailOverride;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-85-        }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-86-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-87-        // dd($senderEmail);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-88-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-89-        $sitePath    = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-90-        $siteName    = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-91-        // $office = Office::with('detail')->find(Auth::User()->office_id);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-92-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-93-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-94-        $data = array(
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-95-            'logopath' => 'assets/admin/img/logo.png',
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-96-            'content'  => $content,
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-97-            'footer'   => ' Copyright ' . date('Y') . ' ',
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-98-            'sitepath' => $sitePath,
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-99-            'sitename' => $siteName,
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-100-        );
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-101-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-102-        // Normalize recipients to support both single and multiple addresses.
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-103-        $receiverEmails = is_array($receiverEmail) ? $receiverEmail : [$receiverEmail];
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-104-        $receiverEmailKeys = array_map(function ($email) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-105-            return strtolower(trim((string) $email));
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-106-        }, $receiverEmails);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-107-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-108-        // Remove sender and all primary recipients from CC.
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-109-        $cc_array = array_values(array_filter($cc_array, function ($cc) use ($senderEmail, $receiverEmailKeys) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-110-            $cc = strtolower(trim($cc));
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-111-            return $cc !== "" &&
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-112-                $cc !== strtolower(trim((string) $senderEmail)) &&
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-113-                !in_array($cc, $receiverEmailKeys, true);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-114-        }));
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-115-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-116-        try {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-117-            $mailService = $mailer ? Mail::mailer($mailer) : Mail::mailer();
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-118-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-119-            $sentMessage = $mailService->send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-120-                if ($office_email) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-121-                    if (!$office_name) $office_name = $office_email;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-122-                    $message->from($office_email, $office_name);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-123-                } else {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-124-                    $message->from($senderEmail, $senderName);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-125-                }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-126-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-127-                $message->to($receiverEmail)->subject($subject);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-128-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-129-                $message->cc($cc_array);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-130-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-131-                if (count($attachments) > 0) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-132-                    foreach ($attachments as $attachment) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-133-                        $message->attach($attachment);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-134-                    }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-135-                }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-136-            });
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-137-            if ($sentMessage === null) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-138-                \Illuminate\Support\Facades\Log::warning("Password reset email returned no sent message.", [
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-139-                    "mailer" => $mailer ?: config("mail.default"),
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-140-                    "sender_configured" => !empty($senderEmail),
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-141-                ]);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-142-                return false;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-143-            }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-144-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-145-            return true;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-146-        } catch (RfcComplianceException | TransportExceptionInterface $e) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-147-            \Illuminate\Support\Facades\Log::warning("Password reset email transport failed.", [
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-148-                "exception" => get_class($e),
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-149-                "code" => $e->getCode(),
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-150-                "message" => preg_replace("/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i", "[EMAIL HIDDEN]", $e->getMessage()),
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-151-            ]);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-152-            return false;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-153-        }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-154-    }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-155-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-156-    /**
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-157-     * create captcha image dynamically
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-158-     *
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-159-     * @return string
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-160-     */
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-161-    public static function create_captcha()
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-162-    {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-163-        $builder = new CaptchaBuilder;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-164-        $builder->build();
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-165-        $captcha = $builder->inline();
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-166-        Session::put('phrase', $builder->getPhrase());
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-167-        return $captcha;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-168-    }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-169-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-170-    /**
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-171-     * Text is limited as provided length
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-172-     *
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-173-     * @return string
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-174-     */
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-175-    public static function charcut($text, $max_length = 450, $tail = ' ...')
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-176-    {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-177-        $tail_len = strlen($tail);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-178-        if (strlen($text) > $max_length) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-179-            $tmp_text = substr($text, 0, $max_length - $tail_len);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-180-            if (substr($text, $max_length - $tail_len, 1) == ' ') {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-181-                $text = $tmp_text;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-182-            } else {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-183-                $pos  = strrpos($tmp_text, ' ');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-184-                $text = substr($text, 0, $pos);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-185-            }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-186-            $text = $text . $tail;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-187-        }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-188-        return $text;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-189-    }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-190-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-191-    // get subheader in content
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-192-    public static function GetSubContentlist($parenturl, $parentId, $counter = "1")
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-193-    {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-194-        $sitePath = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-195-        $siteName = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-196-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-197-        $menuList = "";
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-198-        $newCount = $counter + 1;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-199-        if ($parentId != 0) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-200-            $listLevHeader = Home::headerContentAllList($parentId);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-201-            //        echo count($listLevHeader)."<br />";
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-202-            if (count($listLevHeader) > 0) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-203-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-204-                $menuList .= "<table class='roadproj table-striped table-condensed'><thead><tr><th>SN</th><th>Name</th><th>Download</th></tr></thead><tbody>";
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-205-                $subCount = 1;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-206-                foreach ($listLevHeader as $lev2Content) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-207-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-208-                    $listLev2Header = Home::headerContentMenus($lev2Content->id);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-209-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-210-                    $menuList .= '<tr><td>' . $subCount . '</td>';
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-211-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-212-                    $menuList .= '<td>' . $lev2Content->content_heading . '</td>';
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-213-                    // $menuList .= '<td>'.$lev2Content->content_attachment.'</td>';
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-214-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-215-                    if (file_exists("uploads/pages/" . $lev2Content->content_attachment) && $lev2Content->content_attachment != '') {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-216-                        // echo "uploads/page/".$lev2Content->content_attachment;exit;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-217-                        $menuList .= '<td><span><a href="' . $sitePath . 'home/page/force/' . $lev2Content->content_url . '" target="_blank">
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-218-                                                          <i class="glyphicon glyphicon-download mr6"></i>Download</a>
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-219-                                                          </span></td>';
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-220-                        $menuList .= '</tr>';
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-221-                    } else {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-222-                        $menuList .= '<td>File Not found.</td>';
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-223-                    }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-224-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-225-                    $menuList .= '</tr>';
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-226-                }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-227-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-228-                $subCount++;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-229-                $menuList .= '</tbody></table>';
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-230-            }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-231-        }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-232-        return $menuList;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-233-    }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-234-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-235-    // get subheader in content
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-236-    public static function GetSubContentDoclist($parenturl, $parentId, $counter = "1")
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-237-    {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-238-        $sitePath = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-239-        $siteName = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-240-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-241-        $menuList = "";
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-242-        $newCount = $counter + 1;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-243-        if ($parentId != 0) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-244-            $listLevHeader = Content::content_alllist_for_attachment($parentId);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-245-            //        echo count($listLevHeader)."<br />";
 --
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-208-                @if (in_array(29, $accessList))
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-209-                    <li id="staffs"><a class="" href=" {{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-210-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-211-                @php
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-212-
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-213-                @endphp
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-214-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-215-                    <li id="office_chiefs"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-216-                            href=" {{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-217-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-218-                @if (in_array(26, $accessList) && Auth::User()->user_type_id != 2)
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-219-                    {{-- <li id="emailrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117:220:                            href=" {{ route('admin.email.request') }}">Request
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-221-                            Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-222-                @else
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-223-                    <li id="loginrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-224-                            href=" {{ route('admin.login-credentials.request') }}">Login Credential
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-225-                            Requests</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-226-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-227-            </ul>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-228-        </li>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-229-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-230-
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-231-        <?php if(in_array(13,$accessList) || in_array(24,$accessList) || in_array(15,$accessList) || in_array(19,$accessList) || in_array(21,$accessList) || in_array(25,$accessList) || in_array(28,$accessList)) { ?>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-232-        <li id="misc" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-233-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-234-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Misc
-resources/views/layout/admin/sidebar.blade.php.bak-flash-superadmin-only-20261117-235-                <span class="arrow"></span>
+app/Helpers/Helper.php.before-laravel13-mailer:64:    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null)
+app/Helpers/Helper.php.before-laravel13-mailer-65-    {
+app/Helpers/Helper.php.before-laravel13-mailer-66-        $senderEmail = Configuration::getValueFromName('no_reply_email');
+app/Helpers/Helper.php.before-laravel13-mailer-67-        $senderName  = Configuration::getValueFromName('from_name');
+app/Helpers/Helper.php.before-laravel13-mailer-68-
+app/Helpers/Helper.php.before-laravel13-mailer-69-        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
+app/Helpers/Helper.php.before-laravel13-mailer-70-        $cc_array = explode(',', $cc_str);
+app/Helpers/Helper.php.before-laravel13-mailer-71-
+app/Helpers/Helper.php.before-laravel13-mailer-72-        //see if email sending is in test mode
+app/Helpers/Helper.php.before-laravel13-mailer-73-        $is_email_test_mode = config('general.email.is_test_mode');
+app/Helpers/Helper.php.before-laravel13-mailer-74-        if($is_email_test_mode) $senderEmail =config('general.email.test_email_from');
+app/Helpers/Helper.php.before-laravel13-mailer-75-
+app/Helpers/Helper.php.before-laravel13-mailer-76-        // dd($senderEmail);
+app/Helpers/Helper.php.before-laravel13-mailer-77-
+app/Helpers/Helper.php.before-laravel13-mailer-78-        $sitePath    = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.before-laravel13-mailer-79-        $siteName    = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.before-laravel13-mailer-80-        // $office = Office::with('detail')->find(Auth::User()->office_id);
+app/Helpers/Helper.php.before-laravel13-mailer-81-
+app/Helpers/Helper.php.before-laravel13-mailer-82-
+app/Helpers/Helper.php.before-laravel13-mailer-83-        $data = array(
+app/Helpers/Helper.php.before-laravel13-mailer-84-            'logopath' => 'assets/admin/img/logo.png',
+app/Helpers/Helper.php.before-laravel13-mailer-85-            'content'  => $content,
+app/Helpers/Helper.php.before-laravel13-mailer-86-            'footer'   => ' Copyright ' . date('Y') . ' ',
+app/Helpers/Helper.php.before-laravel13-mailer-87-            'sitepath' => $sitePath,
+app/Helpers/Helper.php.before-laravel13-mailer-88-            'sitename' => $siteName,
+app/Helpers/Helper.php.before-laravel13-mailer-89-        );
+app/Helpers/Helper.php.before-laravel13-mailer-90-
+app/Helpers/Helper.php.before-laravel13-mailer-91-        //strip out cc email if it is same as sender email
+app/Helpers/Helper.php.before-laravel13-mailer-92-        $index = array_search($receiverEmail, $cc_array);
+app/Helpers/Helper.php.before-laravel13-mailer-93-        if($index >= 0){
+app/Helpers/Helper.php.before-laravel13-mailer-94-            unset($cc_array[$index]);
+app/Helpers/Helper.php.before-laravel13-mailer-95-        }
+app/Helpers/Helper.php.before-laravel13-mailer-96-
+app/Helpers/Helper.php.before-laravel13-mailer-97-        try {
+app/Helpers/Helper.php.before-laravel13-mailer-98-            Mail::send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array) {
+app/Helpers/Helper.php.before-laravel13-mailer-99-                if ($office_email) {
+app/Helpers/Helper.php.before-laravel13-mailer-100-                    if (!$office_name) $office_name = $office_email;
+app/Helpers/Helper.php.before-laravel13-mailer-101-                    $message->from($office_email, $office_name);
+app/Helpers/Helper.php.before-laravel13-mailer-102-                } else {
+app/Helpers/Helper.php.before-laravel13-mailer-103-                    $message->from($senderEmail, $senderName);
+app/Helpers/Helper.php.before-laravel13-mailer-104-                }
+app/Helpers/Helper.php.before-laravel13-mailer-105-
+app/Helpers/Helper.php.before-laravel13-mailer-106-                $message->to($receiverEmail)->subject($subject);
+app/Helpers/Helper.php.before-laravel13-mailer-107-
+app/Helpers/Helper.php.before-laravel13-mailer-108-                $message->cc($cc_array);
+app/Helpers/Helper.php.before-laravel13-mailer-109-
+app/Helpers/Helper.php.before-laravel13-mailer-110-                if (count($attachments) > 0) {
+app/Helpers/Helper.php.before-laravel13-mailer-111-                    foreach ($attachments as $attachment) {
+app/Helpers/Helper.php.before-laravel13-mailer-112-                        $message->attach($attachment);
+app/Helpers/Helper.php.before-laravel13-mailer-113-                    }
+app/Helpers/Helper.php.before-laravel13-mailer-114-                }
+app/Helpers/Helper.php.before-laravel13-mailer-115-            });
+app/Helpers/Helper.php.before-laravel13-mailer-116-            return count(Mail::failures()) > 0 ? false : true;
+app/Helpers/Helper.php.before-laravel13-mailer-117-        } catch (Swift_RfcComplianceException $e) {
+app/Helpers/Helper.php.before-laravel13-mailer-118-            info($e->getMessage());
+app/Helpers/Helper.php.before-laravel13-mailer-119-            return false;
+app/Helpers/Helper.php.before-laravel13-mailer-120-        }
+app/Helpers/Helper.php.before-laravel13-mailer-121-    }
+app/Helpers/Helper.php.before-laravel13-mailer-122-
+app/Helpers/Helper.php.before-laravel13-mailer-123-    /**
+app/Helpers/Helper.php.before-laravel13-mailer-124-     * create captcha image dynamically
+app/Helpers/Helper.php.before-laravel13-mailer-125-     *
+app/Helpers/Helper.php.before-laravel13-mailer-126-     * @return string
+app/Helpers/Helper.php.before-laravel13-mailer-127-     */
+app/Helpers/Helper.php.before-laravel13-mailer-128-    public static function create_captcha()
+app/Helpers/Helper.php.before-laravel13-mailer-129-    {
+app/Helpers/Helper.php.before-laravel13-mailer-130-        $builder = new CaptchaBuilder;
+app/Helpers/Helper.php.before-laravel13-mailer-131-        $builder->build();
+app/Helpers/Helper.php.before-laravel13-mailer-132-        $captcha = $builder->inline();
+app/Helpers/Helper.php.before-laravel13-mailer-133-        Session::put('phrase', $builder->getPhrase());
+app/Helpers/Helper.php.before-laravel13-mailer-134-        return $captcha;
+app/Helpers/Helper.php.before-laravel13-mailer-135-    }
+app/Helpers/Helper.php.before-laravel13-mailer-136-
+app/Helpers/Helper.php.before-laravel13-mailer-137-    /**
+app/Helpers/Helper.php.before-laravel13-mailer-138-     * Text is limited as provided length
+app/Helpers/Helper.php.before-laravel13-mailer-139-     *
+app/Helpers/Helper.php.before-laravel13-mailer-140-     * @return string
+app/Helpers/Helper.php.before-laravel13-mailer-141-     */
+app/Helpers/Helper.php.before-laravel13-mailer-142-    public static function charcut($text, $max_length = 450, $tail = ' ...')
+app/Helpers/Helper.php.before-laravel13-mailer-143-    {
+app/Helpers/Helper.php.before-laravel13-mailer-144-        $tail_len = strlen($tail);
+app/Helpers/Helper.php.before-laravel13-mailer-145-        if (strlen($text) > $max_length) {
+app/Helpers/Helper.php.before-laravel13-mailer-146-            $tmp_text = substr($text, 0, $max_length - $tail_len);
+app/Helpers/Helper.php.before-laravel13-mailer-147-            if (substr($text, $max_length - $tail_len, 1) == ' ') {
+app/Helpers/Helper.php.before-laravel13-mailer-148-                $text = $tmp_text;
+app/Helpers/Helper.php.before-laravel13-mailer-149-            } else {
+app/Helpers/Helper.php.before-laravel13-mailer-150-                $pos  = strrpos($tmp_text, ' ');
+app/Helpers/Helper.php.before-laravel13-mailer-151-                $text = substr($text, 0, $pos);
+app/Helpers/Helper.php.before-laravel13-mailer-152-            }
+app/Helpers/Helper.php.before-laravel13-mailer-153-            $text = $text . $tail;
+app/Helpers/Helper.php.before-laravel13-mailer-154-        }
+app/Helpers/Helper.php.before-laravel13-mailer-155-        return $text;
+app/Helpers/Helper.php.before-laravel13-mailer-156-    }
+app/Helpers/Helper.php.before-laravel13-mailer-157-
+app/Helpers/Helper.php.before-laravel13-mailer-158-    // get subheader in content
+app/Helpers/Helper.php.before-laravel13-mailer-159-    public static function GetSubContentlist($parenturl, $parentId, $counter = "1")
+app/Helpers/Helper.php.before-laravel13-mailer-160-    {
+app/Helpers/Helper.php.before-laravel13-mailer-161-        $sitePath = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.before-laravel13-mailer-162-        $siteName = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.before-laravel13-mailer-163-
+app/Helpers/Helper.php.before-laravel13-mailer-164-        $menuList = "";
+app/Helpers/Helper.php.before-laravel13-mailer-165-        $newCount = $counter + 1;
+app/Helpers/Helper.php.before-laravel13-mailer-166-        if ($parentId != 0) {
+app/Helpers/Helper.php.before-laravel13-mailer-167-            $listLevHeader = Home::headerContentAllList($parentId);
+app/Helpers/Helper.php.before-laravel13-mailer-168-            //        echo count($listLevHeader)."<br />";
+app/Helpers/Helper.php.before-laravel13-mailer-169-            if (count($listLevHeader) > 0) {
+app/Helpers/Helper.php.before-laravel13-mailer-170-
+app/Helpers/Helper.php.before-laravel13-mailer-171-                $menuList .= "<table class='roadproj table-striped table-condensed'><thead><tr><th>SN</th><th>Name</th><th>Download</th></tr></thead><tbody>";
+app/Helpers/Helper.php.before-laravel13-mailer-172-                $subCount = 1;
+app/Helpers/Helper.php.before-laravel13-mailer-173-                foreach ($listLevHeader as $lev2Content) {
+app/Helpers/Helper.php.before-laravel13-mailer-174-
+app/Helpers/Helper.php.before-laravel13-mailer-175-                    $listLev2Header = Home::headerContentMenus($lev2Content->id);
+app/Helpers/Helper.php.before-laravel13-mailer-176-
+app/Helpers/Helper.php.before-laravel13-mailer-177-                    $menuList .= '<tr><td>' . $subCount . '</td>';
+app/Helpers/Helper.php.before-laravel13-mailer-178-
+app/Helpers/Helper.php.before-laravel13-mailer-179-                    $menuList .= '<td>' . $lev2Content->content_heading . '</td>';
+app/Helpers/Helper.php.before-laravel13-mailer-180-                    // $menuList .= '<td>'.$lev2Content->content_attachment.'</td>';
+app/Helpers/Helper.php.before-laravel13-mailer-181-
+app/Helpers/Helper.php.before-laravel13-mailer-182-                    if (file_exists("uploads/pages/" . $lev2Content->content_attachment) && $lev2Content->content_attachment != '') {
+app/Helpers/Helper.php.before-laravel13-mailer-183-                        // echo "uploads/page/".$lev2Content->content_attachment;exit;
+app/Helpers/Helper.php.before-laravel13-mailer-184-                        $menuList .= '<td><span><a href="' . $sitePath . 'home/page/force/' . $lev2Content->content_url . '" target="_blank">
+app/Helpers/Helper.php.before-laravel13-mailer-185-                                                                 <i class="glyphicon glyphicon-download mr6"></i>Download</a>
+app/Helpers/Helper.php.before-laravel13-mailer-186-                                                                 </span></td>';
+app/Helpers/Helper.php.before-laravel13-mailer-187-                        $menuList .= '</tr>';
+app/Helpers/Helper.php.before-laravel13-mailer-188-                    } else {
+app/Helpers/Helper.php.before-laravel13-mailer-189-                        $menuList .= '<td>File Not found.</td>';
+app/Helpers/Helper.php.before-laravel13-mailer-190-                    }
+app/Helpers/Helper.php.before-laravel13-mailer-191-
+app/Helpers/Helper.php.before-laravel13-mailer-192-                    $menuList .= '</tr>';
+app/Helpers/Helper.php.before-laravel13-mailer-193-                }
+app/Helpers/Helper.php.before-laravel13-mailer-194-
+app/Helpers/Helper.php.before-laravel13-mailer-195-                $subCount++;
+app/Helpers/Helper.php.before-laravel13-mailer-196-                $menuList .= '</tbody></table>';
+app/Helpers/Helper.php.before-laravel13-mailer-197-            }
+app/Helpers/Helper.php.before-laravel13-mailer-198-        }
+app/Helpers/Helper.php.before-laravel13-mailer-199-        return $menuList;
+app/Helpers/Helper.php.before-laravel13-mailer-200-    }
+app/Helpers/Helper.php.before-laravel13-mailer-201-
+app/Helpers/Helper.php.before-laravel13-mailer-202-    // get subheader in content
+app/Helpers/Helper.php.before-laravel13-mailer-203-    public static function GetSubContentDoclist($parenturl, $parentId, $counter = "1")
+app/Helpers/Helper.php.before-laravel13-mailer-204-    {
+app/Helpers/Helper.php.before-laravel13-mailer-205-        $sitePath = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.before-laravel13-mailer-206-        $siteName = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.before-laravel13-mailer-207-
+app/Helpers/Helper.php.before-laravel13-mailer-208-        $menuList = "";
+app/Helpers/Helper.php.before-laravel13-mailer-209-        $newCount = $counter + 1;
+app/Helpers/Helper.php.before-laravel13-mailer-210-        if ($parentId != 0) {
+app/Helpers/Helper.php.before-laravel13-mailer-211-            $listLevHeader = Content::content_alllist_for_attachment($parentId);
+app/Helpers/Helper.php.before-laravel13-mailer-212-            //        echo count($listLevHeader)."<br />";
+app/Helpers/Helper.php.before-laravel13-mailer-213-            if (count($listLevHeader) > 0) {
+app/Helpers/Helper.php.before-laravel13-mailer-214-
+app/Helpers/Helper.php.before-laravel13-mailer-215-                $menuList .= "<table class='table table-striped table-condensed'><thead><tr><th>SN</th><th>Name</th><th>Download</th></tr></thead><tbody>";
+app/Helpers/Helper.php.before-laravel13-mailer-216-                $subCount = 1;
+app/Helpers/Helper.php.before-laravel13-mailer-217-                foreach ($listLevHeader as $lev2Content) {
+app/Helpers/Helper.php.before-laravel13-mailer-218-
+app/Helpers/Helper.php.before-laravel13-mailer-219-                    $menuList .= '<tr><td>' . $subCount . '</td>';
+app/Helpers/Helper.php.before-laravel13-mailer-220-
+app/Helpers/Helper.php.before-laravel13-mailer-221-                    $menuList .= '<td>' . $lev2Content->document_name . '</td>';
+app/Helpers/Helper.php.before-laravel13-mailer-222-                    // $menuList .= '<td>'.$lev2Content->content_attachment.'</td>';
+app/Helpers/Helper.php.before-laravel13-mailer-223-
+app/Helpers/Helper.php.before-laravel13-mailer-224-                    if (file_exists("uploads/pages/" . $lev2Content->document_attachment) && $lev2Content->document_attachment != '') {
+app/Helpers/Helper.php.before-laravel13-mailer-225-                        // echo "uploads/page/".$lev2Content->content_attachment;exit;
+app/Helpers/Helper.php.before-laravel13-mailer-226-                        $menuList .= '<td><span><a href="' . $sitePath . 'home/page/force/' . $lev2Content->id . '" target="_blank">
+app/Helpers/Helper.php.before-laravel13-mailer-227-                                                                 <i class="glyphicon glyphicon-download mr6"></i>Download</a>
+app/Helpers/Helper.php.before-laravel13-mailer-228-                                                                 </span></td>';
+app/Helpers/Helper.php.before-laravel13-mailer-229-                        $menuList .= '</tr>';
+app/Helpers/Helper.php.before-laravel13-mailer-230-                    } else {
+app/Helpers/Helper.php.before-laravel13-mailer-231-                        $menuList .= '<td>File Not found.</td>';
+app/Helpers/Helper.php.before-laravel13-mailer-232-                    }
+app/Helpers/Helper.php.before-laravel13-mailer-233-
+app/Helpers/Helper.php.before-laravel13-mailer-234-                    $menuList .= '</tr>';
+app/Helpers/Helper.php.before-laravel13-mailer-235-                    $subCount++;
+app/Helpers/Helper.php.before-laravel13-mailer-236-                }
+app/Helpers/Helper.php.before-laravel13-mailer-237-
+app/Helpers/Helper.php.before-laravel13-mailer-238-                $menuList .= '</tbody></table>';
+app/Helpers/Helper.php.before-laravel13-mailer-239-            }
+app/Helpers/Helper.php.before-laravel13-mailer-240-        }
+app/Helpers/Helper.php.before-laravel13-mailer-241-        return $menuList;
+app/Helpers/Helper.php.before-laravel13-mailer-242-    }
+app/Helpers/Helper.php.before-laravel13-mailer-243-
+app/Helpers/Helper.php.before-laravel13-mailer-244-    public static function getNameOftext($key, $lang)
 --
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-205-                @if (in_array(29, $accessList))
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-206-                    <li id="staffs"><a class="" href=" {{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-207-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-208-                @php
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-209-
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-210-                @endphp
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-211-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-212-                    <li id="office_chiefs"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-213-                            href=" {{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-214-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-215-                @if (in_array(26, $accessList) && Auth::User()->user_type_id != 2)
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-216-                    {{-- <li id="emailrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117:217:                            href=" {{ route('admin.email.request') }}">Request
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-218-                            Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-219-                @else
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-220-                    <li id="loginrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-221-                            href=" {{ route('admin.login-credentials.request') }}">Login Credential
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-222-                            Requests</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-223-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-224-            </ul>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-225-        </li>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-226-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-227-
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-228-        <?php if(in_array(13,$accessList) || in_array(24,$accessList) || in_array(15,$accessList) || in_array(19,$accessList) || in_array(21,$accessList) || in_array(25,$accessList) || in_array(28,$accessList)) { ?>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-229-        <li id="misc" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-230-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-231-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Misc
-resources/views/layout/admin/sidebar.blade.php.bak-flash-control-20261117-232-                <span class="arrow"></span>
+app/Helpers/Helper.php.bak-contact-bcc-20261117:65:    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null, $mailer = null, $senderEmailOverride = null, $suppressConfiguredCc = false)
+app/Helpers/Helper.php.bak-contact-bcc-20261117-66-    {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-67-        $senderEmail = Configuration::getValueFromName('no_reply_email');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-68-        $senderName  = Configuration::getValueFromName('from_name');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-69-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-70-        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-71-        $configuredCc = is_string($cc_str) && trim($cc_str) !== ''
+app/Helpers/Helper.php.bak-contact-bcc-20261117-72-            ? explode(',', $cc_str)
+app/Helpers/Helper.php.bak-contact-bcc-20261117-73-            : [];
+app/Helpers/Helper.php.bak-contact-bcc-20261117-74-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-75-        // Contact Form can suppress global automatic CC and use visitor CC only.
+app/Helpers/Helper.php.bak-contact-bcc-20261117-76-        $cc_array = $suppressConfiguredCc
+app/Helpers/Helper.php.bak-contact-bcc-20261117-77-            ? (is_array($ccBCC) ? $ccBCC : [])
+app/Helpers/Helper.php.bak-contact-bcc-20261117-78-            : array_merge($configuredCc, is_array($ccBCC) ? $ccBCC : []);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-79-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-80-        //see if email sending is in test mode
+app/Helpers/Helper.php.bak-contact-bcc-20261117-81-        $is_email_test_mode = config('general.email.is_test_mode');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-82-        if ($is_email_test_mode) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-83-            $senderEmail = config('general.email.test_email_from');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-84-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-85-            // In Contact Form test mode, never CC a visitor-supplied address.
+app/Helpers/Helper.php.bak-contact-bcc-20261117-86-            if ($suppressConfiguredCc) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-87-                $cc_array = [];
+app/Helpers/Helper.php.bak-contact-bcc-20261117-88-            }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-89-        }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-90-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-91-        // Test mode must retain its configured sender address.
+app/Helpers/Helper.php.bak-contact-bcc-20261117-92-        // Outside test mode, use the explicitly selected SMTP account's address.
+app/Helpers/Helper.php.bak-contact-bcc-20261117-93-        if (!$is_email_test_mode && $senderEmailOverride) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-94-            $senderEmail = $senderEmailOverride;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-95-        }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-96-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-97-        // dd($senderEmail);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-98-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-99-        $sitePath    = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-100-        $siteName    = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-101-        // $office = Office::with('detail')->find(Auth::User()->office_id);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-102-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-103-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-104-        $data = array(
+app/Helpers/Helper.php.bak-contact-bcc-20261117-105-            'logopath' => 'assets/admin/img/logo.png',
+app/Helpers/Helper.php.bak-contact-bcc-20261117-106-            'content'  => $content,
+app/Helpers/Helper.php.bak-contact-bcc-20261117-107-            'footer'   => ' Copyright ' . date('Y') . ' ',
+app/Helpers/Helper.php.bak-contact-bcc-20261117-108-            'sitepath' => $sitePath,
+app/Helpers/Helper.php.bak-contact-bcc-20261117-109-            'sitename' => $siteName,
+app/Helpers/Helper.php.bak-contact-bcc-20261117-110-        );
+app/Helpers/Helper.php.bak-contact-bcc-20261117-111-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-112-        // Normalize recipients to support both single and multiple addresses.
+app/Helpers/Helper.php.bak-contact-bcc-20261117-113-        $receiverEmails = is_array($receiverEmail) ? $receiverEmail : [$receiverEmail];
+app/Helpers/Helper.php.bak-contact-bcc-20261117-114-        $receiverEmailKeys = array_map(function ($email) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-115-            return strtolower(trim((string) $email));
+app/Helpers/Helper.php.bak-contact-bcc-20261117-116-        }, $receiverEmails);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-117-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-118-        // Remove sender and all primary recipients from CC.
+app/Helpers/Helper.php.bak-contact-bcc-20261117-119-        $cc_array = array_values(array_filter($cc_array, function ($cc) use ($senderEmail, $receiverEmailKeys) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-120-            $cc = strtolower(trim($cc));
+app/Helpers/Helper.php.bak-contact-bcc-20261117-121-            return $cc !== "" &&
+app/Helpers/Helper.php.bak-contact-bcc-20261117-122-                $cc !== strtolower(trim((string) $senderEmail)) &&
+app/Helpers/Helper.php.bak-contact-bcc-20261117-123-                !in_array($cc, $receiverEmailKeys, true);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-124-        }));
+app/Helpers/Helper.php.bak-contact-bcc-20261117-125-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-126-        try {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-127-            $mailService = $mailer ? Mail::mailer($mailer) : Mail::mailer();
+app/Helpers/Helper.php.bak-contact-bcc-20261117-128-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-129-            $sentMessage = $mailService->send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-130-                if ($office_email) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-131-                    if (!$office_name) $office_name = $office_email;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-132-                    $message->from($office_email, $office_name);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-133-                } else {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-134-                    $message->from($senderEmail, $senderName);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-135-                }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-136-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-137-                $message->to($receiverEmail)->subject($subject);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-138-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-139-                $message->cc($cc_array);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-140-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-141-                if (count($attachments) > 0) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-142-                    foreach ($attachments as $attachment) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-143-                        $message->attach($attachment);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-144-                    }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-145-                }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-146-            });
+app/Helpers/Helper.php.bak-contact-bcc-20261117-147-            if ($sentMessage === null) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-148-                \Illuminate\Support\Facades\Log::warning("Password reset email returned no sent message.", [
+app/Helpers/Helper.php.bak-contact-bcc-20261117-149-                    "mailer" => $mailer ?: config("mail.default"),
+app/Helpers/Helper.php.bak-contact-bcc-20261117-150-                    "sender_configured" => !empty($senderEmail),
+app/Helpers/Helper.php.bak-contact-bcc-20261117-151-                ]);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-152-                return false;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-153-            }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-154-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-155-            return true;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-156-        } catch (RfcComplianceException | TransportExceptionInterface $e) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-157-            \Illuminate\Support\Facades\Log::warning("Password reset email transport failed.", [
+app/Helpers/Helper.php.bak-contact-bcc-20261117-158-                "exception" => get_class($e),
+app/Helpers/Helper.php.bak-contact-bcc-20261117-159-                "code" => $e->getCode(),
+app/Helpers/Helper.php.bak-contact-bcc-20261117-160-                "message" => preg_replace("/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i", "[EMAIL HIDDEN]", $e->getMessage()),
+app/Helpers/Helper.php.bak-contact-bcc-20261117-161-            ]);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-162-            return false;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-163-        }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-164-    }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-165-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-166-    /**
+app/Helpers/Helper.php.bak-contact-bcc-20261117-167-     * create captcha image dynamically
+app/Helpers/Helper.php.bak-contact-bcc-20261117-168-     *
+app/Helpers/Helper.php.bak-contact-bcc-20261117-169-     * @return string
+app/Helpers/Helper.php.bak-contact-bcc-20261117-170-     */
+app/Helpers/Helper.php.bak-contact-bcc-20261117-171-    public static function create_captcha()
+app/Helpers/Helper.php.bak-contact-bcc-20261117-172-    {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-173-        $builder = new CaptchaBuilder;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-174-        $builder->build();
+app/Helpers/Helper.php.bak-contact-bcc-20261117-175-        $captcha = $builder->inline();
+app/Helpers/Helper.php.bak-contact-bcc-20261117-176-        Session::put('phrase', $builder->getPhrase());
+app/Helpers/Helper.php.bak-contact-bcc-20261117-177-        return $captcha;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-178-    }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-179-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-180-    /**
+app/Helpers/Helper.php.bak-contact-bcc-20261117-181-     * Text is limited as provided length
+app/Helpers/Helper.php.bak-contact-bcc-20261117-182-     *
+app/Helpers/Helper.php.bak-contact-bcc-20261117-183-     * @return string
+app/Helpers/Helper.php.bak-contact-bcc-20261117-184-     */
+app/Helpers/Helper.php.bak-contact-bcc-20261117-185-    public static function charcut($text, $max_length = 450, $tail = ' ...')
+app/Helpers/Helper.php.bak-contact-bcc-20261117-186-    {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-187-        $tail_len = strlen($tail);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-188-        if (strlen($text) > $max_length) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-189-            $tmp_text = substr($text, 0, $max_length - $tail_len);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-190-            if (substr($text, $max_length - $tail_len, 1) == ' ') {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-191-                $text = $tmp_text;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-192-            } else {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-193-                $pos  = strrpos($tmp_text, ' ');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-194-                $text = substr($text, 0, $pos);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-195-            }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-196-            $text = $text . $tail;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-197-        }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-198-        return $text;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-199-    }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-200-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-201-    // get subheader in content
+app/Helpers/Helper.php.bak-contact-bcc-20261117-202-    public static function GetSubContentlist($parenturl, $parentId, $counter = "1")
+app/Helpers/Helper.php.bak-contact-bcc-20261117-203-    {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-204-        $sitePath = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-205-        $siteName = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-206-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-207-        $menuList = "";
+app/Helpers/Helper.php.bak-contact-bcc-20261117-208-        $newCount = $counter + 1;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-209-        if ($parentId != 0) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-210-            $listLevHeader = Home::headerContentAllList($parentId);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-211-            //        echo count($listLevHeader)."<br />";
+app/Helpers/Helper.php.bak-contact-bcc-20261117-212-            if (count($listLevHeader) > 0) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-213-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-214-                $menuList .= "<table class='roadproj table-striped table-condensed'><thead><tr><th>SN</th><th>Name</th><th>Download</th></tr></thead><tbody>";
+app/Helpers/Helper.php.bak-contact-bcc-20261117-215-                $subCount = 1;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-216-                foreach ($listLevHeader as $lev2Content) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-217-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-218-                    $listLev2Header = Home::headerContentMenus($lev2Content->id);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-219-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-220-                    $menuList .= '<tr><td>' . $subCount . '</td>';
+app/Helpers/Helper.php.bak-contact-bcc-20261117-221-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-222-                    $menuList .= '<td>' . $lev2Content->content_heading . '</td>';
+app/Helpers/Helper.php.bak-contact-bcc-20261117-223-                    // $menuList .= '<td>'.$lev2Content->content_attachment.'</td>';
+app/Helpers/Helper.php.bak-contact-bcc-20261117-224-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-225-                    if (file_exists("uploads/pages/" . $lev2Content->content_attachment) && $lev2Content->content_attachment != '') {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-226-                        // echo "uploads/page/".$lev2Content->content_attachment;exit;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-227-                        $menuList .= '<td><span><a href="' . $sitePath . 'home/page/force/' . $lev2Content->content_url . '" target="_blank">
+app/Helpers/Helper.php.bak-contact-bcc-20261117-228-                                                                <i class="glyphicon glyphicon-download mr6"></i>Download</a>
+app/Helpers/Helper.php.bak-contact-bcc-20261117-229-                                                                </span></td>';
+app/Helpers/Helper.php.bak-contact-bcc-20261117-230-                        $menuList .= '</tr>';
+app/Helpers/Helper.php.bak-contact-bcc-20261117-231-                    } else {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-232-                        $menuList .= '<td>File Not found.</td>';
+app/Helpers/Helper.php.bak-contact-bcc-20261117-233-                    }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-234-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-235-                    $menuList .= '</tr>';
+app/Helpers/Helper.php.bak-contact-bcc-20261117-236-                }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-237-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-238-                $subCount++;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-239-                $menuList .= '</tbody></table>';
+app/Helpers/Helper.php.bak-contact-bcc-20261117-240-            }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-241-        }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-242-        return $menuList;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-243-    }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-244-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-245-    // get subheader in content
 --
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-193-                @if (in_array(29, $accessList))
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-194-                    <li id="staffs"><a class="" href=" {{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-195-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-196-                @php
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-197-
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-198-                @endphp
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-199-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-200-                    <li id="office_chiefs"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-201-                            href=" {{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-202-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-203-                @if (in_array(26, $accessList) && Auth::User()->user_type_id != 2)
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-204-                    {{-- <li id="emailrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835:205:                            href=" {{ route('admin.email.request') }}">Request
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-206-                            Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-207-                @else
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-208-                    <li id="loginrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-209-                            href=" {{ route('admin.login-credentials.request') }}">Login Credential
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-210-                            Requests</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-211-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-212-            </ul>
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-213-        </li>
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-214-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-215-
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-216-        <?php if(in_array(13,$accessList) || in_array(24,$accessList) || in_array(15,$accessList) || in_array(19,$accessList) || in_array(21,$accessList) || in_array(25,$accessList) || in_array(28,$accessList)) { ?>
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-217-        <li id="misc" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-218-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-219-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Misc
-resources/views/layout/admin/sidebar.blade.php.bak-account-label-20261116-181835-220-                <span class="arrow"></span>
---
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-193-                @if (in_array(29, $accessList))
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-194-                    <li id="staffs"><a class="" href=" {{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-195-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-196-                @php
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-197-
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-198-                @endphp
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-199-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-200-                    <li id="office_chiefs"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-201-                            href=" {{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-202-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-203-                @if (in_array(26, $accessList) && Auth::User()->user_type_id != 2)
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-204-                    {{-- <li id="emailrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250:205:                            href=" {{ route('admin.email.request') }}">Request
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-206-                            Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-207-                @else
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-208-                    <li id="loginrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-209-                            href=" {{ route('admin.login-credentials.request') }}">Login Credential
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-210-                            Requests</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-211-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-212-            </ul>
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-213-        </li>
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-214-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-215-
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-216-        <?php if(in_array(13,$accessList) || in_array(24,$accessList) || in_array(15,$accessList) || in_array(19,$accessList) || in_array(21,$accessList) || in_array(25,$accessList) || in_array(28,$accessList)) { ?>
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-217-        <li id="misc" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-218-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-219-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Misc
-resources/views/layout/admin/sidebar.blade.php.bak-circular-admin-label-20261116-181250-220-                <span class="arrow"></span>
---
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-193-                @if (in_array(29, $accessList))
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-194-                    <li id="staffs"><a class="" href=" {{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-195-                @endif
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-196-                @php
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-197-
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-198-                @endphp
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-199-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-200-                    <li id="office_chiefs"><a class=""
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-201-                            href=" {{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-202-                @endif
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-203-                @if (in_array(26, $accessList) && Auth::User()->user_type_id != 2)
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-204-                    {{-- <li id="emailrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338:205:                            href=" {{ route('admin.email.request') }}">Request
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-206-                            Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-207-                @else
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-208-                    <li id="loginrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-209-                            href=" {{ route('admin.login-credentials.request') }}">Login Credential
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-210-                            Requests</a></li>
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-211-                @endif
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-212-            </ul>
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-213-        </li>
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-214-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-215-
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-216-        <?php if(in_array(13,$accessList) || in_array(24,$accessList) || in_array(15,$accessList) || in_array(19,$accessList) || in_array(21,$accessList) || in_array(25,$accessList) || in_array(28,$accessList)) { ?>
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-217-        <li id="misc" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-218-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-219-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Misc
-resources/views/layout/admin/sidebar.blade.php.pre-flash-box-20261117-080338-220-                <span class="arrow"></span>
---
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-193-                @if (in_array(29, $accessList))
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-194-                    <li id="staffs"><a class="" href=" {{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-195-                @endif
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-196-                @php
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-197-
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-198-                @endphp
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-199-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-200-                    <li id="office_chiefs"><a class=""
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-201-                            href=" {{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-202-                @endif
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-203-                @if (in_array(26, $accessList) && Auth::User()->user_type_id != 2)
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-204-                    {{-- <li id="emailrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore:205:                            href=" {{ route('admin.email.request') }}">Request
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-206-                            Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-207-                @else
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-208-                    <li id="loginrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-209-                            href=" {{ route('admin.login-credentials.request') }}">Login Credential
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-210-                            Requests</a></li>
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-211-                @endif
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-212-            </ul>
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-213-        </li>
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-214-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-215-
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-216-        <?php if(in_array(13,$accessList) || in_array(24,$accessList) || in_array(15,$accessList) || in_array(19,$accessList) || in_array(21,$accessList) || in_array(25,$accessList) || in_array(28,$accessList)) { ?>
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-217-        <li id="misc" class="has-sub">
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-218-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-219-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Misc
-resources/views/layout/admin/sidebar.blade.blade.php.before-role12-restore-220-                <span class="arrow"></span>
---
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-133-                    <li id="projects"><a class="" href=" {{ route('admin.projects') }}">Projects</a>
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-134-                    </li>
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-135-                @endif
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-136-                @if (in_array(29, $accessList) && !($roleId === 2 && (int) ($user->office_id ?? 0) === 4))
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-137-                    <li id="staffsmgmt"><a class="" href="{{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-138-                @endif
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-139-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-140-                    <li id="office_chiefs"><a class="" href="{{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-141-                @endif
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-142-                @if ($roleId === 12 && (int) ($user->office_id ?? 0) !== 4)
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-143-                    {{-- Credential Requests is displayed as a standalone menu below. --}}
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-144-                @elseif (in_array(26, $accessList) && $roleId !== 2)
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323:145:                    {{-- <li id="emailrequest"><a class="" href="{{ route('admin.email.request') }}">Request Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-146-                @else
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-147-                    <li id="loginrequest"><a class="" href="{{ route('admin.login-credentials.request') }}">Login Credential Requests</a></li>
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-148-                @endif
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-149-            </ul>
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-150-        </li>
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-151-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-152-
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-153-        <?php
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-154-                              if(in_array(2,$accessList) || in_array(4,$accessList) || in_array(10,$accessList) || in_array(18,$accessList) || in_array(22,$accessList) || in_array(27,$accessList) || in_array(31,$accessList))
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-155-                          { ?>
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-156-        <li id="informations" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-157-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-158-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Information
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-159-                <span class="arrow"></span>
-resources/views/layout/admin/sidebar.blade.php.backup_remove_menu_20261204_190323-160-            </a>
---
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-230-                @if (in_array(29, $accessList))
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-231-                    <li id="staffs"><a class="" href=" {{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-232-                @endif
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-233-                @php
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-234-
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-235-                @endphp
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-236-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-237-                    <li id="office_chiefs"><a class=""
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-238-                            href=" {{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-239-                @endif
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-240-                @if (in_array(26, $accessList) && Auth::User()->user_type_id != 2)
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-241-                    {{-- <li id="emailrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url:242:                            href=" {{ route('admin.email.request') }}">Request
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-243-                            Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-244-                @else
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-245-                    <li id="loginrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-246-                            href=" {{ route('admin.login-credentials.request') }}">Login Credential
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-247-                            Requests</a></li>
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-248-                @endif
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-249-            </ul>
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-250-        </li>
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-251-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-252-
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-253-        <?php if(in_array(13,$accessList) || in_array(24,$accessList) || in_array(15,$accessList) || in_array(19,$accessList) || in_array(21,$accessList) || in_array(25,$accessList) || in_array(28,$accessList)) { ?>
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-254-        <li id="misc" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-255-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-256-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Misc
-resources/views/layout/admin/sidebar.blade.php.backup-20261119-abs-url-257-                <span class="arrow"></span>
---
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-199-                @if (in_array(29, $accessList))
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-200-                    <li id="staffs"><a class="" href=" {{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-201-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-202-                @php
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-203-
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-204-                @endphp
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-205-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-206-                    <li id="office_chiefs"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-207-                            href=" {{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-208-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-209-                @if (in_array(26, $accessList) && Auth::User()->user_type_id != 2)
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-210-                    {{-- <li id="emailrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117:211:                            href=" {{ route('admin.email.request') }}">Request
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-212-                            Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-213-                @else
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-214-                    <li id="loginrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-215-                            href=" {{ route('admin.login-credentials.request') }}">Login Credential
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-216-                            Requests</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-217-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-218-            </ul>
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-219-        </li>
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-220-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-221-
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-222-        <?php if(in_array(13,$accessList) || in_array(24,$accessList) || in_array(15,$accessList) || in_array(19,$accessList) || in_array(21,$accessList) || in_array(25,$accessList) || in_array(28,$accessList)) { ?>
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-223-        <li id="misc" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-224-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-225-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Misc
-resources/views/layout/admin/sidebar.blade.php.bak-grms-menu-20261117-226-                <span class="arrow"></span>
---
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-208-                @if (in_array(29, $accessList))
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-209-                    <li id="staffs"><a class="" href=" {{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-210-                @endif
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-211-                @php
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-212-
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-213-                @endphp
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-214-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-215-                    <li id="office_chiefs"><a class=""
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-216-                            href=" {{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-217-                @endif
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-218-                @if (in_array(26, $accessList) && Auth::User()->user_type_id != 2)
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-219-                    {{-- <li id="emailrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655:220:                            href=" {{ route('admin.email.request') }}">Request
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-221-                            Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-222-                @else
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-223-                    <li id="loginrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-224-                            href=" {{ route('admin.login-credentials.request') }}">Login Credential
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-225-                            Requests</a></li>
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-226-                @endif
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-227-            </ul>
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-228-        </li>
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-229-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-230-
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-231-        <?php if(in_array(13,$accessList) || in_array(24,$accessList) || in_array(15,$accessList) || in_array(19,$accessList) || in_array(21,$accessList) || in_array(25,$accessList) || in_array(28,$accessList)) { ?>
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-232-        <li id="misc" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-233-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-234-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Misc
-resources/views/layout/admin/sidebar.blade.php.before-downloads-label-20261119-080655-235-                <span class="arrow"></span>
---
-resources/views/layout/admin/sidebar.blade.php-244-                    <li id="projects"><a class="" href=" {{ route('admin.projects') }}">Projects</a>
-resources/views/layout/admin/sidebar.blade.php-245-                    </li>
-resources/views/layout/admin/sidebar.blade.php-246-                @endif
-resources/views/layout/admin/sidebar.blade.php-247-                @if (in_array(29, $accessList) && !in_array($roleId, [12, 18], true) && !($roleId === 2 && (int) ($user->office_id ?? 0) === 4))
-resources/views/layout/admin/sidebar.blade.php-248-                    <li id="staffsmgmt"><a class="" href="{{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.php-249-                @endif
-resources/views/layout/admin/sidebar.blade.php-250-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.php-251-                    <li id="office_chiefs"><a class="" href="{{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.php-252-                @endif
-resources/views/layout/admin/sidebar.blade.php-253-                @if ($roleId === 12 && (int) ($user->office_id ?? 0) !== 4)
-resources/views/layout/admin/sidebar.blade.php-254-                    {{-- Credential Requests is displayed as a standalone menu below. --}}
-resources/views/layout/admin/sidebar.blade.php-255-                @elseif (in_array(26, $accessList) && $roleId !== 2)
-resources/views/layout/admin/sidebar.blade.php:256:                    {{-- <li id="emailrequest"><a class="" href="{{ route('admin.email.request') }}">Request Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.php-257-                @else
-resources/views/layout/admin/sidebar.blade.php-258-                    <li id="loginrequest"><a class="" href="{{ route('admin.login-credentials.request') }}">Login Credential Requests</a></li>
-resources/views/layout/admin/sidebar.blade.php-259-                @endif
-resources/views/layout/admin/sidebar.blade.php-260-            </ul>
-resources/views/layout/admin/sidebar.blade.php-261-        </li>
-resources/views/layout/admin/sidebar.blade.php-262-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php-263-
-resources/views/layout/admin/sidebar.blade.php-264-        <?php
-resources/views/layout/admin/sidebar.blade.php-265-                                     if(in_array(2,$accessList) || in_array(4,$accessList) || in_array(10,$accessList) || in_array(18,$accessList) || in_array(22,$accessList) || in_array(27,$accessList) || in_array(31,$accessList))
-resources/views/layout/admin/sidebar.blade.php-266-                             { ?>
-resources/views/layout/admin/sidebar.blade.php-267-        <li id="informations" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php-268-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.php-269-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Information
-resources/views/layout/admin/sidebar.blade.php-270-                <span class="arrow"></span>
-resources/views/layout/admin/sidebar.blade.php-271-            </a>
---
-resources/views/layout/admin/sidebar.blade.php-428-                        <li id="log"><a class="" href=" {{ route('admin.logs') }}">Activity Log</a></li>
-resources/views/layout/admin/sidebar.blade.php-429-                    @endif
-resources/views/layout/admin/sidebar.blade.php-430-                    @if (in_array(33, $accessList))
-resources/views/layout/admin/sidebar.blade.php-431-                        <li id="log"><a class="" href=" {{ route('admin.tools') }}">External Tools</a></li>
-resources/views/layout/admin/sidebar.blade.php-432-                    @endif
-resources/views/layout/admin/sidebar.blade.php-433-                </ul>
-resources/views/layout/admin/sidebar.blade.php-434-            </li>
-resources/views/layout/admin/sidebar.blade.php-435-        @endif
-resources/views/layout/admin/sidebar.blade.php-436-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php-437-
-resources/views/layout/admin/sidebar.blade.php-438-        @if ($roleId === 12 && (int) ($user->office_id ?? 0) !== 4)
-resources/views/layout/admin/sidebar.blade.php-439-            <li id="emailrequest">
-resources/views/layout/admin/sidebar.blade.php:440:                <a href="{{ route('admin.email.request') }}">
-resources/views/layout/admin/sidebar.blade.php-441-                    <span class="icon-box"><i class="icon-envelope"></i></span> Email Request
-resources/views/layout/admin/sidebar.blade.php-442-                </a>
-resources/views/layout/admin/sidebar.blade.php-443-            </li>
-resources/views/layout/admin/sidebar.blade.php-444-        @endif
-resources/views/layout/admin/sidebar.blade.php-445-        @else
-resources/views/layout/admin/sidebar.blade.php-446-            @if ($roleId === 12)
-resources/views/layout/admin/sidebar.blade.php-447-                <li id="usersmgmt" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php-448-                    <a href="javascript:;">
-resources/views/layout/admin/sidebar.blade.php-449-                        <span class="icon-box"><i class="icon-user"></i></span> Account
-resources/views/layout/admin/sidebar.blade.php-450-                        <span class="arrow"></span>
-resources/views/layout/admin/sidebar.blade.php-451-                    </a>
-resources/views/layout/admin/sidebar.blade.php-452-                    <ul class="sub">
-resources/views/layout/admin/sidebar.blade.php-453-                        <li id="office-profile">
-resources/views/layout/admin/sidebar.blade.php-454-                            <a href="{{ route('admin.office.edit', $user->office_id) }}">Office Profile</a>
-resources/views/layout/admin/sidebar.blade.php-455-                        </li>
---
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-128-                    <li id="projects"><a class="" href=" {{ route('admin.projects') }}">Projects</a>
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-129-                    </li>
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-130-                @endif
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-131-                @if (in_array(29, $accessList) && !($roleId === 2 && (int) ($user->office_id ?? 0) === 4))
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-132-                    <li id="staffsmgmt"><a class="" href="{{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-133-                @endif
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-134-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-135-                    <li id="office_chiefs"><a class="" href="{{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-136-                @endif
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-137-                @if ($roleId === 12 && (int) ($user->office_id ?? 0) !== 4)
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-138-                    {{-- Credential Requests is displayed as a standalone menu below. --}}
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-139-                @elseif (in_array(26, $accessList) && $roleId !== 2)
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248:140:                    {{-- <li id="emailrequest"><a class="" href="{{ route('admin.email.request') }}">Request Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-141-                @else
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-142-                    <li id="loginrequest"><a class="" href="{{ route('admin.login-credentials.request') }}">Login Credential Requests</a></li>
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-143-                @endif
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-144-            </ul>
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-145-        </li>
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-146-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-147-
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-148-        <?php
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-149-                           if(in_array(2,$accessList) || in_array(4,$accessList) || in_array(10,$accessList) || in_array(18,$accessList) || in_array(22,$accessList) || in_array(27,$accessList) || in_array(31,$accessList))
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-150-                           { ?>
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-151-        <li id="informations" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-152-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-153-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Information
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-154-                <span class="arrow"></span>
-resources/views/layout/admin/sidebar.blade.php.backup_contact_master_20261204_185248-155-            </a>
---
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-128-                    <li id="projects"><a class="" href=" {{ route('admin.projects') }}">Projects</a>
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-129-                    </li>
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-130-                @endif
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-131-                @if (in_array(29, $accessList) && !($roleId === 2 && (int) ($user->office_id ?? 0) === 4))
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-132-                    <li id="staffsmgmt"><a class="" href="{{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-133-                @endif
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-134-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-135-                    <li id="office_chiefs"><a class="" href="{{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-136-                @endif
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-137-                @if ($roleId === 12 && (int) ($user->office_id ?? 0) !== 4)
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-138-                    {{-- Credential Requests is displayed as a standalone menu below. --}}
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-139-                @elseif (in_array(26, $accessList) && $roleId !== 2)
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639:140:                    {{-- <li id="emailrequest"><a class="" href="{{ route('admin.email.request') }}">Request Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-141-                @else
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-142-                    <li id="loginrequest"><a class="" href="{{ route('admin.login-credentials.request') }}">Login Credential Requests</a></li>
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-143-                @endif
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-144-            </ul>
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-145-        </li>
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-146-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-147-
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-148-        <?php
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-149-                              if(in_array(2,$accessList) || in_array(4,$accessList) || in_array(10,$accessList) || in_array(18,$accessList) || in_array(22,$accessList) || in_array(27,$accessList) || in_array(31,$accessList))
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-150-                          { ?>
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-151-        <li id="informations" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-152-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-153-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Information
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-154-                <span class="arrow"></span>
-resources/views/layout/admin/sidebar.blade.php.backup_master_link_20261204_185639-155-            </a>
---
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-205-                @if (in_array(29, $accessList))
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-206-                    <li id="staffs"><a class="" href=" {{ route('admin.staffs') }}">Staffs</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-207-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-208-                @php
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-209-
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-210-                @endphp
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-211-                @if (in_array(34, $accessList))
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-212-                    <li id="office_chiefs"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-213-                            href=" {{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-214-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-215-                @if (in_array(26, $accessList) && Auth::User()->user_type_id != 2)
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-216-                    {{-- <li id="emailrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117:217:                            href=" {{ route('admin.email.request') }}">Request
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-218-                            Email</a></li> --}}
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-219-                @else
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-220-                    <li id="loginrequest"><a class=""
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-221-                            href=" {{ route('admin.login-credentials.request') }}">Login Credential
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-222-                            Requests</a></li>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-223-                @endif
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-224-            </ul>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-225-        </li>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-226-        <?php } ?>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-227-
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-228-        <?php if(in_array(13,$accessList) || in_array(24,$accessList) || in_array(15,$accessList) || in_array(19,$accessList) || in_array(21,$accessList) || in_array(25,$accessList) || in_array(28,$accessList)) { ?>
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-229-        <li id="misc" class="has-sub">
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-230-            <a href="javascript:;" class="">
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-231-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Misc
-resources/views/layout/admin/sidebar.blade.php.bak-flash-acl-20261117-232-                <span class="arrow"></span>
---
-resources/views/staff/staffs/emailrequest.blade.php-22-                    <div class="widget-title">
-resources/views/staff/staffs/emailrequest.blade.php-23-                        <h4><i class="icon-envelope"></i> Primary Office Email Password Request</h4>
-resources/views/staff/staffs/emailrequest.blade.php-24-                    </div>
-resources/views/staff/staffs/emailrequest.blade.php-25-
-resources/views/staff/staffs/emailrequest.blade.php-26-                    <div class="widget-body form">
-resources/views/staff/staffs/emailrequest.blade.php-27-                        @include('layout.admin.alert')
-resources/views/staff/staffs/emailrequest.blade.php-28-
-resources/views/staff/staffs/emailrequest.blade.php-29-                        <div class="alert alert-info">
-resources/views/staff/staffs/emailrequest.blade.php-30-                            Select an employee from your office's active primary Employee Master list.
-resources/views/staff/staffs/emailrequest.blade.php-31-                            This request is only for the employee's Primary Office Email password.
-resources/views/staff/staffs/emailrequest.blade.php-32-                        </div>
-resources/views/staff/staffs/emailrequest.blade.php-33-
-resources/views/staff/staffs/emailrequest.blade.php:34:                        <form action="{{ route('admin.email.request.store') }}"
-resources/views/staff/staffs/emailrequest.blade.php-35-                              method="POST" class="form-horizontal">
-resources/views/staff/staffs/emailrequest.blade.php-36-                            @csrf
-resources/views/staff/staffs/emailrequest.blade.php-37-
-resources/views/staff/staffs/emailrequest.blade.php-38-                            <div class="control-group">
-resources/views/staff/staffs/emailrequest.blade.php-39-                                <label class="control-label">Employee *</label>
-resources/views/staff/staffs/emailrequest.blade.php-40-                                <div class="controls">
-resources/views/staff/staffs/emailrequest.blade.php-41-                                    <select name="employee_master_id" id="employee_master_id"
-resources/views/staff/staffs/emailrequest.blade.php-42-                                            class="span6" required>
-resources/views/staff/staffs/emailrequest.blade.php-43-                                        <option value="">Select Employee</option>
-resources/views/staff/staffs/emailrequest.blade.php-44-                                        @foreach ($employees as $employee)
-resources/views/staff/staffs/emailrequest.blade.php-45-                                            <option value="{{ $employee->id }}"
-resources/views/staff/staffs/emailrequest.blade.php-46-                                                data-name="{{ $employee->employee_name }}"
-resources/views/staff/staffs/emailrequest.blade.php-47-                                                data-employee-id="{{ $employee->employee_id ?: 'Not yet verified' }}"
-resources/views/staff/staffs/emailrequest.blade.php-48-                                                data-designation="{{ $employee->designation_name }}"
-resources/views/staff/staffs/emailrequest.blade.php-49-                                                {{ old('employee_master_id') == $employee->id ? 'selected' : '' }}>
---
-resources/views/staff/staffs/listforms.blade.php-72-                                                    <td>
-resources/views/staff/staffs/listforms.blade.php-73-                                                        @if ($emailrequest->designation){{ $emailrequest->designation->heading }}@endif
-resources/views/staff/staffs/listforms.blade.php-74-                                                    </td>
-resources/views/staff/staffs/listforms.blade.php-75-                                                    <!-- <td>{{ $emailrequest->email_address }}</td> -->
-resources/views/staff/staffs/listforms.blade.php-76-                                                    <td>
-resources/views/staff/staffs/listforms.blade.php-77-                                                        <a href="javascript:;" style="font-size:1.4em;"
-resources/views/staff/staffs/listforms.blade.php-78-                                                            class="change-status" id="{{ $emailrequest->id }}">
-resources/views/staff/staffs/listforms.blade.php-79-                                                            <span>@if ($emailrequest->is_created == '1') <i class="icon-check"></i> @else <i class=" icon-check-empty"></i> @endif</span>
-resources/views/staff/staffs/listforms.blade.php-80-                                                        </a>
-resources/views/staff/staffs/listforms.blade.php-81-                                                    </td>
-resources/views/staff/staffs/listforms.blade.php-82-                                                    <td>{{ $emailrequest->download_count }}</td>
-resources/views/staff/staffs/listforms.blade.php-83-                                                    <td>
-resources/views/staff/staffs/listforms.blade.php:84:                                                        <a href="{{ route('admin.email.request.download', $emailrequest->id) }}"
-resources/views/staff/staffs/listforms.blade.php-85-                                                            target="_blank" class="download-emailrequest"
-resources/views/staff/staffs/listforms.blade.php-86-                                                            id="{{ $emailrequest->id }}"><i class="fa fa-download"></i>
-resources/views/staff/staffs/listforms.blade.php-87-                                                            Download</a>
-resources/views/staff/staffs/listforms.blade.php-88-                                                    </td>
-resources/views/staff/staffs/listforms.blade.php-89-                                                </tr>
-resources/views/staff/staffs/listforms.blade.php-90-                                            @endforeach
-resources/views/staff/staffs/listforms.blade.php-91-                                        </tbody>
-resources/views/staff/staffs/listforms.blade.php-92-                                    </table>
-resources/views/staff/staffs/listforms.blade.php-93-                                </div>
-resources/views/staff/staffs/listforms.blade.php-94-                            </div>
-resources/views/staff/staffs/listforms.blade.php-95-                        </div>
-resources/views/staff/staffs/listforms.blade.php-96-                        <!-- END widget widget-->
-resources/views/staff/staffs/listforms.blade.php-97-                    </div>
-resources/views/staff/staffs/listforms.blade.php-98-                </div>
-resources/views/staff/staffs/listforms.blade.php-99-
---
-resources/views/staff/staffs/listforms.blade.php-109-            headers: {
-resources/views/staff/staffs/listforms.blade.php-110-                'X-CSRF-TOKEN': $('input[name="_token"]').val()
-resources/views/staff/staffs/listforms.blade.php-111-            }
-resources/views/staff/staffs/listforms.blade.php-112-        });
-resources/views/staff/staffs/listforms.blade.php-113-        $('li').removeClass('active');
-resources/views/staff/staffs/listforms.blade.php-114-        $('#staffsmgmt').addClass('active');
-resources/views/staff/staffs/listforms.blade.php-115-        $('#emailrequest').addClass('active');
-resources/views/staff/staffs/listforms.blade.php-116-        $(document).on('click', '.change-status', function() {
-resources/views/staff/staffs/listforms.blade.php-117-            $datatosend = "id=" + this.id;
-resources/views/staff/staffs/listforms.blade.php-118-            $object = $(this);
-resources/views/staff/staffs/listforms.blade.php-119-            //alert('Hello');
-resources/views/staff/staffs/listforms.blade.php-120-            $.ajax({
-resources/views/staff/staffs/listforms.blade.php:121:                url: "{{ $abs_site_url }}admin/email/request/change-status",
-resources/views/staff/staffs/listforms.blade.php-122-                type: "POST",
-resources/views/staff/staffs/listforms.blade.php-123-                data: $datatosend,
-resources/views/staff/staffs/listforms.blade.php-124-                beforeSend: function() {
-resources/views/staff/staffs/listforms.blade.php-125-                    $('#ajax-notifier-background').css('display', 'block');
-resources/views/staff/staffs/listforms.blade.php-126-                },
-resources/views/staff/staffs/listforms.blade.php-127-                success: function(data) {
-resources/views/staff/staffs/listforms.blade.php-128-                    $json = JSON.parse(data);
-resources/views/staff/staffs/listforms.blade.php-129-                    type = $json.type;
-resources/views/staff/staffs/listforms.blade.php-130-                    message = $json.message;
-resources/views/staff/staffs/listforms.blade.php-131-                    if (type == "success") {
-resources/views/staff/staffs/listforms.blade.php-132-                        $('#msgdisp').empty();
-resources/views/staff/staffs/listforms.blade.php-133-                        $('#msgdisp').append(
-resources/views/staff/staffs/listforms.blade.php-134-                            '<div class="alert alert-success"><button class="close" data-dismiss="alert">×</button><strong>Success! </strong>' +
-resources/views/staff/staffs/listforms.blade.php-135-                            message + '</div>');
-resources/views/staff/staffs/listforms.blade.php-136-                        $($object).empty();
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725:65:    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null, $mailer = null, $senderEmailOverride = null)
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-66-    {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-67-        $senderEmail = Configuration::getValueFromName('no_reply_email');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-68-        $senderName  = Configuration::getValueFromName('from_name');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-69-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-70-        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-71-        $cc_array = is_string($cc_str) && trim($cc_str) !== ''
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-72-            ? explode(',', $cc_str)
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-73-            : [];
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-74-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-75-        //see if email sending is in test mode
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-76-        $is_email_test_mode = config('general.email.is_test_mode');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-77-        if ($is_email_test_mode) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-78-            $senderEmail = config('general.email.test_email_from');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-79-        }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-80-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-81-        // Test mode must retain its configured sender address.
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-82-        // Outside test mode, use the explicitly selected SMTP account's address.
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-83-        if (!$is_email_test_mode && $senderEmailOverride) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-84-            $senderEmail = $senderEmailOverride;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-85-        }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-86-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-87-        // dd($senderEmail);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-88-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-89-        $sitePath    = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-90-        $siteName    = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-91-        // $office = Office::with('detail')->find(Auth::User()->office_id);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-92-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-93-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-94-        $data = array(
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-95-            'logopath' => 'assets/admin/img/logo.png',
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-96-            'content'  => $content,
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-97-            'footer'   => ' Copyright ' . date('Y') . ' ',
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-98-            'sitepath' => $sitePath,
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-99-            'sitename' => $siteName,
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-100-        );
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-101-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-102-        // Remove sender and primary recipient from CC to avoid duplicate recipients.
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-103-        $cc_array = array_values(array_filter($cc_array, function ($cc) use ($senderEmail, $receiverEmail) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-104-            $cc = strtolower(trim($cc));
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-105-            return $cc !== "" &&
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-106-                $cc !== strtolower(trim((string) $senderEmail)) &&
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-107-                $cc !== strtolower(trim((string) $receiverEmail));
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-108-        }));
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-109-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-110-        try {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-111-            $mailService = $mailer ? Mail::mailer($mailer) : Mail::mailer();
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-112-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-113-            $sentMessage = $mailService->send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-114-                if ($office_email) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-115-                    if (!$office_name) $office_name = $office_email;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-116-                    $message->from($office_email, $office_name);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-117-                } else {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-118-                    $message->from($senderEmail, $senderName);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-119-                }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-120-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-121-                $message->to($receiverEmail)->subject($subject);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-122-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-123-                $message->cc($cc_array);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-124-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-125-                if (count($attachments) > 0) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-126-                    foreach ($attachments as $attachment) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-127-                        $message->attach($attachment);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-128-                    }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-129-                }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-130-            });
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-131-            if ($sentMessage === null) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-132-                \Illuminate\Support\Facades\Log::warning("Password reset email returned no sent message.", [
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-133-                    "mailer" => $mailer ?: config("mail.default"),
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-134-                    "sender_configured" => !empty($senderEmail),
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-135-                ]);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-136-                return false;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-137-            }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-138-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-139-            return true;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-140-        } catch (RfcComplianceException | TransportExceptionInterface $e) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-141-            \Illuminate\Support\Facades\Log::warning("Password reset email transport failed.", [
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-142-                "exception" => get_class($e),
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-143-                "code" => $e->getCode(),
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-144-                "message" => preg_replace("/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i", "[EMAIL HIDDEN]", $e->getMessage()),
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-145-            ]);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-146-            return false;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-147-        }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-148-    }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-149-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-150-    /**
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-151-     * create captcha image dynamically
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-152-     *
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-153-     * @return string
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-154-     */
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-155-    public static function create_captcha()
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-156-    {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-157-        $builder = new CaptchaBuilder;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-158-        $builder->build();
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-159-        $captcha = $builder->inline();
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-160-        Session::put('phrase', $builder->getPhrase());
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-161-        return $captcha;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-162-    }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-163-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-164-    /**
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-165-     * Text is limited as provided length
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-166-     *
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-167-     * @return string
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-168-     */
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-169-    public static function charcut($text, $max_length = 450, $tail = ' ...')
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-170-    {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-171-        $tail_len = strlen($tail);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-172-        if (strlen($text) > $max_length) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-173-            $tmp_text = substr($text, 0, $max_length - $tail_len);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-174-            if (substr($text, $max_length - $tail_len, 1) == ' ') {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-175-                $text = $tmp_text;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-176-            } else {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-177-                $pos  = strrpos($tmp_text, ' ');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-178-                $text = substr($text, 0, $pos);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-179-            }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-180-            $text = $text . $tail;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-181-        }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-182-        return $text;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-183-    }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-184-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-185-    // get subheader in content
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-186-    public static function GetSubContentlist($parenturl, $parentId, $counter = "1")
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-187-    {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-188-        $sitePath = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-189-        $siteName = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-190-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-191-        $menuList = "";
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-192-        $newCount = $counter + 1;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-193-        if ($parentId != 0) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-194-            $listLevHeader = Home::headerContentAllList($parentId);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-195-            //        echo count($listLevHeader)."<br />";
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-196-            if (count($listLevHeader) > 0) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-197-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-198-                $menuList .= "<table class='roadproj table-striped table-condensed'><thead><tr><th>SN</th><th>Name</th><th>Download</th></tr></thead><tbody>";
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-199-                $subCount = 1;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-200-                foreach ($listLevHeader as $lev2Content) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-201-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-202-                    $listLev2Header = Home::headerContentMenus($lev2Content->id);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-203-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-204-                    $menuList .= '<tr><td>' . $subCount . '</td>';
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-205-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-206-                    $menuList .= '<td>' . $lev2Content->content_heading . '</td>';
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-207-                    // $menuList .= '<td>'.$lev2Content->content_attachment.'</td>';
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-208-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-209-                    if (file_exists("uploads/pages/" . $lev2Content->content_attachment) && $lev2Content->content_attachment != '') {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-210-                        // echo "uploads/page/".$lev2Content->content_attachment;exit;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-211-                        $menuList .= '<td><span><a href="' . $sitePath . 'home/page/force/' . $lev2Content->content_url . '" target="_blank">
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-212-                                                     <i class="glyphicon glyphicon-download mr6"></i>Download</a>
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-213-                                                     </span></td>';
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-214-                        $menuList .= '</tr>';
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-215-                    } else {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-216-                        $menuList .= '<td>File Not found.</td>';
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-217-                    }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-218-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-219-                    $menuList .= '</tr>';
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-220-                }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-221-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-222-                $subCount++;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-223-                $menuList .= '</tbody></table>';
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-224-            }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-225-        }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-226-        return $menuList;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-227-    }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-228-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-229-    // get subheader in content
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-230-    public static function GetSubContentDoclist($parenturl, $parentId, $counter = "1")
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-231-    {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-232-        $sitePath = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-233-        $siteName = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-234-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-235-        $menuList = "";
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-236-        $newCount = $counter + 1;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-237-        if ($parentId != 0) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-238-            $listLevHeader = Content::content_alllist_for_attachment($parentId);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-239-            //        echo count($listLevHeader)."<br />";
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-240-            if (count($listLevHeader) > 0) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-241-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-242-                $menuList .= "<table class='table table-striped table-condensed'><thead><tr><th>SN</th><th>Name</th><th>Download</th></tr></thead><tbody>";
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-243-                $subCount = 1;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-244-                foreach ($listLevHeader as $lev2Content) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-245-
+===== SUPERADMIN SIDEBAR =====
+
+        @if ($user && (int) $user->user_type_id === 2)
+            <li id="flash-box-settings">
+                <a href="{{ route('admin.flash-box-settings.index') }}">
+                    <span class="icon-box"><i class="icon-bullhorn"></i></span>
+                    Flash Box
+                </a>
+            </li>
+        @endif
+        <?php if(in_array(1,$accessList) || in_array(20,$accessList) || in_array(30,$accessList) || in_array(29,$accessList) || in_array(26,$accessList) || in_array(34,$accessList)) { ?>
+        <li id="content" class="has-sub">
+            <a href="javascript:;" class="">
+                <span class=" icon-box"> <i class="icon-home"></i></span> Content
+                <span class="arrow"></span>
+            </a>
+            <ul class="sub">
+                @if (in_array(30, $accessList))
+                    <li id="homes"><a class="" href=" {{ route('admin.homes') }}">Homes</a></li>
+                @endif
+                @if (in_array(1, $accessList))
+                    <li id="contents"><a class="" href=" {{ route('admin.contents') }}">Contents</a>
+                    </li>
+                @endif
+                @if (in_array(20, $accessList))
+                    <li id="projects"><a class="" href=" {{ route('admin.projects') }}">Projects</a>
+                    </li>
+                @endif
+                @if (in_array(29, $accessList) && !in_array($roleId, [12, 18], true) && !($roleId === 2 && (int) ($user->office_id ?? 0) === 4))
+                    <li id="staffsmgmt"><a class="" href="{{ route('admin.staffs') }}">Staffs</a></li>
+                @endif
+                @if (in_array(34, $accessList))
+                    <li id="office_chiefs"><a class="" href="{{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
+                @endif
+                @if ($roleId === 12 && (int) ($user->office_id ?? 0) !== 4)
+                    {{-- Credential Requests is displayed as a standalone menu below. --}}
+                @elseif (in_array(26, $accessList) && $roleId !== 2)
+                    {{-- <li id="emailrequest"><a class="" href="{{ route('admin.email.request') }}">Request Email</a></li> --}}
+                @else
+                    <li id="loginrequest"><a class="" href="{{ route('admin.login-credentials.request') }}">Login Credential Requests</a></li>
+                @endif
+            </ul>
+        </li>
+        <?php } ?>
+
+        <?php
+                                        if(in_array(2,$accessList) || in_array(4,$accessList) || in_array(10,$accessList) || in_array(18,$accessList) || in_array(22,$accessList) || in_array(27,$accessList) || in_array(31,$accessList))
+                                { ?>
+        <li id="informations" class="has-sub">
+            <a href="javascript:;" class="">
+                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Information
+                <span class="arrow"></span>
+===== ROLE12 SIDEBAR =====
+                        <li id="equipments"><a class="" href=" {{ route('admin.equipments') }}">Equipments</a></li>
+                    @endif
+                    @if (in_array(25, $accessList))
+                        <li id="log"><a class="" href=" {{ route('admin.logs') }}">Activity Log</a></li>
+                    @endif
+                    @if (in_array(33, $accessList))
+                        <li id="log"><a class="" href=" {{ route('admin.tools') }}">External Tools</a></li>
+                    @endif
+                </ul>
+            </li>
+        @endif
+        <?php } ?>
+
+        @if ($roleId === 12 && (int) ($user->office_id ?? 0) !== 4)
+            <li id="emailrequest">
+                <a href="{{ route('admin.email.request') }}">
+                    <span class="icon-box"><i class="icon-envelope"></i></span> Email Request
+                </a>
+            </li>
+        @endif
+        @else
+            @if ($roleId === 12)
+                <li id="usersmgmt" class="has-sub">
+                    <a href="javascript:;">
+                        <span class="icon-box"><i class="icon-user"></i></span> Account
+                        <span class="arrow"></span>
+                    </a>
+                    <ul class="sub">
+                        <li id="office-profile">
+                            <a href="{{ route('admin.office.edit', $user->office_id) }}">Office Profile</a>
+                        </li>
+                        <li id="circular-admin-accounts">
+                            <a href="{{ route('admin.circular-admin.index') }}">Circular Admin</a>
+                        </li>
+                    </ul>
+                </li>
+            @endif
+            <li id="circulars">
+                <a href="{{ route('admin.circulars') }}">
+                    <span class="icon-box"><i class="icon-bookmark-empty"></i></span> Circulars
+                </a>
+===== EMAIL REQUEST ROUTES =====
+749-    Route::post('staff/delete', array('as' => 'admin.staff.delete', 'uses' => 'Admin\StaffController@deleteStaff'));
+750-    Route::post('staff/change-status', array('as' => 'admin.staff.change.status', 'uses' => 'Admin\StaffController@changeStatus'));
+751-
+752:    Route::get('email/request',  array('as' => 'admin.email.request', 'uses' => 'Admin\EmailRequestController@getEmailRequestForm'));
+753:    Route::post('email/request',  array('as' => 'admin.email.request.store', 'uses' => 'Admin\EmailRequestController@submitEmailRequestForm'));
+754:    Route::get('email/request/forms',  array('as' => 'admin.email.request.forms', 'uses' => 'Admin\EmailRequestController@emailRequestForms'));
+755:    Route::post('email/request/change-status',  array('as' => 'admin.email.request.change.status', 'uses' => 'Admin\EmailRequestController@changeStatus'));
+756:    Route::get('email/request/force/{id}', ['as' => 'admin.email.request.download', 'uses' => 'Admin\EmailRequestController@getForceDownload']);
+757-
+758-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
+759-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
+760-
+761-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+762-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+763-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+764-    // Internal AI Photo Studio (Staff and Office Chief)
 doradmin@dorweb:/var/www/dor$
