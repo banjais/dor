@@ -1,517 +1,1070 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-echo "===== EMPLOYEE LOGIN REMAINING FLOW ====="
-sed -n '500,760p' resources/views/users/login.blade.php
+echo "===== EMPLOYEE ACCOUNT ACCESS CONTROLLER ====="
+sed -n '1,360p' app/Http/Controllers/Employee/EmployeeAccountAccessController.php
 
-echo "===== MAIN OFFICE HEADER THEME RULES ====="
-sed -n '1,115p' resources/views/layout/client/head_2021.blade.php
+echo "===== EMPLOYEE ACCOUNT SETUP CONTROLLER ====="
+sed -n '1,340p' app/Http/Controllers/Employee/EmployeeAccountSetupController.php
 
-echo "===== LOGIN THEME CSS REMAINING ====="
-sed -n '300,410p' resources/views/users/login.blade.php
+echo "===== REGISTRATION CONTROLLER ====="
+sed -n '1,420p' app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php
+===== EMPLOYEE ACCOUNT ACCESS CONTROLLER =====
+<?php
 
-echo "===== LOGIN OTP / EMAIL FIELD REFERENCES ====="
-grep -n -i -E "email|mobile|otp|lookup|employee.registration|employee.account" \
-resources/views/users/login.blade.php
-===== EMPLOYEE LOGIN REMAINING FLOW =====
-                            </div>
-                            <div class="control-group">
-                                <div class="controls">
-                                    <div class="input-prepend">
-                                        <span class="add-on"><i class="fa fa-key"></i></span><input
-                                            class="form-control" id="input-password" name="password" type="password"
-                                            placeholder="Password" />
-                                    </div>
-                                    <div class="mtop10">
-                                        <div class="block-hint pull-right">
-                                            <a href="{{ route('admin.password.request', $officeContext ?? []) }}">Forgot Password?</a>
-                                        </div>
-                                    </div>
+namespace App\Http\Controllers\Employee;
 
-                                    <div class="clearfix space5"></div>
-                                </div>
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
+class EmployeeAccountAccessController extends Controller
+{
+    public function lookup(Request $request)
+    {
+        $validated = $request->validate([
+            'employee_id' => ['required', 'string', 'max:100'],
+        ]);
 
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <input type="submit" id="login-btn" class="btn btn-block login-btn w-100" value="Login" />
-            </form>
-            </div>
+        $this->clearPreliminaryRegistrationSession($request);
 
-            <div id="employee-login-panel"
-                 class="login-tab-panel {{ $showEmployeeTab ? 'active' : '' }}">
-            <div class="employee-access-section">
-                <h4 class="login-section-title">Employee Login</h4>
+        $request->session()->forget([
+            'employee_access_lookup_id',
+            'employee_lookup_state',
+            'employee_setup_otp_pending',
+            'employee_contact_lookup_attempts',
+        ]);
 
-                @if(session('employee_lookup_error'))
-                    <div class="alert alert-danger" role="alert">
-                        {{ session('employee_lookup_error') }}
-                    </div>
-                @endif
+        $employeeId = trim($validated['employee_id']);
 
-                @if(session('employee_registration_error'))
-                    <div class="alert alert-danger" role="alert">
-                        {{ session('employee_registration_error') }}
-                    </div>
-                @endif
+        $employee = DB::table('employees')
+            ->where('employee_id', $employeeId)
+            ->where('is_verified', 1)
+            ->whereNull('deleted_at')
+            ->whereNotNull('employee_id')
+            ->whereRaw("TRIM(employee_id) <> ''")
+            ->first(['id', 'employment_status']);
 
-                @if(session('employee_otp_sent'))
-                    <div class="alert alert-success" role="alert">
-                        {{ session('employee_otp_sent') }}
-                    </div>
-                @endif
+        if (!$employee) {
+            $request->session()->put('employee_lookup_state', 'not_found');
 
-                @if(session('employee_login_error'))
-                    <div class="alert alert-danger" role="alert">
-                        {{ session('employee_login_error') }}
-                    </div>
-                @endif
+            return back()->with(
+                'employee_lookup_error',
+                'Employee ID not found or not registered. Please check it or try your registered contact below.'
+            );
+        }
 
-                @if(session('employee_access_request_message'))
-                    <div class="alert alert-info" role="alert">
-                        {{ session('employee_access_request_message') }}
-                    </div>
-                @endif
+        $activeLink = DB::table('employee_user_accounts as links')
+            ->join('users', 'users.id', '=', 'links.user_id')
+            ->where('links.employee_master_id', $employee->id)
+            ->whereNull('links.unlinked_at')
+            ->first([
+                'users.id',
+                'users.user_type_id',
+                'users.is_active',
+                'users.deleted_at',
+                'links.is_primary',
+            ]);
 
-                @if($errors->has('employee_id'))
-                    <div class="alert alert-danger" role="alert">
-                        {{ $errors->first('employee_id') }}
-                    </div>
-                @endif
+        if ($activeLink) {
+            if (
+                (int) $activeLink->user_type_id !== 19
+                || (string) $activeLink->is_active !== '1'
+                || $activeLink->deleted_at !== null
+                || (int) $activeLink->is_primary !== 1
+                || $employee->employment_status !== 'active'
+            ) {
+                return back()->with(
+                    'employee_lookup_error',
+                    'This Employee ID is not eligible for login. Please contact your office administrator.'
+                );
+            }
 
-                @if(!session('employee_lookup_state'))
-                    <form method="POST" action="{{ route('employee.account.lookup') }}">
-                        @csrf
-                        <div class="form-group">
-                            <input
-                                type="text"
-                                class="form-control"
-                                id="employee-id"
-                                name="employee_id"
-                                placeholder="Employee ID"
-                                value="{{ old('employee_id') }}"
-                                maxlength="100"
-                                autocomplete="off"
-                                required
-                            >
-                        </div>
-                        <button type="submit" class="btn btn-block btn-secondary">
-                            Check
-                        </button>
-                    </form>
-                @endif
+            $request->session()->put([
+                'employee_access_lookup_id' => (int) $employee->id,
+                'employee_lookup_state' => 'linked',
+            ]);
 
-                @if(in_array(session('employee_lookup_state'), ['not_found', 'contact_retry']))
-                    @php
-                        $contactAttempts = (array) session('employee_contact_lookup_attempts', []);
-                        $defaultMethod = !empty($contactAttempts['email']) ? 'mobile' : 'email';
-                    @endphp
-                    <form method="POST" action="{{ route('employee.account.lookup-by-contact') }}" class="mt-3">
-                        @csrf
-                        <div class="form-group">
-                            <select class="form-control" id="employee-contact-method" name="contact_method" required>
-                                <option value="email" {{ old('contact_method', $defaultMethod) === 'email' ? 'selected' : '' }}>Registered Email</option>
-                                <option value="mobile" {{ old('contact_method', $defaultMethod) === 'mobile' ? 'selected' : '' }}>Registered Mobile Number</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <input type="text" class="form-control"
-                                   id="employee-contact-value" name="contact_value"
-                                   value="{{ old('contact_value') }}" maxlength="254" required>
-                        </div>
-                        <button type="submit" class="btn btn-block btn-secondary">Check</button>
-                    </form>
-                    <script>
-                        (function () {
-                            var method = document.getElementById('employee-contact-method');
-                            var input = document.getElementById('employee-contact-value');
-                            if (!method || !input) return;
+            return back()->with('employee_lookup_valid', true);
+        }
 
-                            function updateContactField() {
-                                var isEmail = method.value === 'email';
-                                input.type = isEmail ? 'email' : 'tel';
-                                input.placeholder = isEmail ? 'Registered Email' : 'Registered Mobile Number';
-                                input.setAttribute('autocomplete', isEmail ? 'email' : 'tel');
-                            }
+        $latestRequest = DB::table('employee_account_access_requests')
+            ->where('employee_master_id', $employee->id)
+            ->orderByDesc('id')
+            ->first(['id', 'status']);
 
-                            method.addEventListener('change', updateContactField);
-                            updateContactField();
-                        })();
-                    </script>
-                @endif
+        $state = 'request';
 
-                @if(session('employee_contact_lookup_error'))
-                    <div class="alert alert-danger mt-3" role="alert">
-                        {{ session('employee_contact_lookup_error') }}
-                    </div>
-                @endif
+        if ($latestRequest && $latestRequest->status === 'pending') {
+            $state = 'pending';
+        } elseif ($latestRequest && $latestRequest->status === 'approved') {
+            $state = 'approved';
+        } elseif ($latestRequest && $latestRequest->status === 'rejected') {
+            $state = 'request';
+        }
 
-                @if(session('employee_lookup_state') === 'contact_not_found')
-                    <div class="mt-3">
-                        <a href="{{ route('employee.registration.form') }}"
-                           class="btn btn-block btn-primary">Register</a>
-                    </div>
-                @endif
+        $request->session()->put([
+            'employee_access_lookup_id' => (int) $employee->id,
+            'employee_lookup_state' => $state,
+        ]);
 
-                @if(session('employee_lookup_valid'))
-                    @if(session('employee_lookup_state') === 'linked')
-                        <div class="alert alert-success mt-3" role="alert">
-                            Employee account found. Enter your password to log in.
-                        </div>
-
-                        <form method="POST" action="{{ route('employee.login') }}">
-                            @csrf
-                            <div class="form-group">
-                                <label for="employee-password">Employee Password</label>
-                                <input
-                                    type="password"
-                                    class="form-control"
-                                    id="employee-password"
-                                    name="password"
-                                    autocomplete="current-password"
-                                    required
-                                >
-                            </div>
-                            <button type="submit" class="btn btn-block btn-primary">
-                                Employee Login
-                            </button>
-                        </form>
-                    @elseif(session('employee_lookup_state') === 'pending')
-                        <div class="alert alert-info mt-3" role="alert">
-                            Your Employee Account Access Request is under review.
-                            Please wait for the concerned office to review your request.
-                        </div>
-                    @elseif(session('employee_lookup_state') === 'approved')
-                        <div class="alert alert-success mt-3" role="alert">
-                            Your Employee Account Access Request has been approved.
-                            You can now request an OTP sent to the verified email registered in Employee Master.
-                        </div>
-
-                        <form method="POST" action="{{ route('employee.account.send-otp') }}">
-                            @csrf
-                            <button type="submit" class="btn btn-block btn-primary">
-                                Send Account Setup OTP
-                            </button>
-                        </form>
-                        @if(session('employee_setup_otp_pending'))
-                            <form method="POST" action="{{ route('employee.account.verify') }}" class="mt-3">
-                                @csrf
-
-                                <div class="form-group">
-                                    <label for="employee_setup_otp">Email OTP</label>
-                                    <input
-                                        type="text"
-                                        name="otp"
-                                        id="employee_setup_otp"
-                                        class="form-control"
-                                        inputmode="numeric"
-                                        pattern="[0-9]{6}"
-                                        maxlength="6"
-                                        autocomplete="one-time-code"
-                                        required
-                                    >
-                                </div>
-
-                                <div class="form-group">
-                                    <label for="employee_setup_password">New Password</label>
-                                    <input
-                                        type="password"
-                                        name="password"
-                                        id="employee_setup_password"
-                                        class="form-control"
-                                        minlength="8"
-                                        autocomplete="new-password"
-                                        required
-                                    >
-                                </div>
-
-                                <div class="form-group">
-                                    <label for="employee_setup_password_confirmation">Confirm Password</label>
-                                    <input
-                                        type="password"
-                                        name="password_confirmation"
-                                        id="employee_setup_password_confirmation"
-                                        class="form-control"
-                                        minlength="8"
-                                        autocomplete="new-password"
-                                        required
-                                    >
-                                </div>
-
-                                <button type="submit" class="btn btn-block btn-success">
-                                    Verify OTP and Create Employee Account
-                                </button>
-                            </form>
-                        @endif
-
-                    @elseif(session('employee_lookup_state') === 'request')
-                        <div class="alert alert-success mt-3" role="alert">
-                            Employee ID verified. You can now submit an Employee Account Access Request.
-                        </div>
-
-                        <form method="POST" action="{{ route('employee.account.request') }}">
-                            @csrf
-                            <button type="submit" class="btn btn-block btn-primary">
-                                Request Employee Account
-                            </button>
-                        </form>
-                    @endif
-                @endif
-            </div>
-            </div>
-
-
-            <!-- END LOGIN FORM -->
-        </div>
-    </div>
-    <footer class="main-footer">
-        <div class="bottom-footer">
-            <div class="container text-center">
-                <p>© {{ now()->year }} DoR</p>
-            </div>
-        </div>
-    </footer>
-    <script src="{{ asset('assets/admin/js/jquery-1.8.3.min.js') }}"></script>
-    <script src="{{ asset('assets/admin/bootstrap/js/bootstrap.min.js') }}"></script>
-===== MAIN OFFICE HEADER THEME RULES =====
-<meta charset="utf-8">
-<title>{{ isset($pageTitle) ? $pageTitle : '' }} || {{ $site_name }}</title>
-
-<!--<link rel="shortcut icon" href="{{ $abs_site_url }}assets/img/favicon.png">-->
-<link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon.png') }}?v={{ filemtime(public_path('favicon.png')) }}">
-<link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}?v={{ filemtime(public_path('apple-touch-icon.png')) }}">
-
-<meta name="description" content="{{ isset($metaKeywords) ? $metaKeywords : '' }}" />
-<meta name="keywords" content="{{ isset($metaDescription) ? $metaDescription : '' }}">
-<meta name="copyright" content="© {{ date('Y') . ', ' . $site_name }}" />
-<meta name="author" content="Department of Roads, Government of Nepal" />
-<meta name="email" content="dgdor@dor.gov.np" />
-<meta name="Distribution" content="Global" />
-
-<meta http-equiv="X-UA-Compatible" content="IE=edge">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="manifest" href="{{ asset('manifest.webmanifest') }}?v={{ filemtime(public_path('manifest.webmanifest')) }}">
-<meta name="theme-color" content="#142D4E">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<!--fonts-->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<!--/.fonts-->
-<!-- Bootstrap -->
-<link href="{{ asset('assets/css_2021/bootstrap.min.css') }}?v={{ filemtime(public_path('assets/css_2021/bootstrap.min.css')) }}" rel="stylesheet" />
-<link href="{{ asset('assets/css_2021/fontawesome-all.min.css') }}?v={{ filemtime(public_path('assets/css_2021/fontawesome-all.min.css')) }}" rel="stylesheet" />
-<link href="{{ asset('assets/css_2021/slick.min.css') }}?v={{ filemtime(public_path('assets/css_2021/slick.min.css')) }}" rel="stylesheet" />
-<link href="{{ asset('assets/css_2021/slick-theme.min.css') }}?v={{ filemtime(public_path('assets/css_2021/slick-theme.min.css')) }}" rel="stylesheet" />
-<link href="{{ asset('assets/css_2021/style.css') }}?v={{ filemtime(public_path('assets/css_2021/style.css')) }}" rel="stylesheet" />
-<link href="{{ asset('assets/css_2021/responsive.css') }}?v={{ filemtime(public_path('assets/css_2021/responsive.css')) }}" rel="stylesheet" />
-<style>
-    /* .form-switch .form-check-input {
-        height: 24px;
-        width: 48px;
-        background-color: #0099DA;
-        border-color: #0099DA;
-        border: none;
-        background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='rgba(255,255,255,1.0)'/></svg>");
+        return back()->with('employee_lookup_valid', true);
     }
 
-    .form-switch .form-check-input:focus {
-        border-color: rgba(0, 0, 0, 0.25);
-        outline: 0;
-        box-shadow: 0 0 0 0 rgba(0, 0, 0, 0);
-        background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='rgba(0,0,0,0.25)'/></svg>");
-    } */
+    public function lookupByContact(Request $request)
+    {
+        $method = $request->input('contact_method');
+        $rules = [
+            'contact_method' => ['required', 'in:email,mobile'],
+            'contact_value' => ['required', 'string', 'max:254'],
+        ];
+        $rules['contact_value'][] = $method === 'email'
+            ? 'email'
+            : 'regex:/^9[0-9]{9}$/';
 
-    /* .form-switch .form-check-input:checked {
-        background-color: #0099DA;
-        border-color: #0099DA;
-        border: none;
-        background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='rgba(255,255,255,1.0)'/></svg>");
-    } */
+        $data = $request->validate($rules);
+        $value = trim($data['contact_value']);
+        if ($method === 'email') {
+            $value = mb_strtolower($value);
+        }
 
-</style>
-<link href="{{ asset('assets/css_2021/website-theme.css') }}?v={{ filemtime(public_path('assets/css_2021/website-theme.css')) }}" rel="stylesheet" />
-<link href="{{ asset('assets/css_2021/dor-app-dropdown.css') }}?v={{ filemtime(public_path('assets/css_2021/dor-app-dropdown.css')) }}" rel="stylesheet" />
-<link href="{{ asset('assets/css_2021/footer.css') }}?v={{ filemtime(public_path('assets/css_2021/footer.css')) }}" rel="stylesheet" />
-<style>
-:root {
-    --theme-page-bg: {{ $websiteTheme['page_background'] ?? '#F5F6F4' }};
-    --theme-card-bg: {{ $websiteTheme['card_background'] ?? '#FFFFFF' }};
-    --theme-header-bg: {{ $websiteTheme['header_background'] ?? '#142D4E' }};
-    --theme-other-office-header-bg: {{ $websiteTheme['other_office_header_background'] ?? '#142D4E' }};
-    --theme-home-tabs-content-bg: {{ $websiteTheme['home_tabs_content_background'] ?? '#FFFFFF' }};
-    --theme-nav-bg: {{ $websiteTheme['nav_background'] ?? '#1769AA' }};
-    --theme-accent: {{ $websiteTheme['accent_color'] ?? '#8B2635' }};
-    --theme-footer-bg: {{ $websiteTheme['footer_background'] ?? '#263746' }};
-    --theme-footer-text: {{ $websiteTheme['footer_text_color'] ?? '#FFFFFF' }};
-    --theme-footer-hover: {{ $websiteTheme['footer_hover_color'] ?? '#00ADF7' }};
-    --theme-footer-scale: {{ $websiteTheme['footer_font_scale'] ?? '1.00' }};
-    --theme-text: {{ $websiteTheme['text_color'] ?? '#263238' }};
-    --theme-border: {{ $websiteTheme['border_color'] ?? '#E5E8E6' }};
+        $request->session()->forget([
+            'employee_access_lookup_id',
+            'employee_lookup_state',
+            'employee_setup_otp_pending',
+        ]);
+
+        $matches = DB::table('employees as e')
+            ->join('employee_contacts as ec', function ($join) use ($method, $value) {
+                $join->on('ec.employee_master_id', '=', 'e.id')
+                    ->where('ec.is_verified', 1)
+                    ->whereNotNull('ec.verified_at')
+                    ->whereNull('ec.valid_to');
+                if ($method === 'email') {
+                    $join->where('ec.contact_type', 'email')
+                        ->whereRaw('LOWER(TRIM(' . DB::getTablePrefix() . 'ec.contact_value)) = ?', [$value]);
+                } else {
+                    $join->whereIn('ec.contact_type', ['mobile', 'phone'])
+                        ->where('ec.contact_value', $value);
+                }
+            })
+            ->where('e.is_verified', 1)
+            ->whereNull('e.deleted_at')
+            ->whereNotNull('e.employee_id')
+            ->where('e.employee_id', '<>', '')
+            ->where('e.employment_status', 'active')
+            ->distinct()->pluck('e.id')->unique()->values();
+
+        $employee = $matches->count() === 1
+            ? DB::table('employees')->where('id', $matches->first())
+                ->where('is_verified', 1)->whereNull('deleted_at')
+                ->where('employment_status', 'active')
+                ->first(['id', 'employment_status'])
+            : null;
+
+        if (!$employee) {
+            $attempts = (array) $request->session()->get('employee_contact_lookup_attempts', []);
+            $attempts[$method] = true;
+            $request->session()->put('employee_contact_lookup_attempts', $attempts);
+            $request->session()->put(
+                $method === 'email' ? 'employee_registration_lookup_email' : 'employee_registration_lookup_mobile',
+                $value
+            );
+            $bothFailed = !empty($attempts['email']) && !empty($attempts['mobile']);
+            $request->session()->put('employee_lookup_state', $bothFailed ? 'contact_not_found' : 'contact_retry');
+
+            return back()->with('employee_contact_lookup_error',
+                $bothFailed
+                    ? 'No verified employee record matched either contact. You may register.'
+                    : 'No verified employee record matched. Please try the other contact method.');
+        }
+
+        $this->clearPreliminaryRegistrationSession($request);
+        $request->session()->forget('employee_contact_lookup_attempts');
+        $request->session()->put('employee_access_lookup_id', (int) $employee->id);
+
+        $activeLink = DB::table('employee_user_accounts as links')
+            ->join('users', 'users.id', '=', 'links.user_id')
+            ->where('links.employee_master_id', $employee->id)
+            ->whereNull('links.unlinked_at')
+            ->first(['users.id', 'users.user_type_id', 'users.is_active', 'users.deleted_at', 'links.is_primary']);
+
+        if ($activeLink) {
+            if ((int) $activeLink->user_type_id !== 19
+                || (string) $activeLink->is_active !== '1'
+                || $activeLink->deleted_at !== null
+                || (int) $activeLink->is_primary !== 1) {
+                $request->session()->forget('employee_access_lookup_id');
+                return back()->with('employee_contact_lookup_error', 'The employee account could not be verified.');
+            }
+            $state = 'linked';
+        } else {
+            $latestRequest = DB::table('employee_account_access_requests')
+                ->where('employee_master_id', $employee->id)
+                ->orderByDesc('id')->first(['id', 'status']);
+            $state = 'request';
+            if ($latestRequest && $latestRequest->status === 'pending') {
+                $state = 'pending';
+            } elseif ($latestRequest && $latestRequest->status === 'approved') {
+                $state = 'approved';
+            }
+        }
+
+        $request->session()->put('employee_lookup_state', $state);
+        return back()->with('employee_lookup_valid', true);
+    }
+
+    public function submitRequest(Request $request)
+    {
+        $employeeId = (int) $request->session()->get(
+            'employee_access_lookup_id',
+            0
+        );
+
+        $lookupState = $request->session()->get('employee_lookup_state');
+
+        if ($employeeId <= 0 || $lookupState !== 'request') {
+            return back()->with(
+                'employee_lookup_error',
+                'Please check your Employee ID first.'
+            );
+        }
+
+        DB::transaction(function () use ($employeeId, $request) {
+            $employee = DB::table('employees')
+                ->where('id', $employeeId)
+                ->where('is_verified', 1)
+                ->whereNotNull('employee_id')
+                ->whereRaw("TRIM(employee_id) <> ''")
+                ->whereNull('deleted_at')
+                ->lockForUpdate()
+                ->first(['id']);
+
+            abort_unless(
+                $employee,
+                422,
+                'Employee record is not eligible for this request.'
+            );
+
+            $activeLinkExists = DB::table('employee_user_accounts')
+                ->where('employee_master_id', $employeeId)
+                ->whereNull('unlinked_at')
+                ->exists();
+
+            abort_if(
+                $activeLinkExists,
+                422,
+                'This employee already has an active account link.'
+            );
+
+            $pendingExists = DB::table('employee_account_access_requests')
+                ->where('employee_master_id', $employeeId)
+                ->where('status', 'pending')
+                ->exists();
+
+            if ($pendingExists) {
+                return;
+            }
+
+            DB::table('employee_account_access_requests')->insert([
+                'employee_master_id' => $employeeId,
+                'status' => 'pending',
+                'request_ip' => $request->ip(),
+                'user_agent' => substr(
+                    (string) $request->userAgent(),
+                    0,
+                    500
+                ),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        $request->session()->forget([
+            'employee_access_lookup_id',
+            'employee_lookup_state',
+            'employee_setup_otp_pending',
+        ]);
+
+        return redirect()
+            ->route('admin.login')
+            ->with(
+                'employee_access_request_message',
+                'Your request has been submitted. The concerned office will review it after the necessary checks.'
+            );
+    }
+
+    private function clearPreliminaryRegistrationSession(Request $request): void
+    {
+        $request->session()->forget([
+            'employee_registration_request_id',
+            'employee_registration_otp_pending',
+            'employee_registration_email_verified',
+            'employee_registration_lookup_email',
+            'employee_registration_lookup_mobile',
+        ]);
+    }
+
 }
-</style>
-===== LOGIN THEME CSS REMAINING =====
-        #login-body .main-footer .bottom-footer p {
-            color: var(--theme-footer-text) !important;
-            font-size: calc(10px * var(--theme-footer-scale)) !important;
-        }
-        #login-body .main-footer a:hover {
-            color: var(--theme-footer-hover) !important;
+===== EMPLOYEE ACCOUNT SETUP CONTROLLER =====
+<?php
+
+namespace App\Http\Controllers\Employee;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Database\QueryException;
+
+class EmployeeAccountSetupController extends Controller
+{
+    private const OTP_EXPIRY_MINUTES = 5;
+    private const MAX_SENDS = 3;
+    private const SEND_WINDOW_MINUTES = 10;
+
+    public function sendOtp(Request $request)
+    {
+        $employeeId = (int) $request->session()->get(
+            'employee_access_lookup_id',
+            0
+        );
+
+        if (
+            $employeeId <= 0 ||
+            $request->session()->get('employee_lookup_state') !== 'approved'
+        ) {
+            return back()->with(
+                'employee_lookup_error',
+                'पहिले आफ्नो आधिकारिक Employee ID जाँच गर्नुहोस्।'
+            );
         }
 
+        $employee = DB::table('employees')
+            ->where('id', $employeeId)
+            ->where('is_verified', 1)
+            ->where('employment_status', 'active')
+            ->whereNotNull('employee_id')
+            ->whereRaw("TRIM(employee_id) <> ''")
+            ->whereNull('deleted_at')
+            ->first(['id', 'employee_id']);
 
-        /* Login Portal: Top-right equal-size 3D navigation */
-        #login-body .login-nav-container {
-            max-width: 1140px;
-            margin: 0 auto 18px;
-            padding: 0 15px;
-            display: flex;
-            justify-content: flex-end;
+        if (!$employee) {
+            return $this->failed($request);
         }
-        #login-body .login-nav-container .login-tab-menu {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: flex-end;
-            align-items: center;
-            gap: 10px;
-            width: auto;
-            margin: 0;
-            padding: 0;
-            border: 0;
+
+        $accessRequest = DB::table('employee_account_access_requests')
+            ->where('employee_master_id', $employeeId)
+            ->where('status', 'approved')
+            ->orderByDesc('id')
+            ->first(['id']);
+
+        if (!$accessRequest) {
+            return $this->failed($request);
         }
-        #login-body .login-nav-container .login-tab-menu a {
-            box-sizing: border-box;
-            display: inline-flex;
-            flex: 0 0 118px;
-            width: 118px;
-            height: 42px;
-            align-items: center;
-            justify-content: center;
-            padding: 0 10px;
-            border: 1px solid var(--theme-border);
-            border-radius: 8px;
-            background: var(--theme-nav-bg);
-            color: #fff !important;
-            font-size: 13px;
-            font-weight: 600;
-            text-align: center;
-            text-decoration: none;
-            white-space: nowrap;
-            box-shadow: 0 4px 0 rgba(0,0,0,.20),
-                        0 6px 12px rgba(0,0,0,.12);
-            transition: transform .15s ease, box-shadow .15s ease,
-                        background .15s ease;
+
+        $activeLinkExists = DB::table('employee_user_accounts')
+            ->where('employee_master_id', $employeeId)
+            ->whereNull('unlinked_at')
+            ->exists();
+
+        if ($activeLinkExists) {
+            return $this->failed($request);
         }
-        #login-body .login-nav-container .login-tab-menu a.active,
-        #login-body .login-nav-container .login-tab-menu a:hover {
-            background: var(--theme-accent);
-            border-color: var(--theme-accent);
-            color: #fff !important;
-            transform: translateY(-1px);
-            box-shadow: 0 5px 0 rgba(0,0,0,.20),
-                        0 8px 14px rgba(0,0,0,.14);
+
+        $verifiedEmails = DB::table('employee_contacts')
+            ->where('employee_master_id', $employeeId)
+            ->where('contact_type', 'email')
+            ->where('is_verified', 1)
+            ->whereNull('valid_to')
+            ->whereNotNull('contact_value')
+            ->whereRaw("TRIM(contact_value) <> ''")
+            ->orderByDesc('is_primary')
+            ->get(['contact_value', 'is_primary']);
+
+        $primaryEmails = $verifiedEmails->where('is_primary', 1)->values();
+
+        if ($primaryEmails->count() === 1) {
+            $employeeEmail = trim($primaryEmails->first()->contact_value);
+        } elseif ($primaryEmails->isEmpty() && $verifiedEmails->count() === 1) {
+            $employeeEmail = trim($verifiedEmails->first()->contact_value);
+        } else {
+            return back()->with(
+                'employee_lookup_error',
+                'Employee Master मा एउटा निश्चित verified email उपलब्ध छैन। सम्बन्धित कार्यालयमा सम्पर्क गर्नुहोस्।'
+            );
         }
-        #login-body .login-nav-container .login-tab-menu a:active {
-            transform: translateY(3px);
-            box-shadow: 0 1px 0 rgba(0,0,0,.20);
+
+        if (filter_var($employeeEmail, FILTER_VALIDATE_EMAIL) === false) {
+            return $this->failed($request);
         }
-        @media (max-width: 575px) {
-            #login-body .login-nav-container {
-                justify-content: center;
-                padding: 0 12px;
+
+        $isTestMode = (bool) config('general.email.is_test_mode');
+        $deliveryEmail = $employeeEmail;
+
+        if ($isTestMode) {
+            $testRecipient = trim(
+                (string) config('general.email.test_email_to')
+            );
+            $testSender = trim(
+                (string) config('general.email.test_email_from')
+            );
+
+            if (
+                filter_var($testRecipient, FILTER_VALIDATE_EMAIL) === false ||
+                filter_var($testSender, FILTER_VALIDATE_EMAIL) === false
+            ) {
+                Log::warning(
+                    'Employee setup OTP blocked: email test configuration is incomplete.'
+                );
+
+                return back()->with(
+                    'employee_lookup_error',
+                    'Email test configuration पूरा नभएकाले OTP पठाउन सकिएन।'
+                );
             }
-            #login-body .login-nav-container .login-tab-menu {
-                justify-content: center;
-                gap: 8px;
-                width: 100%;
+
+            $deliveryEmail = $testRecipient;
+        }
+
+        $cacheKey = 'employee_setup_otp_send_' . $employeeId;
+
+        Cache::add(
+            $cacheKey,
+            0,
+            now()->addMinutes(self::SEND_WINDOW_MINUTES)
+        );
+
+        $sendCount = Cache::increment($cacheKey);
+
+        if ($sendCount > self::MAX_SENDS) {
+            Cache::decrement($cacheKey);
+
+            return back()->with(
+                'employee_lookup_error',
+                'OTP पठाउने सीमा पुगेको छ। १० मिनेटपछि पुनः प्रयास गर्नुहोस्।'
+            );
+        }
+
+        $recipientDomain = strtolower(
+            substr(strrchr($deliveryEmail, '@') ?: '', 1)
+        );
+
+        $mailer = null;
+        $senderEmailOverride = null;
+
+        if ($recipientDomain === 'gmail.com') {
+            $mailer = 'gmail';
+            $senderEmailOverride = config('mail.mailers.gmail.username');
+            $gmailPassword = config('mail.mailers.gmail.password');
+
+            if (
+                empty($senderEmailOverride) ||
+                empty($gmailPassword) ||
+                filter_var($senderEmailOverride, FILTER_VALIDATE_EMAIL) === false
+            ) {
+                Log::warning(
+                    'Employee setup OTP blocked: Gmail SMTP configuration is incomplete.'
+                );
+
+                return back()->with(
+                    'employee_lookup_error',
+                    'Email सेवा उपलब्ध छैन। पछि पुनः प्रयास गर्नुहोस्।'
+                );
             }
-            #login-body .login-nav-container .login-tab-menu a {
-                flex: 0 1 calc(50% - 4px);
-                width: calc(50% - 4px);
-                max-width: 150px;
+        }
+
+        $otp = (string) random_int(100000, 999999);
+        $now = now();
+
+        $otpId = DB::transaction(function () use (
+            $employeeId,
+            $accessRequest,
+            $otp,
+            $employeeEmail,
+            $now
+        ) {
+            $employee = DB::table('employees')
+                ->where('id', $employeeId)
+                ->where('is_verified', 1)
+                ->where('employment_status', 'active')
+                ->whereNotNull('employee_id')
+                ->whereRaw("TRIM(employee_id) <> ''")
+                ->whereNull('deleted_at')
+                ->lockForUpdate()
+                ->first(['id']);
+
+            if (!$employee) {
+                return null;
+            }
+
+            $latestRequest = DB::table('employee_account_access_requests')
+                ->where('employee_master_id', $employeeId)
+                ->orderByDesc('id')
+                ->lockForUpdate()
+                ->first(['id', 'status']);
+
+            if (
+                !$latestRequest ||
+                (int) $latestRequest->id !== (int) $accessRequest->id ||
+                $latestRequest->status !== 'approved'
+            ) {
+                return null;
+            }
+
+            $activeLink = DB::table('employee_user_accounts')
+                ->where('employee_master_id', $employeeId)
+                ->whereNull('unlinked_at')
+                ->exists();
+
+            if ($activeLink) {
+                return null;
+            }
+
+            DB::table('employee_account_setup_otps')
+                ->where('employee_master_id', $employeeId)
+                ->where('access_request_id', $accessRequest->id)
+                ->whereNull('used_at')
+                ->update([
+                    'used_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+            return DB::table('employee_account_setup_otps')->insertGetId([
+                'employee_master_id' => $employeeId,
+                'access_request_id' => $accessRequest->id,
+                'otp_hash' => Hash::make($otp),
+                'email_sent_to' => mb_strtolower(trim($employeeEmail)),
+                'expires_at' => $now->copy()->addMinutes(
+                    self::OTP_EXPIRY_MINUTES
+                ),
+                'attempts' => 0,
+                'used_at' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        });
+
+        if (!$otpId) {
+            return $this->failed($request);
+        }
+
+        $subject = 'Department of Roads - Employee Account Setup OTP';
+
+        $content = '
+            <p>Your Department of Roads Employee Account setup request was approved.</p>
+            <p>Your One-Time Password (OTP) is:</p>
+            <h2 style="letter-spacing:5px;">' . e($otp) . '</h2>
+            <p>This OTP is valid for 5 minutes and can only be used once.</p>
+            <p>If you did not request this, please contact your office.</p>
+        ';
+
+        try {
+            $sent = \Helper::sendEmail(
+                $deliveryEmail,
+                $subject,
+                $content,
+                [],
+                '',
+                [],
+                null,
+                null,
+                $mailer,
+                $senderEmailOverride,
+                true
+            );
+        } catch (\Throwable $exception) {
+            Log::warning('Employee setup OTP delivery failed.', [
+                'mailer' => $mailer ?: config('mail.default'),
+                'recipient_domain' => $recipientDomain,
+                'exception' => get_class($exception),
+            ]);
+
+            $sent = false;
+        }
+
+        if (!$sent) {
+            DB::table('employee_account_setup_otps')
+                ->where('id', $otpId)
+                ->delete();
+
+            $request->session()->forget('employee_setup_otp_pending');
+
+            return back()->with(
+                'employee_lookup_error',
+                'OTP email पठाउन सकिएन। पछि पुनः प्रयास गर्नुहोस्।'
+            );
+        }
+
+        try {
+            DB::table('employee_audit_logs')->insert([
+                'employee_master_id' => $employeeId,
+                'user_id' => null,
+                'action' => 'account_setup_otp_sent',
+                'table_name' => 'employee_account_setup_otps',
+                'record_id' => $otpId,
+                'new_values' => json_encode([
+                    'access_request_id' => $accessRequest->id,
+                    'expires_at' => $now->copy()->addMinutes(
+                        self::OTP_EXPIRY_MINUTES
+                    )->toDateTimeString(),
+                ]),
+                'change_reason' => 'Employee self-service account setup OTP sent.',
+                'ip_address' => $request->ip(),
+                'user_agent' => substr(
+                    (string) $request->userAgent(),
+                    0,
+                    500
+                ),
+                'created_at' => now(),
+            ]);
+        } catch (\Throwable $exception) {
+            Log::warning('Employee setup OTP audit logging failed.', [
+                'employee_master_id' => $employeeId,
+                'otp_id' => $otpId,
+                'exception' => get_class($exception),
+            ]);
+        }
+
+        $request->session()->put('employee_setup_otp_pending', true);
+
+        return back()->with(
+            'employee_otp_sent',
+            'OTP Employee Master मा दर्ता भएको verified email मा पठाइएको छ। ५ मिनेटभित्र प्रयोग गर्नुहोस्।'
+        );
+    }
+
+    public function verifyAndRegister(Request $request)
+    {
+        $validated = $request->validate([
+            'otp' => ['required', 'digits:6'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $employeeId = (int) $request->session()->get(
+            'employee_access_lookup_id',
+            0
+        );
+===== REGISTRATION CONTROLLER =====
+<?php
+
+namespace App\Http\Controllers\Employee;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+
+class EmployeeRegistrationRequestController extends Controller
+{
+    private const OTP_EXPIRY_MINUTES = 5;
+    private const MAX_SENDS = 3;
+    private const SEND_WINDOW_MINUTES = 10;
+    private const MAX_ATTEMPTS = 5;
+
+    private const DOR_OFFICE_ID = 4;
+
+    private const DOR_BRANCH_IDS = [292, 234, 170, 244, 246];
+
+    /**
+     * Validate the applicant's selected office and resolve
+     * trusted office/branch/unit names and routing information.
+     */
+    private function resolveOfficeClaim(array $data): array
+    {
+        $officeId = (int) $data['claimed_office_id'];
+
+        $office = DB::table('office as o')
+            ->join('office_detail as d', function ($join) {
+                $join->on('d.office_id', '=', 'o.id')
+                    ->where('d.language_id', 2);
+            })
+            ->where('o.id', $officeId)
+            ->where('o.is_active', '1')
+            ->where('o.is_deleted', '0')
+            ->first(['o.id', 'd.office_name']);
+
+        if (!$office) {
+            throw ValidationException::withMessages([
+                'claimed_office_id' => 'Please select an active office.',
+            ]);
+        }
+
+        $isDor = $officeId === self::DOR_OFFICE_ID;
+
+        return [
+            'claimed_office_id' => $officeId,
+            'claimed_branch_office_id' => null,
+            'claimed_unit_id' => null,
+            'claimed_dor_section' => null,
+            'claimed_office_name_snapshot' => $office->office_name,
+            'claimed_branch_name_snapshot' => null,
+            'claimed_unit_name_snapshot' => null,
+            'routing_target' => $isDor ? 'role18' : 'office12',
+            'routed_office_id' => $isDor ? null : $officeId,
+        ];
+    }
+
+    public function showRegister(Request $request)
+    {
+        if (
+            $request->session()->get('employee_lookup_state') !== 'contact_not_found' ||
+            !$request->session()->get('employee_registration_lookup_email') ||
+            !$request->session()->get('employee_registration_lookup_mobile')
+        ) {
+            return redirect()->route('admin.login');
+        }
+
+        $registrationDesignations = DB::table('designation_masters')
+            ->where('is_active', 1)
+            ->orderBy('display_order')
+            ->orderBy('name_english')
+            ->get(['id', 'name_english']);
+
+        $registrationOffices = DB::table('office as o')
+            ->join('office_detail as od', function ($join) {
+                $join->on('od.office_id', '=', 'o.id')
+                    ->where('od.language_id', 2);
+            })
+            ->where('o.is_active', '1')
+            ->where('o.is_deleted', '0')
+            ->orderBy('od.office_name')
+            ->get(['o.id', 'od.office_name']);
+
+        return view('users.employee-register', compact(
+            'registrationDesignations',
+            'registrationOffices'
+        ));
+    }
+
+    public function sendOtp(Request $request)
+    {
+        $validated = $request->validate([
+            'full_name' => ['required', 'string', 'max:255'],
+            'designation_id' => ['required', 'integer'],
+            'claimed_office_id' => ['required', 'integer'],
+        ]);
+
+        $email = mb_strtolower(trim((string) $request->session()->get(
+            'employee_registration_lookup_email',
+            ''
+        )));
+        $mobile = trim((string) $request->session()->get(
+            'employee_registration_lookup_mobile',
+            ''
+        ));
+
+        if (
+            filter_var($email, FILTER_VALIDATE_EMAIL) === false ||
+            !preg_match('/^9[0-9]{9}$/', $mobile) ||
+            $request->session()->get('employee_lookup_state') !== 'contact_not_found'
+        ) {
+            return redirect()->route('admin.login')
+                ->with('employee_registration_error', 'Please repeat the email and mobile lookup.');
+        }
+
+        $designation = DB::table('designation_masters')
+            ->where('id', (int) $validated['designation_id'])
+            ->where('is_active', 1)
+            ->first(['id', 'name_english']);
+
+        if (!$designation) {
+            throw ValidationException::withMessages([
+                'designation_id' => 'Please select an active designation.',
+            ]);
+        }
+
+        $claim = $this->resolveOfficeClaim($validated);
+        $now = now();
+
+        $existingId = (int) $request->session()->get(
+            'employee_registration_request_id',
+            0
+        );
+
+        $existing = $existingId > 0
+            ? DB::table('employee_registration_requests')
+                ->where('id', $existingId)
+                ->first()
+            : null;
+
+        if (
+            $existing &&
+            (
+                !in_array($existing->status, [
+                    'pending_email_verification',
+                    'email_verified_draft',
+                ], true) ||
+                mb_strtolower(trim($existing->email)) !== $email ||
+                trim($existing->mobile) !== $mobile
+            )
+        ) {
+            $existing = null;
+            $existingId = 0;
+        }
+
+        if (
+            $existing &&
+            $existing->status === 'email_verified_draft' &&
+            $existing->email_verified_at !== null
+        ) {
+            $request->session()->put('employee_registration_email_verified', true);
+
+            return back()->with(
+                'employee_registration_verified',
+                'Email already verified. Please submit your registration.'
+            )->withInput();
+        }
+
+        $isTestMode = (bool) config('general.email.is_test_mode');
+        $deliveryEmail = $email;
+        $senderEmailOverride = null;
+
+        if ($isTestMode) {
+            $testRecipient = trim((string) config('general.email.test_email_to'));
+            $testSender = trim((string) config('general.email.test_email_from'));
+
+            if (
+                filter_var($testRecipient, FILTER_VALIDATE_EMAIL) === false ||
+                filter_var($testSender, FILTER_VALIDATE_EMAIL) === false
+            ) {
+                Log::warning('Employee registration OTP blocked: incomplete test email configuration.');
+
+                return back()->with(
+                    'employee_registration_error',
+                    'Email test configuration is incomplete.'
+                )->withInput();
+            }
+
+            $deliveryEmail = $testRecipient;
+            $senderEmailOverride = $testSender;
+        }
+
+        $cacheKey = 'employee_registration_otp_send_' . hash(
+            'sha256',
+            $email . '|' . $request->ip()
+        );
+
+        Cache::add(
+            $cacheKey,
+            0,
+            now()->addMinutes(self::SEND_WINDOW_MINUTES)
+        );
+
+        $sendCount = Cache::increment($cacheKey);
+
+        if ($sendCount > self::MAX_SENDS) {
+            Cache::decrement($cacheKey);
+
+            return back()->with(
+                'employee_registration_error',
+                'OTP send limit reached. Please try again after 10 minutes.'
+            )->withInput();
+        }
+
+        $recipientDomain = strtolower(
+            substr(strrchr($deliveryEmail, '@') ?: '', 1)
+        );
+
+        $mailer = null;
+
+        if ($recipientDomain === 'gmail.com') {
+            $mailer = 'gmail';
+            $senderEmailOverride = config('mail.mailers.gmail.username');
+            $gmailPassword = config('mail.mailers.gmail.password');
+
+            if (
+                empty($senderEmailOverride) ||
+                empty($gmailPassword) ||
+                filter_var($senderEmailOverride, FILTER_VALIDATE_EMAIL) === false
+            ) {
+                Log::warning('Employee registration OTP blocked: Gmail SMTP configuration is incomplete.');
+
+                return back()->with(
+                    'employee_registration_error',
+                    'Email service is unavailable. Please try again later.'
+                )->withInput();
             }
         }
 
+        $otp = (string) random_int(100000, 999999);
 
-        /* Login Portal: refined content and footer colours */
-        #login-body .login-content-body {
-            background: #FFFFFF !important;
-        }
-        #login-body footer.main-footer {
-            background: var(--theme-footer-bg) !important;
-            border-color: var(--theme-footer-bg) !important;
-        }
-        #login-body footer.main-footer .bottom-footer {
-            background: color-mix(in srgb, var(--theme-footer-bg), #000000 22%) !important;
-            border-color: var(--theme-footer-bg) !important;
-        }
-        #login-body footer.main-footer,
-        #login-body footer.main-footer p,
-        #login-body footer.main-footer a,
-        #login-body footer.main-footer .bottom-footer p {
-            color: #FFFFFF !important;
-        }
-        #login-body footer.main-footer a:hover {
-            color: var(--theme-footer-hover) !important;
+        $registrationId = DB::transaction(function () use (
+            $existing,
+            $existingId,
+            $validated,
+            $claim,
+            $designation,
+            $email,
+            $mobile,
+            $now,
+            $request,
+            $otp
+        ) {
+            $values = [
+                'full_name' => trim($validated['full_name']),
+                'employee_id' => null,
+                'email' => $email,
+                'mobile' => $mobile,
+                'alternative_email' => null,
+                'alternative_mobile' => null,
+                'designation' => trim($designation->name_english),
+                'claimed_office_id' => $claim['claimed_office_id'],
+                'claimed_branch_office_id' => null,
+                'claimed_unit_id' => null,
+                'claimed_dor_section' => null,
+                'claimed_office_name_snapshot' => $claim['claimed_office_name_snapshot'],
+                'claimed_branch_name_snapshot' => null,
+                'claimed_unit_name_snapshot' => null,
+                'routing_target' => $claim['routing_target'],
+                'routed_office_id' => $claim['routed_office_id'],
+                'status' => 'pending_email_verification',
+                'email_verified_at' => null,
+                'request_ip' => $request->ip(),
+                'user_agent' => substr((string) $request->userAgent(), 0, 500),
+                'updated_at' => $now,
+            ];
+
+            if ($existing) {
+                DB::table('employee_registration_request_otps')
+                    ->where('registration_request_id', $existingId)
+                    ->whereNull('used_at')
+                    ->update([
+                        'used_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+
+                DB::table('employee_registration_requests')
+                    ->where('id', $existingId)
+                    ->update($values);
+
+                $registrationId = $existingId;
+            } else {
+                $values['created_at'] = $now;
+
+                $registrationId = DB::table('employee_registration_requests')
+                    ->insertGetId($values);
+            }
+
+            DB::table('employee_registration_request_otps')->insert([
+                'registration_request_id' => $registrationId,
+                'email_sent_to' => $email,
+                'otp_hash' => Hash::make($otp),
+                'expires_at' => $now->copy()->addMinutes(self::OTP_EXPIRY_MINUTES),
+                'attempts' => 0,
+                'request_ip' => $request->ip(),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            return $registrationId;
+        });
+
+        $subject = 'Department of Roads - Email Verification OTP';
+
+        $content = '
+            <p>Your Department of Roads preliminary employee registration email verification code is:</p>
+            <h2 style="letter-spacing:5px;">' . e($otp) . '</h2>
+            <p>This OTP is valid for 5 minutes and can only be used once.</p>
+            <p>This code verifies access to this email address only. It does not verify employment or Employee ID.</p>
+            <p>If you did not request this, please ignore this email.</p>
+        ';
+
+        try {
+            $sent = \Helper::sendEmail(
+                $deliveryEmail,
+                $subject,
+                $content,
+                [],
+                '',
+                [],
+                null,
+                null,
+                $mailer,
+                $senderEmailOverride,
+                true
+            );
+        } catch (\Throwable $exception) {
+            Log::warning('Employee registration OTP delivery failed.', [
+                'registration_request_id' => $registrationId,
+                'mailer' => $mailer ?: config('mail.default'),
+                'recipient_domain' => $recipientDomain,
+                'exception' => get_class($exception),
+            ]);
+
+            $sent = false;
         }
 
-</style>
+        if (!$sent) {
+            DB::table('employee_registration_request_otps')
+                ->where('registration_request_id', $registrationId)
+                ->whereNull('used_at')
+                ->update([
+                    'used_at' => now(),
+                    'updated_at' => now(),
+                ]);
 
-</head>
+            if (!$existing) {
+                DB::table('employee_registration_requests')
+                    ->where('id', $registrationId)
+                    ->delete();
+            }
 
-<body id="login-body">
-    <header class="main-header-wrap">
-        <div class="top-header">
-===== LOGIN OTP / EMAIL FIELD REFERENCES =====
-442:                $showEmployeeTab = session()->has('employee_lookup_state')
-443:                    || session()->has('employee_lookup_error')
-444:                    || session()->has('employee_otp_sent')
-447:                    || session()->has('employee_contact_lookup_error')
-448:                    || session()->has('employee_setup_otp_pending')
-449:                    || session()->has('employee_registration_error')
-497:                                            placeholder="Email Address / Username" />
-531:                @if(session('employee_lookup_error'))
-533:                        {{ session('employee_lookup_error') }}
-537:                @if(session('employee_registration_error'))
-539:                        {{ session('employee_registration_error') }}
-543:                @if(session('employee_otp_sent'))
-545:                        {{ session('employee_otp_sent') }}
-567:                @if(!session('employee_lookup_state'))
-568:                    <form method="POST" action="{{ route('employee.account.lookup') }}">
-589:                @if(in_array(session('employee_lookup_state'), ['not_found', 'contact_retry']))
-591:                        $contactAttempts = (array) session('employee_contact_lookup_attempts', []);
-592:                        $defaultMethod = !empty($contactAttempts['email']) ? 'mobile' : 'email';
-594:                    <form method="POST" action="{{ route('employee.account.lookup-by-contact') }}" class="mt-3">
-598:                                <option value="email" {{ old('contact_method', $defaultMethod) === 'email' ? 'selected' : '' }}>Registered Email</option>
-599:                                <option value="mobile" {{ old('contact_method', $defaultMethod) === 'mobile' ? 'selected' : '' }}>Registered Mobile Number</option>
-616:                                var isEmail = method.value === 'email';
-617:                                input.type = isEmail ? 'email' : 'tel';
-618:                                input.placeholder = isEmail ? 'Registered Email' : 'Registered Mobile Number';
-619:                                input.setAttribute('autocomplete', isEmail ? 'email' : 'tel');
-628:                @if(session('employee_contact_lookup_error'))
-630:                        {{ session('employee_contact_lookup_error') }}
-634:                @if(session('employee_lookup_state') === 'contact_not_found')
-636:                        <a href="{{ route('employee.registration.form') }}"
-641:                @if(session('employee_lookup_valid'))
-642:                    @if(session('employee_lookup_state') === 'linked')
-644:                            Employee account found. Enter your password to log in.
-664:                    @elseif(session('employee_lookup_state') === 'pending')
-666:                            Your Employee Account Access Request is under review.
-669:                    @elseif(session('employee_lookup_state') === 'approved')
-671:                            Your Employee Account Access Request has been approved.
-672:                            You can now request an OTP sent to the verified email registered in Employee Master.
-675:                        <form method="POST" action="{{ route('employee.account.send-otp') }}">
-678:                                Send Account Setup OTP
-681:                        @if(session('employee_setup_otp_pending'))
-682:                            <form method="POST" action="{{ route('employee.account.verify') }}" class="mt-3">
-686:                                    <label for="employee_setup_otp">Email OTP</label>
-689:                                        name="otp"
-690:                                        id="employee_setup_otp"
-727:                                    Verify OTP and Create Employee Account
-732:                    @elseif(session('employee_lookup_state') === 'request')
-734:                            Employee ID verified. You can now submit an Employee Account Access Request.
-737:                        <form method="POST" action="{{ route('employee.account.request') }}">
-740:                                Request Employee Account
+            return back()->with(
+                'employee_registration_error',
+                'OTP email could not be sent. Please try again later.'
+            )->withInput();
+        }
+
+        $request->session()->put([
+            'employee_registration_request_id' => $registrationId,
+            'employee_registration_otp_pending' => true,
+        ]);
+
+        $request->session()->forget('employee_registration_email_verified');
+
+        return back()->with(
+            'employee_registration_otp_sent',
+            'An OTP has been sent to your email. Verify it within 5 minutes.'
+        )->withInput();
+    }
+
+
+    public function verifyOtp(Request $request)
+    {
+        $validated = $request->validate([
+            'registration_otp' => ['required', 'digits:6'],
+        ]);
+
+        $registrationId = (int) $request->session()->get(
+            'employee_registration_request_id',
+            0
+        );
+
+        if (
+            $registrationId <= 0 ||
+            !$request->session()->get('employee_registration_otp_pending')
+        ) {
+            return back()->with(
+                'employee_registration_error',
+                'Please complete the registration form and send an Email OTP first.'
+            )->withInput();
+        }
+
+        $result = DB::transaction(function () use (
+            $registrationId,
+            $validated
+        ) {
+            $registration = DB::table('employee_registration_requests')
+                ->where('id', $registrationId)
+                ->lockForUpdate()
+                ->first();
+
+            if (
+                !$registration ||
+                $registration->status !== 'pending_email_verification' ||
 doradmin@dorweb:/var/www/dor$
