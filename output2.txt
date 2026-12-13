@@ -1,1070 +1,560 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-echo "===== EMPLOYEE ACCOUNT ACCESS CONTROLLER ====="
-sed -n '1,360p' app/Http/Controllers/Employee/EmployeeAccountAccessController.php
+echo "===== LOGIN LOGO / HEADER ====="
+sed -n '400,445p' resources/views/users/login.blade.php
 
-echo "===== EMPLOYEE ACCOUNT SETUP CONTROLLER ====="
-sed -n '1,340p' app/Http/Controllers/Employee/EmployeeAccountSetupController.php
+echo "===== REGISTRATION LOGO / HEADER ====="
+sed -n '315,350p' resources/views/users/employee-register.blade.php
 
-echo "===== REGISTRATION CONTROLLER ====="
-sed -n '1,420p' app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php
-===== EMPLOYEE ACCOUNT ACCESS CONTROLLER =====
-<?php
-
-namespace App\Http\Controllers\Employee;
-
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-
-class EmployeeAccountAccessController extends Controller
-{
-    public function lookup(Request $request)
-    {
-        $validated = $request->validate([
-            'employee_id' => ['required', 'string', 'max:100'],
-        ]);
-
-        $this->clearPreliminaryRegistrationSession($request);
-
-        $request->session()->forget([
-            'employee_access_lookup_id',
-            'employee_lookup_state',
-            'employee_setup_otp_pending',
-            'employee_contact_lookup_attempts',
-        ]);
-
-        $employeeId = trim($validated['employee_id']);
-
-        $employee = DB::table('employees')
-            ->where('employee_id', $employeeId)
-            ->where('is_verified', 1)
-            ->whereNull('deleted_at')
-            ->whereNotNull('employee_id')
-            ->whereRaw("TRIM(employee_id) <> ''")
-            ->first(['id', 'employment_status']);
-
-        if (!$employee) {
-            $request->session()->put('employee_lookup_state', 'not_found');
-
-            return back()->with(
-                'employee_lookup_error',
-                'Employee ID not found or not registered. Please check it or try your registered contact below.'
-            );
+echo "===== MAIN OFFICE LOGO CSS ====="
+grep -n -A18 -B5 -E 'logo-wrap|logo-img|logo-title|dor-government-emblem' \
+public/assets/css_2021/website-theme.css
+===== LOGIN LOGO / HEADER =====
+        #login-body footer.main-footer a:hover {
+            color: var(--theme-footer-hover) !important;
         }
 
-        $activeLink = DB::table('employee_user_accounts as links')
-            ->join('users', 'users.id', '=', 'links.user_id')
-            ->where('links.employee_master_id', $employee->id)
-            ->whereNull('links.unlinked_at')
-            ->first([
-                'users.id',
-                'users.user_type_id',
-                'users.is_active',
-                'users.deleted_at',
-                'links.is_primary',
-            ]);
+</style>
 
-        if ($activeLink) {
-            if (
-                (int) $activeLink->user_type_id !== 19
-                || (string) $activeLink->is_active !== '1'
-                || $activeLink->deleted_at !== null
-                || (int) $activeLink->is_primary !== 1
-                || $employee->employment_status !== 'active'
-            ) {
-                return back()->with(
-                    'employee_lookup_error',
-                    'This Employee ID is not eligible for login. Please contact your office administrator.'
-                );
-            }
+</head>
 
-            $request->session()->put([
-                'employee_access_lookup_id' => (int) $employee->id,
-                'employee_lookup_state' => 'linked',
-            ]);
+<body id="login-body">
+    <header class="main-header-wrap">
+        <div class="top-header">
+            <div class="container">
+                <div class="row align-items-center">
+                    <div class="col-xl-4 col-lg-4">
+                        <div class="logo-wrap d-flex">
+                            <div class="logo-img">
+                                <a href="/">
+                                    <img class="no-bandwidth" src="/assets/img/logo.png" alt="">
+                                </a>
+                            </div>
+                            <div class="logo-title">
+                                <a href="/">
+                                    <strong>नेपाल सरकार</strong>
+                                    <small>पूर्वाधार विकास मन्त्रालय</small>
+                                    <span>सडक विभाग</span>
+                                </a>
+                            </div>
+                            <div class="flag-wrap login-flag-wrap">
+                                <img class="no-bandwidth" src="/assets/img/nepal-flag.gif" alt="Nepal Flag">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-xl-7 col-lg-7">
+                        <p class="login-portal-title">Centralized Web Login Portal</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
 
-            return back()->with('employee_lookup_valid', true);
+    <div class="login-content-body">
+            @php
+                $showEmployeeTab = session()->has('employee_lookup_state')
+                    || session()->has('employee_lookup_error')
+                    || session()->has('employee_otp_sent')
+                    || session()->has('employee_login_error')
+===== REGISTRATION LOGO / HEADER =====
         }
-
-        $latestRequest = DB::table('employee_account_access_requests')
-            ->where('employee_master_id', $employee->id)
-            ->orderByDesc('id')
-            ->first(['id', 'status']);
-
-        $state = 'request';
-
-        if ($latestRequest && $latestRequest->status === 'pending') {
-            $state = 'pending';
-        } elseif ($latestRequest && $latestRequest->status === 'approved') {
-            $state = 'approved';
-        } elseif ($latestRequest && $latestRequest->status === 'rejected') {
-            $state = 'request';
-        }
-
-        $request->session()->put([
-            'employee_access_lookup_id' => (int) $employee->id,
-            'employee_lookup_state' => $state,
-        ]);
-
-        return back()->with('employee_lookup_valid', true);
-    }
-
-    public function lookupByContact(Request $request)
-    {
-        $method = $request->input('contact_method');
-        $rules = [
-            'contact_method' => ['required', 'in:email,mobile'],
-            'contact_value' => ['required', 'string', 'max:254'],
-        ];
-        $rules['contact_value'][] = $method === 'email'
-            ? 'email'
-            : 'regex:/^9[0-9]{9}$/';
-
-        $data = $request->validate($rules);
-        $value = trim($data['contact_value']);
-        if ($method === 'email') {
-            $value = mb_strtolower($value);
-        }
-
-        $request->session()->forget([
-            'employee_access_lookup_id',
-            'employee_lookup_state',
-            'employee_setup_otp_pending',
-        ]);
-
-        $matches = DB::table('employees as e')
-            ->join('employee_contacts as ec', function ($join) use ($method, $value) {
-                $join->on('ec.employee_master_id', '=', 'e.id')
-                    ->where('ec.is_verified', 1)
-                    ->whereNotNull('ec.verified_at')
-                    ->whereNull('ec.valid_to');
-                if ($method === 'email') {
-                    $join->where('ec.contact_type', 'email')
-                        ->whereRaw('LOWER(TRIM(' . DB::getTablePrefix() . 'ec.contact_value)) = ?', [$value]);
-                } else {
-                    $join->whereIn('ec.contact_type', ['mobile', 'phone'])
-                        ->where('ec.contact_value', $value);
-                }
-            })
-            ->where('e.is_verified', 1)
-            ->whereNull('e.deleted_at')
-            ->whereNotNull('e.employee_id')
-            ->where('e.employee_id', '<>', '')
-            ->where('e.employment_status', 'active')
-            ->distinct()->pluck('e.id')->unique()->values();
-
-        $employee = $matches->count() === 1
-            ? DB::table('employees')->where('id', $matches->first())
-                ->where('is_verified', 1)->whereNull('deleted_at')
-                ->where('employment_status', 'active')
-                ->first(['id', 'employment_status'])
-            : null;
-
-        if (!$employee) {
-            $attempts = (array) $request->session()->get('employee_contact_lookup_attempts', []);
-            $attempts[$method] = true;
-            $request->session()->put('employee_contact_lookup_attempts', $attempts);
-            $request->session()->put(
-                $method === 'email' ? 'employee_registration_lookup_email' : 'employee_registration_lookup_mobile',
-                $value
-            );
-            $bothFailed = !empty($attempts['email']) && !empty($attempts['mobile']);
-            $request->session()->put('employee_lookup_state', $bothFailed ? 'contact_not_found' : 'contact_retry');
-
-            return back()->with('employee_contact_lookup_error',
-                $bothFailed
-                    ? 'No verified employee record matched either contact. You may register.'
-                    : 'No verified employee record matched. Please try the other contact method.');
-        }
-
-        $this->clearPreliminaryRegistrationSession($request);
-        $request->session()->forget('employee_contact_lookup_attempts');
-        $request->session()->put('employee_access_lookup_id', (int) $employee->id);
-
-        $activeLink = DB::table('employee_user_accounts as links')
-            ->join('users', 'users.id', '=', 'links.user_id')
-            ->where('links.employee_master_id', $employee->id)
-            ->whereNull('links.unlinked_at')
-            ->first(['users.id', 'users.user_type_id', 'users.is_active', 'users.deleted_at', 'links.is_primary']);
-
-        if ($activeLink) {
-            if ((int) $activeLink->user_type_id !== 19
-                || (string) $activeLink->is_active !== '1'
-                || $activeLink->deleted_at !== null
-                || (int) $activeLink->is_primary !== 1) {
-                $request->session()->forget('employee_access_lookup_id');
-                return back()->with('employee_contact_lookup_error', 'The employee account could not be verified.');
-            }
-            $state = 'linked';
-        } else {
-            $latestRequest = DB::table('employee_account_access_requests')
-                ->where('employee_master_id', $employee->id)
-                ->orderByDesc('id')->first(['id', 'status']);
-            $state = 'request';
-            if ($latestRequest && $latestRequest->status === 'pending') {
-                $state = 'pending';
-            } elseif ($latestRequest && $latestRequest->status === 'approved') {
-                $state = 'approved';
-            }
-        }
-
-        $request->session()->put('employee_lookup_state', $state);
-        return back()->with('employee_lookup_valid', true);
-    }
-
-    public function submitRequest(Request $request)
-    {
-        $employeeId = (int) $request->session()->get(
-            'employee_access_lookup_id',
-            0
-        );
-
-        $lookupState = $request->session()->get('employee_lookup_state');
-
-        if ($employeeId <= 0 || $lookupState !== 'request') {
-            return back()->with(
-                'employee_lookup_error',
-                'Please check your Employee ID first.'
-            );
-        }
-
-        DB::transaction(function () use ($employeeId, $request) {
-            $employee = DB::table('employees')
-                ->where('id', $employeeId)
-                ->where('is_verified', 1)
-                ->whereNotNull('employee_id')
-                ->whereRaw("TRIM(employee_id) <> ''")
-                ->whereNull('deleted_at')
-                ->lockForUpdate()
-                ->first(['id']);
-
-            abort_unless(
-                $employee,
-                422,
-                'Employee record is not eligible for this request.'
-            );
-
-            $activeLinkExists = DB::table('employee_user_accounts')
-                ->where('employee_master_id', $employeeId)
-                ->whereNull('unlinked_at')
-                ->exists();
-
-            abort_if(
-                $activeLinkExists,
-                422,
-                'This employee already has an active account link.'
-            );
-
-            $pendingExists = DB::table('employee_account_access_requests')
-                ->where('employee_master_id', $employeeId)
-                ->where('status', 'pending')
-                ->exists();
-
-            if ($pendingExists) {
-                return;
-            }
-
-            DB::table('employee_account_access_requests')->insert([
-                'employee_master_id' => $employeeId,
-                'status' => 'pending',
-                'request_ip' => $request->ip(),
-                'user_agent' => substr(
-                    (string) $request->userAgent(),
-                    0,
-                    500
-                ),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        });
-
-        $request->session()->forget([
-            'employee_access_lookup_id',
-            'employee_lookup_state',
-            'employee_setup_otp_pending',
-        ]);
-
-        return redirect()
-            ->route('admin.login')
-            ->with(
-                'employee_access_request_message',
-                'Your request has been submitted. The concerned office will review it after the necessary checks.'
-            );
-    }
-
-    private function clearPreliminaryRegistrationSession(Request $request): void
-    {
-        $request->session()->forget([
-            'employee_registration_request_id',
-            'employee_registration_otp_pending',
-            'employee_registration_email_verified',
-            'employee_registration_lookup_email',
-            'employee_registration_lookup_mobile',
-        ]);
-    }
-
-}
-===== EMPLOYEE ACCOUNT SETUP CONTROLLER =====
-<?php
-
-namespace App\Http\Controllers\Employee;
-
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Database\QueryException;
-
-class EmployeeAccountSetupController extends Controller
-{
-    private const OTP_EXPIRY_MINUTES = 5;
-    private const MAX_SENDS = 3;
-    private const SEND_WINDOW_MINUTES = 10;
-
-    public function sendOtp(Request $request)
-    {
-        $employeeId = (int) $request->session()->get(
-            'employee_access_lookup_id',
-            0
-        );
-
-        if (
-            $employeeId <= 0 ||
-            $request->session()->get('employee_lookup_state') !== 'approved'
-        ) {
-            return back()->with(
-                'employee_lookup_error',
-                'पहिले आफ्नो आधिकारिक Employee ID जाँच गर्नुहोस्।'
-            );
-        }
-
-        $employee = DB::table('employees')
-            ->where('id', $employeeId)
-            ->where('is_verified', 1)
-            ->where('employment_status', 'active')
-            ->whereNotNull('employee_id')
-            ->whereRaw("TRIM(employee_id) <> ''")
-            ->whereNull('deleted_at')
-            ->first(['id', 'employee_id']);
-
-        if (!$employee) {
-            return $this->failed($request);
-        }
-
-        $accessRequest = DB::table('employee_account_access_requests')
-            ->where('employee_master_id', $employeeId)
-            ->where('status', 'approved')
-            ->orderByDesc('id')
-            ->first(['id']);
-
-        if (!$accessRequest) {
-            return $this->failed($request);
-        }
-
-        $activeLinkExists = DB::table('employee_user_accounts')
-            ->where('employee_master_id', $employeeId)
-            ->whereNull('unlinked_at')
-            ->exists();
-
-        if ($activeLinkExists) {
-            return $this->failed($request);
-        }
-
-        $verifiedEmails = DB::table('employee_contacts')
-            ->where('employee_master_id', $employeeId)
-            ->where('contact_type', 'email')
-            ->where('is_verified', 1)
-            ->whereNull('valid_to')
-            ->whereNotNull('contact_value')
-            ->whereRaw("TRIM(contact_value) <> ''")
-            ->orderByDesc('is_primary')
-            ->get(['contact_value', 'is_primary']);
-
-        $primaryEmails = $verifiedEmails->where('is_primary', 1)->values();
-
-        if ($primaryEmails->count() === 1) {
-            $employeeEmail = trim($primaryEmails->first()->contact_value);
-        } elseif ($primaryEmails->isEmpty() && $verifiedEmails->count() === 1) {
-            $employeeEmail = trim($verifiedEmails->first()->contact_value);
-        } else {
-            return back()->with(
-                'employee_lookup_error',
-                'Employee Master मा एउटा निश्चित verified email उपलब्ध छैन। सम्बन्धित कार्यालयमा सम्पर्क गर्नुहोस्।'
-            );
-        }
-
-        if (filter_var($employeeEmail, FILTER_VALIDATE_EMAIL) === false) {
-            return $this->failed($request);
-        }
-
-        $isTestMode = (bool) config('general.email.is_test_mode');
-        $deliveryEmail = $employeeEmail;
-
-        if ($isTestMode) {
-            $testRecipient = trim(
-                (string) config('general.email.test_email_to')
-            );
-            $testSender = trim(
-                (string) config('general.email.test_email_from')
-            );
-
-            if (
-                filter_var($testRecipient, FILTER_VALIDATE_EMAIL) === false ||
-                filter_var($testSender, FILTER_VALIDATE_EMAIL) === false
-            ) {
-                Log::warning(
-                    'Employee setup OTP blocked: email test configuration is incomplete.'
-                );
-
-                return back()->with(
-                    'employee_lookup_error',
-                    'Email test configuration पूरा नभएकाले OTP पठाउन सकिएन।'
-                );
-            }
-
-            $deliveryEmail = $testRecipient;
-        }
-
-        $cacheKey = 'employee_setup_otp_send_' . $employeeId;
-
-        Cache::add(
-            $cacheKey,
-            0,
-            now()->addMinutes(self::SEND_WINDOW_MINUTES)
-        );
-
-        $sendCount = Cache::increment($cacheKey);
-
-        if ($sendCount > self::MAX_SENDS) {
-            Cache::decrement($cacheKey);
-
-            return back()->with(
-                'employee_lookup_error',
-                'OTP पठाउने सीमा पुगेको छ। १० मिनेटपछि पुनः प्रयास गर्नुहोस्।'
-            );
-        }
-
-        $recipientDomain = strtolower(
-            substr(strrchr($deliveryEmail, '@') ?: '', 1)
-        );
-
-        $mailer = null;
-        $senderEmailOverride = null;
-
-        if ($recipientDomain === 'gmail.com') {
-            $mailer = 'gmail';
-            $senderEmailOverride = config('mail.mailers.gmail.username');
-            $gmailPassword = config('mail.mailers.gmail.password');
-
-            if (
-                empty($senderEmailOverride) ||
-                empty($gmailPassword) ||
-                filter_var($senderEmailOverride, FILTER_VALIDATE_EMAIL) === false
-            ) {
-                Log::warning(
-                    'Employee setup OTP blocked: Gmail SMTP configuration is incomplete.'
-                );
-
-                return back()->with(
-                    'employee_lookup_error',
-                    'Email सेवा उपलब्ध छैन। पछि पुनः प्रयास गर्नुहोस्।'
-                );
-            }
-        }
-
-        $otp = (string) random_int(100000, 999999);
-        $now = now();
-
-        $otpId = DB::transaction(function () use (
-            $employeeId,
-            $accessRequest,
-            $otp,
-            $employeeEmail,
-            $now
-        ) {
-            $employee = DB::table('employees')
-                ->where('id', $employeeId)
-                ->where('is_verified', 1)
-                ->where('employment_status', 'active')
-                ->whereNotNull('employee_id')
-                ->whereRaw("TRIM(employee_id) <> ''")
-                ->whereNull('deleted_at')
-                ->lockForUpdate()
-                ->first(['id']);
-
-            if (!$employee) {
-                return null;
-            }
-
-            $latestRequest = DB::table('employee_account_access_requests')
-                ->where('employee_master_id', $employeeId)
-                ->orderByDesc('id')
-                ->lockForUpdate()
-                ->first(['id', 'status']);
-
-            if (
-                !$latestRequest ||
-                (int) $latestRequest->id !== (int) $accessRequest->id ||
-                $latestRequest->status !== 'approved'
-            ) {
-                return null;
-            }
-
-            $activeLink = DB::table('employee_user_accounts')
-                ->where('employee_master_id', $employeeId)
-                ->whereNull('unlinked_at')
-                ->exists();
-
-            if ($activeLink) {
-                return null;
-            }
-
-            DB::table('employee_account_setup_otps')
-                ->where('employee_master_id', $employeeId)
-                ->where('access_request_id', $accessRequest->id)
-                ->whereNull('used_at')
-                ->update([
-                    'used_at' => $now,
-                    'updated_at' => $now,
-                ]);
-
-            return DB::table('employee_account_setup_otps')->insertGetId([
-                'employee_master_id' => $employeeId,
-                'access_request_id' => $accessRequest->id,
-                'otp_hash' => Hash::make($otp),
-                'email_sent_to' => mb_strtolower(trim($employeeEmail)),
-                'expires_at' => $now->copy()->addMinutes(
-                    self::OTP_EXPIRY_MINUTES
-                ),
-                'attempts' => 0,
-                'used_at' => null,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-        });
-
-        if (!$otpId) {
-            return $this->failed($request);
-        }
-
-        $subject = 'Department of Roads - Employee Account Setup OTP';
-
-        $content = '
-            <p>Your Department of Roads Employee Account setup request was approved.</p>
-            <p>Your One-Time Password (OTP) is:</p>
-            <h2 style="letter-spacing:5px;">' . e($otp) . '</h2>
-            <p>This OTP is valid for 5 minutes and can only be used once.</p>
-            <p>If you did not request this, please contact your office.</p>
-        ';
-
-        try {
-            $sent = \Helper::sendEmail(
-                $deliveryEmail,
-                $subject,
-                $content,
-                [],
-                '',
-                [],
-                null,
-                null,
-                $mailer,
-                $senderEmailOverride,
-                true
-            );
-        } catch (\Throwable $exception) {
-            Log::warning('Employee setup OTP delivery failed.', [
-                'mailer' => $mailer ?: config('mail.default'),
-                'recipient_domain' => $recipientDomain,
-                'exception' => get_class($exception),
-            ]);
-
-            $sent = false;
-        }
-
-        if (!$sent) {
-            DB::table('employee_account_setup_otps')
-                ->where('id', $otpId)
-                ->delete();
-
-            $request->session()->forget('employee_setup_otp_pending');
-
-            return back()->with(
-                'employee_lookup_error',
-                'OTP email पठाउन सकिएन। पछि पुनः प्रयास गर्नुहोस्।'
-            );
-        }
-
-        try {
-            DB::table('employee_audit_logs')->insert([
-                'employee_master_id' => $employeeId,
-                'user_id' => null,
-                'action' => 'account_setup_otp_sent',
-                'table_name' => 'employee_account_setup_otps',
-                'record_id' => $otpId,
-                'new_values' => json_encode([
-                    'access_request_id' => $accessRequest->id,
-                    'expires_at' => $now->copy()->addMinutes(
-                        self::OTP_EXPIRY_MINUTES
-                    )->toDateTimeString(),
-                ]),
-                'change_reason' => 'Employee self-service account setup OTP sent.',
-                'ip_address' => $request->ip(),
-                'user_agent' => substr(
-                    (string) $request->userAgent(),
-                    0,
-                    500
-                ),
-                'created_at' => now(),
-            ]);
-        } catch (\Throwable $exception) {
-            Log::warning('Employee setup OTP audit logging failed.', [
-                'employee_master_id' => $employeeId,
-                'otp_id' => $otpId,
-                'exception' => get_class($exception),
-            ]);
-        }
-
-        $request->session()->put('employee_setup_otp_pending', true);
-
-        return back()->with(
-            'employee_otp_sent',
-            'OTP Employee Master मा दर्ता भएको verified email मा पठाइएको छ। ५ मिनेटभित्र प्रयोग गर्नुहोस्।'
-        );
-    }
-
-    public function verifyAndRegister(Request $request)
-    {
-        $validated = $request->validate([
-            'otp' => ['required', 'digits:6'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-        ]);
-
-        $employeeId = (int) $request->session()->get(
-            'employee_access_lookup_id',
-            0
-        );
-===== REGISTRATION CONTROLLER =====
-<?php
-
-namespace App\Http\Controllers\Employee;
-
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\ValidationException;
-
-class EmployeeRegistrationRequestController extends Controller
-{
-    private const OTP_EXPIRY_MINUTES = 5;
-    private const MAX_SENDS = 3;
-    private const SEND_WINDOW_MINUTES = 10;
-    private const MAX_ATTEMPTS = 5;
-
-    private const DOR_OFFICE_ID = 4;
-
-    private const DOR_BRANCH_IDS = [292, 234, 170, 244, 246];
-
-    /**
-     * Validate the applicant's selected office and resolve
-     * trusted office/branch/unit names and routing information.
-     */
-    private function resolveOfficeClaim(array $data): array
-    {
-        $officeId = (int) $data['claimed_office_id'];
-
-        $office = DB::table('office as o')
-            ->join('office_detail as d', function ($join) {
-                $join->on('d.office_id', '=', 'o.id')
-                    ->where('d.language_id', 2);
-            })
-            ->where('o.id', $officeId)
-            ->where('o.is_active', '1')
-            ->where('o.is_deleted', '0')
-            ->first(['o.id', 'd.office_name']);
-
-        if (!$office) {
-            throw ValidationException::withMessages([
-                'claimed_office_id' => 'Please select an active office.',
-            ]);
-        }
-
-        $isDor = $officeId === self::DOR_OFFICE_ID;
-
-        return [
-            'claimed_office_id' => $officeId,
-            'claimed_branch_office_id' => null,
-            'claimed_unit_id' => null,
-            'claimed_dor_section' => null,
-            'claimed_office_name_snapshot' => $office->office_name,
-            'claimed_branch_name_snapshot' => null,
-            'claimed_unit_name_snapshot' => null,
-            'routing_target' => $isDor ? 'role18' : 'office12',
-            'routed_office_id' => $isDor ? null : $officeId,
-        ];
-    }
-
-    public function showRegister(Request $request)
-    {
-        if (
-            $request->session()->get('employee_lookup_state') !== 'contact_not_found' ||
-            !$request->session()->get('employee_registration_lookup_email') ||
-            !$request->session()->get('employee_registration_lookup_mobile')
-        ) {
-            return redirect()->route('admin.login');
-        }
-
-        $registrationDesignations = DB::table('designation_masters')
-            ->where('is_active', 1)
-            ->orderBy('display_order')
-            ->orderBy('name_english')
-            ->get(['id', 'name_english']);
-
-        $registrationOffices = DB::table('office as o')
-            ->join('office_detail as od', function ($join) {
-                $join->on('od.office_id', '=', 'o.id')
-                    ->where('od.language_id', 2);
-            })
-            ->where('o.is_active', '1')
-            ->where('o.is_deleted', '0')
-            ->orderBy('od.office_name')
-            ->get(['o.id', 'od.office_name']);
-
-        return view('users.employee-register', compact(
-            'registrationDesignations',
-            'registrationOffices'
-        ));
-    }
-
-    public function sendOtp(Request $request)
-    {
-        $validated = $request->validate([
-            'full_name' => ['required', 'string', 'max:255'],
-            'designation_id' => ['required', 'integer'],
-            'claimed_office_id' => ['required', 'integer'],
-        ]);
-
-        $email = mb_strtolower(trim((string) $request->session()->get(
-            'employee_registration_lookup_email',
-            ''
-        )));
-        $mobile = trim((string) $request->session()->get(
-            'employee_registration_lookup_mobile',
-            ''
-        ));
-
-        if (
-            filter_var($email, FILTER_VALIDATE_EMAIL) === false ||
-            !preg_match('/^9[0-9]{9}$/', $mobile) ||
-            $request->session()->get('employee_lookup_state') !== 'contact_not_found'
-        ) {
-            return redirect()->route('admin.login')
-                ->with('employee_registration_error', 'Please repeat the email and mobile lookup.');
-        }
-
-        $designation = DB::table('designation_masters')
-            ->where('id', (int) $validated['designation_id'])
-            ->where('is_active', 1)
-            ->first(['id', 'name_english']);
-
-        if (!$designation) {
-            throw ValidationException::withMessages([
-                'designation_id' => 'Please select an active designation.',
-            ]);
-        }
-
-        $claim = $this->resolveOfficeClaim($validated);
-        $now = now();
-
-        $existingId = (int) $request->session()->get(
-            'employee_registration_request_id',
-            0
-        );
-
-        $existing = $existingId > 0
-            ? DB::table('employee_registration_requests')
-                ->where('id', $existingId)
-                ->first()
-            : null;
-
-        if (
-            $existing &&
-            (
-                !in_array($existing->status, [
-                    'pending_email_verification',
-                    'email_verified_draft',
-                ], true) ||
-                mb_strtolower(trim($existing->email)) !== $email ||
-                trim($existing->mobile) !== $mobile
-            )
-        ) {
-            $existing = null;
-            $existingId = 0;
-        }
-
-        if (
-            $existing &&
-            $existing->status === 'email_verified_draft' &&
-            $existing->email_verified_at !== null
-        ) {
-            $request->session()->put('employee_registration_email_verified', true);
-
-            return back()->with(
-                'employee_registration_verified',
-                'Email already verified. Please submit your registration.'
-            )->withInput();
-        }
-
-        $isTestMode = (bool) config('general.email.is_test_mode');
-        $deliveryEmail = $email;
-        $senderEmailOverride = null;
-
-        if ($isTestMode) {
-            $testRecipient = trim((string) config('general.email.test_email_to'));
-            $testSender = trim((string) config('general.email.test_email_from'));
-
-            if (
-                filter_var($testRecipient, FILTER_VALIDATE_EMAIL) === false ||
-                filter_var($testSender, FILTER_VALIDATE_EMAIL) === false
-            ) {
-                Log::warning('Employee registration OTP blocked: incomplete test email configuration.');
-
-                return back()->with(
-                    'employee_registration_error',
-                    'Email test configuration is incomplete.'
-                )->withInput();
-            }
-
-            $deliveryEmail = $testRecipient;
-            $senderEmailOverride = $testSender;
-        }
-
-        $cacheKey = 'employee_registration_otp_send_' . hash(
-            'sha256',
-            $email . '|' . $request->ip()
-        );
-
-        Cache::add(
-            $cacheKey,
-            0,
-            now()->addMinutes(self::SEND_WINDOW_MINUTES)
-        );
-
-        $sendCount = Cache::increment($cacheKey);
-
-        if ($sendCount > self::MAX_SENDS) {
-            Cache::decrement($cacheKey);
-
-            return back()->with(
-                'employee_registration_error',
-                'OTP send limit reached. Please try again after 10 minutes.'
-            )->withInput();
-        }
-
-        $recipientDomain = strtolower(
-            substr(strrchr($deliveryEmail, '@') ?: '', 1)
-        );
-
-        $mailer = null;
-
-        if ($recipientDomain === 'gmail.com') {
-            $mailer = 'gmail';
-            $senderEmailOverride = config('mail.mailers.gmail.username');
-            $gmailPassword = config('mail.mailers.gmail.password');
-
-            if (
-                empty($senderEmailOverride) ||
-                empty($gmailPassword) ||
-                filter_var($senderEmailOverride, FILTER_VALIDATE_EMAIL) === false
-            ) {
-                Log::warning('Employee registration OTP blocked: Gmail SMTP configuration is incomplete.');
-
-                return back()->with(
-                    'employee_registration_error',
-                    'Email service is unavailable. Please try again later.'
-                )->withInput();
-            }
-        }
-
-        $otp = (string) random_int(100000, 999999);
-
-        $registrationId = DB::transaction(function () use (
-            $existing,
-            $existingId,
-            $validated,
-            $claim,
-            $designation,
-            $email,
-            $mobile,
-            $now,
-            $request,
-            $otp
-        ) {
-            $values = [
-                'full_name' => trim($validated['full_name']),
-                'employee_id' => null,
-                'email' => $email,
-                'mobile' => $mobile,
-                'alternative_email' => null,
-                'alternative_mobile' => null,
-                'designation' => trim($designation->name_english),
-                'claimed_office_id' => $claim['claimed_office_id'],
-                'claimed_branch_office_id' => null,
-                'claimed_unit_id' => null,
-                'claimed_dor_section' => null,
-                'claimed_office_name_snapshot' => $claim['claimed_office_name_snapshot'],
-                'claimed_branch_name_snapshot' => null,
-                'claimed_unit_name_snapshot' => null,
-                'routing_target' => $claim['routing_target'],
-                'routed_office_id' => $claim['routed_office_id'],
-                'status' => 'pending_email_verification',
-                'email_verified_at' => null,
-                'request_ip' => $request->ip(),
-                'user_agent' => substr((string) $request->userAgent(), 0, 500),
-                'updated_at' => $now,
-            ];
-
-            if ($existing) {
-                DB::table('employee_registration_request_otps')
-                    ->where('registration_request_id', $existingId)
-                    ->whereNull('used_at')
-                    ->update([
-                        'used_at' => $now,
-                        'updated_at' => $now,
-                    ]);
-
-                DB::table('employee_registration_requests')
-                    ->where('id', $existingId)
-                    ->update($values);
-
-                $registrationId = $existingId;
-            } else {
-                $values['created_at'] = $now;
-
-                $registrationId = DB::table('employee_registration_requests')
-                    ->insertGetId($values);
-            }
-
-            DB::table('employee_registration_request_otps')->insert([
-                'registration_request_id' => $registrationId,
-                'email_sent_to' => $email,
-                'otp_hash' => Hash::make($otp),
-                'expires_at' => $now->copy()->addMinutes(self::OTP_EXPIRY_MINUTES),
-                'attempts' => 0,
-                'request_ip' => $request->ip(),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-
-            return $registrationId;
-        });
-
-        $subject = 'Department of Roads - Email Verification OTP';
-
-        $content = '
-            <p>Your Department of Roads preliminary employee registration email verification code is:</p>
-            <h2 style="letter-spacing:5px;">' . e($otp) . '</h2>
-            <p>This OTP is valid for 5 minutes and can only be used once.</p>
-            <p>This code verifies access to this email address only. It does not verify employment or Employee ID.</p>
-            <p>If you did not request this, please ignore this email.</p>
-        ';
-
-        try {
-            $sent = \Helper::sendEmail(
-                $deliveryEmail,
-                $subject,
-                $content,
-                [],
-                '',
-                [],
-                null,
-                null,
-                $mailer,
-                $senderEmailOverride,
-                true
-            );
-        } catch (\Throwable $exception) {
-            Log::warning('Employee registration OTP delivery failed.', [
-                'registration_request_id' => $registrationId,
-                'mailer' => $mailer ?: config('mail.default'),
-                'recipient_domain' => $recipientDomain,
-                'exception' => get_class($exception),
-            ]);
-
-            $sent = false;
-        }
-
-        if (!$sent) {
-            DB::table('employee_registration_request_otps')
-                ->where('registration_request_id', $registrationId)
-                ->whereNull('used_at')
-                ->update([
-                    'used_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-            if (!$existing) {
-                DB::table('employee_registration_requests')
-                    ->where('id', $registrationId)
-                    ->delete();
-            }
-
-            return back()->with(
-                'employee_registration_error',
-                'OTP email could not be sent. Please try again later.'
-            )->withInput();
-        }
-
-        $request->session()->put([
-            'employee_registration_request_id' => $registrationId,
-            'employee_registration_otp_pending' => true,
-        ]);
-
-        $request->session()->forget('employee_registration_email_verified');
-
-        return back()->with(
-            'employee_registration_otp_sent',
-            'An OTP has been sent to your email. Verify it within 5 minutes.'
-        )->withInput();
-    }
-
-
-    public function verifyOtp(Request $request)
-    {
-        $validated = $request->validate([
-            'registration_otp' => ['required', 'digits:6'],
-        ]);
-
-        $registrationId = (int) $request->session()->get(
-            'employee_registration_request_id',
-            0
-        );
-
-        if (
-            $registrationId <= 0 ||
-            !$request->session()->get('employee_registration_otp_pending')
-        ) {
-            return back()->with(
-                'employee_registration_error',
-                'Please complete the registration form and send an Email OTP first.'
-            )->withInput();
-        }
-
-        $result = DB::transaction(function () use (
-            $registrationId,
-            $validated
-        ) {
-            $registration = DB::table('employee_registration_requests')
-                ->where('id', $registrationId)
-                ->lockForUpdate()
-                ->first();
-
-            if (
-                !$registration ||
-                $registration->status !== 'pending_email_verification' ||
+    </style>
+</head>
+
+<body>
+<header class="register-header">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-7">
+                <div class="register-brand">
+                    <a href="/" aria-label="Department of Roads Home">
+                        <img class="logo" src="/assets/img/logo.png" alt="Government Logo">
+                    </a>
+                    <div class="brand-text">
+                        <strong>नेपाल सरकार</strong>
+                        <small>पूर्वाधार विकास मन्त्रालय</small>
+                        <span>सडक विभाग</span>
+                    </div>
+                    <img class="flag" src="/assets/img/nepal-flag.gif" alt="Nepal Flag">
+                </div>
+            </div>
+            <div class="col-md-5">
+                <p class="header-caption">Centralized Web Login Portal</p>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="register-main">
+    <section class="register-card">
+        <div class="card-heading">
+            <h1>Employee Preliminary Registration</h1>
+            <p>Please provide your details and verify your registered email to submit your request.</p>
+
+            <div class="progress-steps">
+                <div class="progress-step active">1. Details</div>
+===== MAIN OFFICE LOGO CSS =====
+16-}.top-header {
+17-
+18-    background: var(--theme-header-bg);
+19-    color: #FFFFFF;
+20-}.top-header a,
+21:.logo-title a,
+22:.logo-title strong,
+23:.logo-title small,
+24:.logo-title span {
+25-
+26-    color: #FFFFFF;
+27:}.logo-title a:hover {
+28-
+29-    color: var(--theme-accent);
+30-}.nav-wrap {
+31-
+32-    background: var(--theme-nav-bg);
+33-}.nav-wrap .navbar-nav .dropdown-menu {
+34-
+35-    background: var(--theme-nav-bg);
+36-}.nav-wrap .navbar-expand-lg .navbar-nav .nav-link:hover,
+37-.nav-wrap .nav-link.dropdown-toggle.show {
+38-
+39-    background: var(--theme-header-bg);
+40-    color: #FFFFFF;
+41-}.nav-wrap .dropdown-item:focus,
+42-.nav-wrap .dropdown-item:hover,
+43-.nav-wrap .dropdown-item.active,
+44-.nav-wrap .dropdown-item:active,
+45-.nav-wrap .has-sub:hover > .dropdown-item {
+--
+899-    box-shadow: none;
+900-}.top-header .header-icon-control i {
+901-
+902-    font-size: 15px;
+903-    line-height: 1;
+904:}.logo-title strong {
+905-
+906-    font-size: 18px;
+907-    line-height: 24px;
+908:}.logo-title small {
+909-
+910-    font-size: 12px;
+911-    line-height: 17px;
+912:}.logo-title span {
+913-
+914-    font-size: 15px;
+915-    line-height: 21px;
+916-}/* DoR header utility row alignment */
+917-.top-header .header-utility-row {
+918-
+919-    width: 100%;
+920-}.top-header .header-utility-row > ul {
+921-
+922-    display: flex;
+923-    justify-content: flex-end;
+924-    align-items: center;
+925-    flex-wrap: nowrap;
+926-    gap: 0;
+927-    margin: 0;
+928-    padding: 0;
+929-    list-style: none;
+930-}.top-header .header-utility-row > ul > li {
+--
+978-
+979-    font-size: 11px !important;
+980-}.top-header .header-icon-control i {
+981-
+982-    font-size: 16px;
+983:}.logo-title strong {
+984-
+985-    font-size: 16px;
+986-    line-height: 21px;
+987:}.logo-title small {
+988-
+989-    font-size: 11px;
+990-    line-height: 15px;
+991:}.logo-title span {
+992-
+993-    font-size: 13px;
+994-    line-height: 18px;
+995-}
+996-
+997-@media (max-width: 991.98px) {.top-header .header-utility-row > ul > li {
+998-
+999-        padding-left: 5px;
+1000-        padding-right: 5px;
+1001-    }.top-header .header-utility-row > ul > li > a {
+1002-
+1003-        font-size: 10px !important;
+1004:    }.logo-title strong {
+1005-
+1006-        font-size: 15px;
+1007:    }.logo-title small {
+1008-
+1009-        font-size: 10px;
+1010:    }.logo-title span {
+1011-
+1012-        font-size: 12px;
+1013-    }
+1014-}/* Keep Admin,
+1015-Sitemap and Contact typography identical */
+1016-.top-header .header-utility-row > ul > li > a,
+1017-.top-header .header-utility-row > ul > li > a:link,
+1018-.top-header .header-utility-row > ul > li > a:visited {
+1019-
+1020-    display: inline-block !important;
+1021-    width: auto !important;
+1022-    height: auto !important;
+1023-    padding: 3px 0 !important;
+1024-    border-radius: 0 !important;
+1025-    font-family: inherit !important;
+1026-    font-size: 11px !important;
+1027-    font-weight: 600 !important;
+1028-    line-height: 1.4 !important;
+--
+1497-.top-header .header-admin-dropdown .dropdown-item.active {
+1498-
+1499-    background: #1769AA !important;
+1500-    color: #FFFFFF !important;
+1501-}/* DoR responsive government emblem header - 2026 */
+1502:.logo-wrap {
+1503-
+1504-    display: flex;
+1505-    align-items: center;
+1506-    flex-wrap: nowrap;
+1507-    gap: 12px;
+1508-    min-width: 0;
+1509-    width: 100%;
+1510:}.logo-img {
+1511-
+1512-    flex: 0 0 auto;
+1513-    display: flex;
+1514-    align-items: center;
+1515-    justify-content: center;
+1516:}.logo-img a {
+1517-
+1518-    display: flex;
+1519-    align-items: center;
+1520-    justify-content: center;
+1521:}.logo-img .dor-government-emblem {
+1522-
+1523-    display: block;
+1524-    width: 76px;
+1525-    height: auto;
+1526-    max-width: 100%;
+1527-    object-fit: contain;
+1528-    background: transparent !important;
+1529:}.logo-title {
+1530-
+1531-    flex: 1 1 auto;
+1532-    min-width: 0;
+1533-    line-height: 1.3;
+1534:}.logo-title > a {
+1535-
+1536-    display: flex;
+1537-    flex-direction: column;
+1538-    align-items: flex-start;
+1539-    min-width: 0;
+1540-    text-decoration: none;
+1541-    overflow-wrap: anywhere;
+1542:}.logo-title .government-name {
+1543-
+1544-    display: block;
+1545-    font-size: 11px;
+1546-    line-height: 1.35;
+1547-    font-weight: 500;
+1548:}.logo-title .ministry-name {
+1549-
+1550-    display: block;
+1551-    font-size: 13px;
+1552-    line-height: 1.4;
+1553-    font-weight: 500;
+1554:}.logo-title .department-name {
+1555-
+1556-    display: block;
+1557-    font-size: 19px;
+1558-    line-height: 1.25;
+1559-    font-weight: 700;
+1560-}
+1561-
+1562:@media (max-width: 991.98px) {.logo-wrap {
+1563-
+1564-        gap: 10px;
+1565:    }.logo-img .dor-government-emblem {
+1566-
+1567-        width: 66px;
+1568:    }.logo-title .government-name {
+1569-
+1570-        font-size: 10px;
+1571:    }.logo-title .ministry-name {
+1572-
+1573-        font-size: 12px;
+1574:    }.logo-title .department-name {
+1575-
+1576-        font-size: 17px;
+1577-    }
+1578-}
+1579-
+1580:@media (max-width: 575.98px) {.logo-wrap {
+1581-
+1582-        gap: 9px;
+1583-        align-items: center;
+1584:    }.logo-img .dor-government-emblem {
+1585-
+1586-        width: 58px;
+1587:    }.logo-title .government-name {
+1588-
+1589-        font-size: 9px;
+1590-        line-height: 1.35;
+1591:    }.logo-title .ministry-name {
+1592-
+1593-        font-size: 11px;
+1594-        line-height: 1.35;
+1595:    }.logo-title .department-name {
+1596-
+1597-        font-size: 16px;
+1598-        line-height: 1.25;
+1599:    }.logo-title > a {
+1600-
+1601-        overflow-wrap: anywhere;
+1602-    }
+1603-}
+1604-
+1605:@media (max-width: 359.98px) {.logo-wrap {
+1606-
+1607-        gap: 7px;
+1608:    }.logo-img .dor-government-emblem {
+1609-
+1610-        width: 50px;
+1611:    }.logo-title .department-name {
+1612-
+1613-        font-size: 14px;
+1614-    }
+1615-}/* Final DoR identity typography override */
+1616:.logo-title .government-name {
+1617-
+1618-    font-size: 11px !important;
+1619-    line-height: 1.35 !important;
+1620-    font-weight: 500 !important;
+1621:}.logo-title .ministry-name {
+1622-
+1623-    font-size: 14px !important;
+1624-    line-height: 1.4 !important;
+1625-    font-weight: 500 !important;
+1626:}.logo-title .department-name {
+1627-
+1628-    font-size: 20px !important;
+1629-    line-height: 1.25 !important;
+1630-    font-weight: 700 !important;
+1631-}
+1632-
+1633:@media (max-width: 991.98px) {.logo-title .government-name {
+1634-
+1635-        font-size: 10px !important;
+1636:    }.logo-title .ministry-name {
+1637-
+1638-        font-size: 13px !important;
+1639:    }.logo-title .department-name {
+1640-
+1641-        font-size: 18px !important;
+1642-    }
+1643-}
+1644-
+1645:@media (max-width: 575.98px) {.logo-title .government-name {
+1646-
+1647-        font-size: 9px !important;
+1648:    }.logo-title .ministry-name {
+1649-
+1650-        font-size: 12px !important;
+1651:    }.logo-title .department-name {
+1652-
+1653-        font-size: 16px !important;
+1654-    }
+1655-}
+1656-
+1657:@media (max-width: 359.98px) {.logo-title .government-name {
+1658-
+1659-        font-size: 8px !important;
+1660:    }.logo-title .ministry-name {
+1661-
+1662-        font-size: 10px !important;
+1663:    }.logo-title .department-name {
+1664-
+1665-        font-size: 14px !important;
+1666-    }
+1667-}/* DoR Head Office officer panel - balanced responsive layout */
+1668-
+1669-
+1670-
+1671-/* Mobile homepage banner: compact height without cropping images */
+1672-@media (max-width: 767.98px) {.banner-block .slider-fig {
+1673-
+1674-        height: clamp(150px, 42vw, 180px);
+1675-        box-sizing: border-box;
+1676-    }.banner-block .slider-img-holder {
+1677-
+1678-        overflow: hidden;
+1679-    }.banner-block .slider-caption {
+1680-
+1681-        padding: 6px 8px;
+--
+3002-
+3003-        background-color: #e1e7ec !important;
+3004-    }
+3005-}/* Other Office header: four-line,
+3006-responsive identity */
+3007:.logo-title.other-office-header .department-name {
+3008-
+3009-    font-size: 14px !important;
+3010-    line-height: 1.3 !important;
+3011-    font-weight: 500 !important;
+3012-    white-space: nowrap;
+3013:}.logo-title.other-office-header .office-name {
+3014-
+3015-    display: block;
+3016-    width: 100%;
+3017-    max-width: 100%;
+3018-    margin: 0;
+3019-    font-size: var(--other-office-name-size, 13px) !important;
+3020-    line-height: var(--other-office-name-line-height, 1.25) !important;
+3021-    font-weight: var(--other-office-name-weight, 600) !important;
+3022-    white-space: nowrap !important;
+3023-    overflow: visible !important;
+3024-    text-overflow: clip !important;
+3025-    overflow-wrap: normal;
+3026-    word-break: normal;
+3027-}
+3028-
+3029-@media (max-width: 991.98px) {
+3030:    .logo-title.other-office-header .department-name {
+3031-        font-size: 13px !important;
+3032-    }
+3033-}
+3034-
+3035-@media (max-width: 575.98px) {
+3036:    .logo-title.other-office-header .department-name {
+3037-        font-size: 12px !important;
+3038-    }
+3039-}/* Head Office ticker: dedicated smooth animation */
+3040-#dor-home-ticker .news-ticker {
+3041-
+3042-    height: 36px !important;
+3043-    min-height: 36px !important;
+3044-    overflow: hidden !important;
+3045-}#dor-home-ticker .news-ticker-box {
+3046-
+3047-    position: relative !important;
+3048-    height: 36px !important;
+3049-    min-width: 0 !important;
+3050-    padding: 0 !important;
+3051-    overflow: hidden !important;
+3052-}#dor-home-ticker .news-ticker-list {
+3053-
+3054-    position: static !important;
+--
+3421-    }
+3422-}
+3423-
+3424-
+3425-/* Super Admin controlled Head Office identity typography */
+3426:.logo-title:not(.other-office-header) .government-name-np {
+3427-    font-size: var(--government-name-np-size, 11px) !important;
+3428-}
+3429:.logo-title:not(.other-office-header) .government-name-en {
+3430-    font-size: var(--government-name-en-size, 11px) !important;
+3431-}
+3432:.logo-title:not(.other-office-header) .ministry-name-np {
+3433-    font-size: var(--ministry-name-np-size, 14px) !important;
+3434-}
+3435:.logo-title:not(.other-office-header) .ministry-name-en {
+3436-    font-size: var(--ministry-name-en-size, 14px) !important;
+3437-}
+3438:.logo-title:not(.other-office-header) .department-name-np {
+3439-    font-size: var(--department-name-np-size, 20px) !important;
+3440-}
+3441:.logo-title:not(.other-office-header) .department-name-en {
+3442-    font-size: var(--department-name-en-size, 20px) !important;
+3443-}
+3444-
+3445-@media (max-width: 991.98px) {
+3446:    .logo-title:not(.other-office-header) .government-name-np {
+3447-        font-size: calc(var(--government-name-np-size, 11px) * .91) !important;
+3448-    }
+3449:    .logo-title:not(.other-office-header) .government-name-en {
+3450-        font-size: calc(var(--government-name-en-size, 11px) * .91) !important;
+3451-    }
+3452:    .logo-title:not(.other-office-header) .ministry-name-np {
+3453-        font-size: calc(var(--ministry-name-np-size, 14px) * .93) !important;
+3454-    }
+3455:    .logo-title:not(.other-office-header) .ministry-name-en {
+3456-        font-size: calc(var(--ministry-name-en-size, 14px) * .93) !important;
+3457-    }
+3458:    .logo-title:not(.other-office-header) .department-name-np {
+3459-        font-size: calc(var(--department-name-np-size, 20px) * .90) !important;
+3460-    }
+3461:    .logo-title:not(.other-office-header) .department-name-en {
+3462-        font-size: calc(var(--department-name-en-size, 20px) * .90) !important;
+3463-    }
+3464:    .logo-title.other-office-header .office-name {
+3465-        font-size: clamp(9px, calc(var(--other-office-name-size, 13px) * .85), var(--other-office-name-size, 13px)) !important;
+3466-    }
+3467-}
+3468-
+3469-@media (max-width: 575.98px) {
+3470:    .logo-title:not(.other-office-header) .government-name-np {
+3471-        font-size: calc(var(--government-name-np-size, 11px) * .82) !important;
+3472-    }
+3473:    .logo-title:not(.other-office-header) .government-name-en {
+3474-        font-size: calc(var(--government-name-en-size, 11px) * .82) !important;
+3475-    }
+3476:    .logo-title:not(.other-office-header) .ministry-name-np {
+3477-        font-size: calc(var(--ministry-name-np-size, 14px) * .86) !important;
+3478-    }
+3479:    .logo-title:not(.other-office-header) .ministry-name-en {
+3480-        font-size: calc(var(--ministry-name-en-size, 14px) * .86) !important;
+3481-    }
+3482:    .logo-title:not(.other-office-header) .department-name-np {
+3483-        font-size: calc(var(--department-name-np-size, 20px) * .80) !important;
+3484-    }
+3485:    .logo-title:not(.other-office-header) .department-name-en {
+3486-        font-size: calc(var(--department-name-en-size, 20px) * .80) !important;
+3487-    }
+3488:    .logo-title.other-office-header .office-name {
+3489-        font-size: clamp(9px, calc(var(--other-office-name-size, 13px) * .75), var(--other-office-name-size, 13px)) !important;
+3490-    }
+3491-}
+3492-
+3493-@media (max-width: 359.98px) {
+3494:    .logo-title:not(.other-office-header) .government-name-np {
+3495-        font-size: calc(var(--government-name-np-size, 11px) * .73) !important;
+3496-    }
+3497:    .logo-title:not(.other-office-header) .government-name-en {
+3498-        font-size: calc(var(--government-name-en-size, 11px) * .73) !important;
+3499-    }
+3500:    .logo-title:not(.other-office-header) .ministry-name-np {
+3501-        font-size: calc(var(--ministry-name-np-size, 14px) * .71) !important;
+3502-    }
+3503:    .logo-title:not(.other-office-header) .ministry-name-en {
+3504-        font-size: calc(var(--ministry-name-en-size, 14px) * .71) !important;
+3505-    }
+3506:    .logo-title:not(.other-office-header) .department-name-np {
+3507-        font-size: calc(var(--department-name-np-size, 20px) * .70) !important;
+3508-    }
+3509:    .logo-title:not(.other-office-header) .department-name-en {
+3510-        font-size: calc(var(--department-name-en-size, 20px) * .70) !important;
+3511-    }
+3512-}
+3513-
+3514-
+3515-
+3516-/* Super Admin controlled Contact Office and homepage tab backgrounds */
+3517-#download-tabs-section .tab-content[data-office-id] {
+3518-    background: var(--theme-home-tabs-content-bg, #FFFFFF) !important;
+3519-}
+3520-
+3521-
+3522-/* Compact officer names and Nepal flag - desktop and mobile */
+3523-
+3524-.top-header .flag-wrap {
+3525-    width: 18px !important;
+3526-    max-width: 18px !important;
+3527-}
 doradmin@dorweb:/var/www/dor$
