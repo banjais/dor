@@ -1,909 +1,1594 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-echo "===== PROJECT TABLE COLUMNS ====="
 php artisan tinker --execute="
-dump(DB::select('SHOW COLUMNS FROM pndc_project'));
-"
-
-echo "===== PROJECTS WITH MISSING OFFICE REFERENCES ====="
-php artisan tinker --execute="
-\$ids = [218,209,217,216,161,23,211,215,231,213,230,214,144,210,73,169];
-
 dump(
-    DB::table('project')
-        ->whereIn('office_id', \$ids)
-        ->where('is_active', '1')
-        ->where('is_deleted', '0')
+    DB::table('project as p')
+        ->join('office as o', 'o.id', '=', 'p.office_id')
+        ->leftJoin('office_detail as d', function(\$j) {
+            \$j->on('d.office_id', '=', 'o.id')
+              ->where('d.language_id', 2);
+        })
+        ->where('p.is_active', '1')
+        ->where('p.is_deleted', '0')
+        ->select(
+            'p.office_id',
+            'd.office_name',
+            'p.project_url',
+            'p.project_meta_tags'
+        )
+        ->orderBy('d.office_name')
         ->get()
 );
 "
-===== PROJECT TABLE COLUMNS =====
-array:26 [
-  0 => {#6879
-    +"Field": "id"
-    +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#6855
-    +"Field": "project_url"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#6881
-    +"Field": "project_meta_tags"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#6882
-    +"Field": "project_meta_description"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#6883
-    +"Field": "project_attachment"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#6884
-    +"Field": "office_id"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#6885
-    +"Field": "project_class"
-    +"Type": "varchar(10)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#6886
-    +"Field": "project_ref_no"
-    +"Type": "varchar(10)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#6887
-    +"Field": "project_link_code"
-    +"Type": "varchar(10)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#6888
-    +"Field": "project_black_tapped"
-    +"Type": "float"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#6889
-    +"Field": "project_gravel"
-    +"Type": "float"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  11 => {#6890
-    +"Field": "project_earthen"
-    +"Type": "float"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  12 => {#6891
-    +"Field": "project_under_construction"
-    +"Type": "float"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  13 => {#6892
-    +"Field": "project_plan"
-    +"Type": "float"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  14 => {#6893
-    +"Field": "project_latitude"
-    +"Type": "varchar(20)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  15 => {#6894
-    +"Field": "project_longitude"
-    +"Type": "varchar(20)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  16 => {#6895
-    +"Field": "project_zoom"
-    +"Type": "float"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  17 => {#6896
-    +"Field": "created_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  18 => {#6897
-    +"Field": "updated_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  19 => {#6898
-    +"Field": "is_active"
-    +"Type": "enum('0','1')"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": "0"
-    +"Extra": ""
-  }
-  20 => {#6899
-    +"Field": "project_status"
-    +"Type": "varchar(30)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  21 => {#6900
-    +"Field": "is_deleted"
-    +"Type": "enum('0','1')"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": "0"
-    +"Extra": ""
-  }
-  22 => {#6901
-    +"Field": "created_at"
-    +"Type": "datetime"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  23 => {#6902
-    +"Field": "updated_at"
-    +"Type": "datetime"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  24 => {#6903
-    +"Field": "google_map_embed"
-    +"Type": "varchar(2000)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  25 => {#6904
-    +"Field": "google_maps_location"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
-===== PROJECTS WITH MISSING OFFICE REFERENCES =====
-Illuminate\Support\Collection^ {#6996
-  #items: array:24 [
-    0 => {#6998
-      +"id": 24
-      +"project_url": "budi-gandaki-road-project"
-      +"project_meta_tags": "Lorem Ipsum "
-      +"project_meta_description": ""
-      +"project_attachment": null
-      +"office_id": 23
-      +"project_class": ""
-      +"project_ref_no": ""
-      +"project_link_code": ""
-      +"project_black_tapped": 0.0
-      +"project_gravel": 0.0
-      +"project_earthen": 0.0
-      +"project_under_construction": 0.0
-      +"project_plan": 0.0
-      +"project_latitude": "28"
-      +"project_longitude": "84"
-      +"project_zoom": 7.0
-      +"created_by": 7
-      +"updated_by": 7
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2015-06-30 10:16:30"
-      +"updated_at": "2015-06-30 10:16:30"
-      +"google_map_embed": null
-      +"google_maps_location": null
+Illuminate\Support\Collection^ {#7031
+  #items: array:261 [
+    0 => {#7029
+      +"office_id": 275
+      +"office_name": "Bheri Corridor (Jajarkot-Dunai-Marim-Tinje Dho) Road Project"
+      +"project_url": "bcrp"
+      +"project_meta_tags": null
     }
-    1 => {#6997
-      +"id": 186
-      +"project_url": "mahakali-corridor-darchula-tinkar-road-project"
+    1 => {#7030
+      +"office_id": 277
+      +"office_name": "Birgunj-Pathalaiya Road Expansion Project"
+      +"project_url": "birgunj-pathalaiya-road-expansion-project"
+      +"project_meta_tags": null
+    }
+    2 => {#7027
+      +"office_id": 244
+      +"office_name": "Bridge Branch, Department of Roads"
+      +"project_url": "bimp-pcu"
+      +"project_meta_tags": "Bridge Improvement and Maintenance Project (BIMP, PCU)"
+    }
+    3 => {#7024
+      +"office_id": 244
+      +"office_name": "Bridge Branch, Department of Roads"
+      +"project_url": "bridge-branch-current-projects"
+      +"project_meta_tags": "Bridge Branch Current Projects"
+    }
+    4 => {#7026
+      +"office_id": 178
+      +"office_name": "Bridge Sector Kathmandu"
+      +"project_url": "bs2-projects"
+      +"project_meta_tags": null
+    }
+    5 => {#7023
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "maintenance-and-safety-works-on-srn-bridges-along-mrm-and-hulaki-rajmarg-jhapa-siraha-section"
+      +"project_meta_tags": null
+    }
+    6 => {#7022
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-and-build-of-arun-khola-bridge-sunbaluwa-pakhribas-ghoretar-road-dhankuta-bhojpur"
+      +"project_meta_tags": null
+    }
+    7 => {#7021
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-and-build-of-bridges-over-raghuwa-khola-kambhuwa-khola-bhaguwa-khola-bridge-ganesh-chowk-mulghat-road-tamor-corridor-dhankuta"
+      +"project_meta_tags": null
+    }
+    8 => {#7020
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-and-build-of-triyuga-river-bridge-hadiya-gabisa-haal-chaudandi-napa-10-antargat-hadiya-dewdhar-road-udaypur-udaypur"
+      +"project_meta_tags": null
+    }
+    9 => {#7019
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-and-build-of-sunkoshi-bridge-at-foxingtar-on-sararmatha-highway"
+      +"project_meta_tags": null
+    }
+    10 => {#7018
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-and-build-of-bridges-over-chharuwa-khola-ganesh-chowk-mulghat-road-tamor-corridor-dhankuta"
+      +"project_meta_tags": null
+    }
+    11 => {#7017
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "turke-khola-bridge-kerabari-9---morang"
+      +"project_meta_tags": "Bridge Sector, Dharan"
+    }
+    12 => {#7016
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-and-build-of-rikhuwa-khola-bridge-mai-na-pa-6-illam"
+      +"project_meta_tags": null
+    }
+    13 => {#7015
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-build-of-arun-khola-bridge-kartikeghat-sankhuwasabha-bhojpur"
+      +"project_meta_tags": null
+    }
+    14 => {#7014
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-and-build-of-bridges-over-hewa-khola-loripa-khola-lakhuwa-khola-nawa-khola-ganesh-chowk-mulghat-road-tamor-corridor-dhankuta-panchthar"
+      +"project_meta_tags": null
+    }
+    15 => {#7013
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-and-build-of-bridge-over-kankai-river-shivasatakshi-municipality-np-6-shivgunj-purano-bazaar-purwa-kachhudan-bazar-7-jhapa-ga-pa-jhapa-jodne-jhapa"
+      +"project_meta_tags": null
+    }
+    16 => {#7012
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-and-build-of-dudhkoshi-river-bridge-okhaldunga-nisankhe-rabhuwa-silaurighat-road"
+      +"project_meta_tags": null
+    }
+    17 => {#7011
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-and-build-of-sunkoshi-river-bridge-limchungbung-gaupalika-1-to-halesi-tawachung"
+      +"project_meta_tags": null
+    }
+    18 => {#7010
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-and-build-over-khado-khola-bridge-connecting-rupani-5-and-6-saptari"
+      +"project_meta_tags": null
+    }
+    19 => {#7009
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "dedesign-and-build-of-dudhkoshi---sunkoshi---river-beltar---ranitar---bhojpur-roadsign-and-build-of-dudhkoshi-sunkoshi-river-beltar-ranitar-bhojpur-road"
+      +"project_meta_tags": null
+    }
+    20 => {#7008
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-and-build-of-bridge-over-deumai-khola-fulungi-illam"
+      +"project_meta_tags": null
+    }
+    21 => {#7007
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-and-build-of-dudhkoshi-bridge-mulghat-khotang-okhaldhunga-taluwa"
+      +"project_meta_tags": null
+    }
+    22 => {#7006
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "desigdesign-and-build-of-bagmati-bridge-piparabazar-rautahatn-and-build-of-bagmati-bridge-piparabazar-rautahat"
+      +"project_meta_tags": null
+    }
+    23 => {#7005
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-and-build-of-bridges-over-tamor-river-bridge-yakchanaghat-dhankuta"
+      +"project_meta_tags": null
+    }
+    24 => {#7004
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "design-and-build-of-banshilaghat-bridge-udaypur-khotang-district"
+      +"project_meta_tags": null
+    }
+    25 => {#7003
+      +"office_id": 245
+      +"office_name": "Bridge Sector, Dharan"
+      +"project_url": "project-bs-dharan"
+      +"project_meta_tags": null
+    }
+    26 => {#7002
+      +"office_id": 145
+      +"office_name": "Bridge Sector, Nepalgunj"
+      +"project_url": "projects-bs-dang"
+      +"project_meta_tags": null
+    }
+    27 => {#7001
+      +"office_id": 190
+      +"office_name": "Bridge Sector, Pokhara"
+      +"project_url": ""
+      +"project_meta_tags": null
+    }
+    28 => {#7000
+      +"office_id": 226
+      +"office_name": "Bridge Sector, Surkhet"
+      +"project_url": "bs-surkhet"
+      +"project_meta_tags": null
+    }
+    29 => {#6999
+      +"office_id": 278
+      +"office_name": "Butwal-Gorusinge-Chandrauta Road Project"
+      +"project_url": "upgrading-of-butwal-gorusinghe-chanauta-road-and-bridges"
+      +"project_meta_tags": null
+    }
+    30 => {#6998
+      +"office_id": 4
+      +"office_name": "Department of Roads"
+      +"project_url": "road-sector-development-project"
+      +"project_meta_tags": "Road Sector Development Project (RSDP)\r\n"
+    }
+    31 => {#6997
+      +"office_id": 4
+      +"office_name": "Department of Roads"
+      +"project_url": "road-improvement-project"
       +"project_meta_tags": ""
-      +"project_meta_description": ""
-      +"project_attachment": null
-      +"office_id": 73
-      +"project_class": ""
-      +"project_ref_no": ""
-      +"project_link_code": ""
-      +"project_black_tapped": 0.0
-      +"project_gravel": 0.0
-      +"project_earthen": 0.0
-      +"project_under_construction": 0.0
-      +"project_plan": 0.0
-      +"project_latitude": "28"
-      +"project_longitude": "84"
-      +"project_zoom": 7.0
-      +"created_by": 7
-      +"updated_by": 7
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2017-12-02 12:42:40"
-      +"updated_at": "2017-12-02 12:44:56"
-      +"google_map_embed": null
-      +"google_maps_location": null
     }
-    2 => {#6994
-      +"id": 188
-      +"project_url": "nepalgunj-baghauda-road"
+    32 => {#6996
+      +"office_id": 4
+      +"office_name": "Department of Roads"
+      +"project_url": "road-maintenance-development-project"
+      +"project_meta_tags": "Road Maintenance & Development Project (RMDP)"
+    }
+    33 => {#6995
+      +"office_id": 4
+      +"office_name": "Department of Roads"
+      +"project_url": "nepal-india-regional-trade-transport-project-nirttp"
+      +"project_meta_tags": ""
+    }
+    34 => {#6994
+      +"office_id": 4
+      +"office_name": "Department of Roads"
+      +"project_url": "road-network-development-project"
+      +"project_meta_tags": "Road Network Development Project (RNDP)"
+    }
+    35 => {#6993
+      +"office_id": 4
+      +"office_name": "Department of Roads"
+      +"project_url": "road-sector-development-project-additional-financing"
+      +"project_meta_tags": ""
+    }
+    36 => {#6992
+      +"office_id": 4
+      +"office_name": "Department of Roads"
+      +"project_url": "bridge-improvement-and-maintenance-program"
+      +"project_meta_tags": ""
+    }
+    37 => {#6991
+      +"office_id": 4
+      +"office_name": "Department of Roads"
+      +"project_url": "transport-project-preparatory-facility-tppf"
       +"project_meta_tags": null
-      +"project_meta_description": null
-      +"project_attachment": null
-      +"office_id": 144
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": 0.0
-      +"project_gravel": 0.0
-      +"project_earthen": 0.0
-      +"project_under_construction": 0.0
-      +"project_plan": 0.0
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 81
-      +"updated_by": 81
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2018-07-18 15:12:16"
-      +"updated_at": "2022-05-07 17:32:18"
-      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d226388.75469101174!2d83.51791793281251!3d27.552444300000005!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39943afd8a6af3e1%3A0x6a17e6e215e5d504!2sBardaghat%20Bus%20Park!5e0!3m2!1sen!2snp!4v1651944713830!5m2!1sen!2snp" width="1300" height="400" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>"
-      +"google_maps_location": null
     }
-    3 => {#6993
-      +"id": 189
-      +"project_url": "bhurigau-gulariya-murtiya-road"
+    38 => {#6990
+      +"office_id": 4
+      +"office_name": "Department of Roads"
+      +"project_url": "dharan-chatara-gaighat-katari-sindhuli-hetauda-road-project-western-part"
+      +"project_meta_tags": ""
+    }
+    39 => {#6989
+      +"office_id": 4
+      +"office_name": "Department of Roads"
+      +"project_url": "subregional-transport-echancement-project"
+      +"project_meta_tags": ""
+    }
+    40 => {#6988
+      +"office_id": 4
+      +"office_name": "Department of Roads"
+      +"project_url": "dharan-chatara-gaighat-katari-sindhuli-hetauda-road-project-eastern-part"
+      +"project_meta_tags": ""
+    }
+    41 => {#6987
+      +"office_id": 170
+      +"office_name": "Development Cooperation Implementation Division"
+      +"project_url": "rtrep"
+      +"project_meta_tags": "Regional Trade Route Expansion Project"
+    }
+    42 => {#6986
+      +"office_id": 170
+      +"office_name": "Development Cooperation Implementation Division"
+      +"project_url": "current-projects-under-dcid"
       +"project_meta_tags": null
-      +"project_meta_description": null
-      +"project_attachment": null
-      +"office_id": 144
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": 0.0
-      +"project_gravel": 0.0
-      +"project_earthen": 0.0
-      +"project_under_construction": 0.0
-      +"project_plan": 0.0
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 81
-      +"updated_by": 81
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2018-07-18 15:17:16"
-      +"updated_at": "2022-05-07 17:28:38"
-      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3508.058708386719!2d81.32018321527507!3d28.44764658249107!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39a2777503348009%3A0x71c979b750bb9473!2sGulariya%20Rd%2C%20Neulapur%2021800!5e0!3m2!1sen!2snp!4v1651944491171!5m2!1sen!2snp" width="1300" height="400" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>"
-      +"google_maps_location": null
     }
-    4 => {#6992
-      +"id": 190
-      +"project_url": "belwachowk-rajapur-road-bardiya"
+    43 => {#6985
+      +"office_id": 237
+      +"office_name": "Dhading-Gorkha Road Project"
+      +"project_url": "dgrp"
+      +"project_meta_tags": "Dhading-Gorkha Road Project"
+    }
+    44 => {#6984
+      +"office_id": 181
+      +"office_name": "Dhangadhi-Khutiya-Dipayal-Uraibhanjyang Road Project"
+      +"project_url": "khutiyadipayal-gmail-com"
       +"project_meta_tags": null
-      +"project_meta_description": null
-      +"project_attachment": null
-      +"office_id": 144
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": 0.0
-      +"project_gravel": 0.0
-      +"project_earthen": 0.0
-      +"project_under_construction": 0.0
-      +"project_plan": 0.0
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 81
-      +"updated_by": 81
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2018-07-18 15:19:49"
-      +"updated_at": "2022-05-07 17:27:14"
-      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d14036.003041932594!2d81.08139036987899!3d28.41923391401379!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39a20a31456d177d%3A0x5fcfba3a61a5ac8f!2sRajapur%20Road%2C%20Rajapur%2021800!5e0!3m2!1sen!2snp!4v1651944408603!5m2!1sen!2snp" width="1300" height="400" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>"
-      +"google_maps_location": null
     }
-    5 => {#6991
-      +"id": 191
+    45 => {#6983
+      +"office_id": 283
+      +"office_name": "Dumre-Besishahar-Chame Road Project"
+      +"project_url": "dbcmrp"
+      +"project_meta_tags": null
+    }
+    46 => {#6982
+      +"office_id": 250
+      +"office_name": "Federal Road Supervision and Monitoring Office, Pokhara"
+      +"project_url": "projects-under-frsmo-pokhara"
+      +"project_meta_tags": null
+    }
+    47 => {#6981
+      +"office_id": 196
+      +"office_name": "Galchhi Trishuli Mailung Syaphrubesshi Rasuwagadhi Road Project"
+      +"project_url": "gtmsrrp"
+      +"project_meta_tags": "Galchhi-Trishuli-Mailung-Syaphrubesi-Rasuwagadhi Road Project"
+    }
+    48 => {#6980
+      +"office_id": 232
+      +"office_name": "Gorkha Road Project, Gorkha"
+      +"project_url": "project-under-implementation-from-gorkha-road-project"
+      +"project_meta_tags": null
+    }
+    49 => {#6979
+      +"office_id": 117
+      +"office_name": "Heavy Equipment Division, Butwal"
+      +"project_url": "projects-hed-butwal"
+      +"project_meta_tags": null
+    }
+    50 => {#6978
+      +"office_id": 273
+      +"office_name": "Kaligandaki Corridor (Beni-Jomsom-Korala) Road Project"
+      +"project_url": "kcrp-bjk"
+      +"project_meta_tags": null
+    }
+    51 => {#6977
+      +"office_id": 274
+      +"office_name": "Kaligandaki Corridor (Gaindakot-Ramdi-Maldhunga) RP"
+      +"project_url": "kaligandaki-corridor-palpa"
+      +"project_meta_tags": null
+    }
+    52 => {#6976
+      +"office_id": 274
+      +"office_name": "Kaligandaki Corridor (Gaindakot-Ramdi-Maldhunga) RP"
+      +"project_url": "kaligandaki-corridor"
+      +"project_meta_tags": null
+    }
+    53 => {#6975
+      +"office_id": 274
+      +"office_name": "Kaligandaki Corridor (Gaindakot-Ramdi-Maldhunga) RP"
+      +"project_url": "spr"
+      +"project_meta_tags": null
+    }
+    54 => {#6974
+      +"office_id": 264
+      +"office_name": "Kanchanpur-Kamala Road Project (Eastern Section)"
+      +"project_url": "kanchanpur-kamala-eastern-sector-road-project"
+      +"project_meta_tags": null
+    }
+    55 => {#6973
+      +"office_id": 265
+      +"office_name": "Kanchanpur-Kamala Road Project (Western Section)"
+      +"project_url": "kanchanpur-kamala-western-sector-road-project"
+      +"project_meta_tags": null
+    }
+    56 => {#7043
+      +"office_id": 281
+      +"office_name": "Kanti Highway Road Project"
+      +"project_url": "klrp"
+      +"project_meta_tags": null
+    }
+    57 => {#7044
+      +"office_id": 276
+      +"office_name": "Karnali Corridor North Section (Hilsa-Simikot Road Project)"
+      +"project_url": "karnali-corridor-hilsa-simikot-road-project"
+      +"project_meta_tags": null
+    }
+    58 => {#6855
+      +"office_id": 152
+      +"office_name": "Kathmandu Ring Road Improvement Project"
+      +"project_url": "krrp"
+      +"project_meta_tags": "Kathmandu Ring-Road  Improvement  Project"
+    }
+    59 => {#7045
+      +"office_id": 165
+      +"office_name": "Madan Bhandari Highway Project Directorate"
+      +"project_url": "projects-mbhpd"
+      +"project_meta_tags": null
+    }
+    60 => {#7046
+      +"office_id": 182
+      +"office_name": "Madan Bhandari Highway Project Office Tamghas"
+      +"project_url": "projects"
+      +"project_meta_tags": null
+    }
+    61 => {#7047
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "tangting-khola-bridge-sahadat-sthal-jhatare-section-jhapa"
+      +"project_meta_tags": ""
+    }
+    62 => {#7048
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "hachuwa-khola-bridge-kerabari-letang-section-morang"
+      +"project_meta_tags": ""
+    }
+    63 => {#7049
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "hadiya-khola-bridge-jhatare-mechidangi-section-jhapa"
+      +"project_meta_tags": ""
+    }
+    64 => {#7050
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "solti-1-khola-bridge-letang-madhumalla-section-morang"
+      +"project_meta_tags": ""
+    }
+    65 => {#7051
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "bidhuwa-khola-bridge-chulachuli-ilam"
+      +"project_meta_tags": ""
+    }
+    66 => {#7052
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "railway-khahare-khola-bridge-sunsari"
+      +"project_meta_tags": null
+    }
+    67 => {#7053
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "sukhani-khola-bridge-mai-na-pa-1-sahadat-sthal-jhatare-section-ilam"
+      +"project_meta_tags": ""
+    }
+    68 => {#7054
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "khadam-khola-bridge-kerabari-morang"
+      +"project_meta_tags": null
+    }
+    69 => {#7055
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "dama-khola-bridge-jhatare-mechidangi-section-jhapa"
+      +"project_meta_tags": ""
+    }
+    70 => {#7056
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "morangi-khola-bridge-kerabari-letang-section-morang"
+      +"project_meta_tags": ""
+    }
+    71 => {#7057
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "bukuwa-khola-bridge-chulachuli-ilam"
+      +"project_meta_tags": ""
+    }
+    72 => {#7058
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "thakuri-khola-bridge-sardu-khola-dharan-section-sunsari"
+      +"project_meta_tags": null
+    }
+    73 => {#7059
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "budhi-sukhani-bridge-sahadat-sthal-jhatare-section-jhapa"
+      +"project_meta_tags": ""
+    }
+    74 => {#7060
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "mugu-khola-bridge-dharan-kerabari-section"
+      +"project_meta_tags": ""
+    }
+    75 => {#7061
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "biring-khola-bridge--jhatare-mechidangi-section--jhapa"
+      +"project_meta_tags": ""
+    }
+    76 => {#7062
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "turke-khola-bridge-kerabari-letang-section-morang"
+      +"project_meta_tags": ""
+    }
+    77 => {#7063
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "ratuwa-khola-bridge-damak-chulachuli-section-jhapa-ilam"
+      +"project_meta_tags": ""
+    }
+    78 => {#7064
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "baguwa-khola-bridge-sunsari"
+      +"project_meta_tags": null
+    }
+    79 => {#7065
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "sukhani-sahadat-sthal-bridge-shadat-sthal-jhatare-section-jhapa"
+      +"project_meta_tags": ""
+    }
+    80 => {#7066
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "daale-khola-bridge-dharan-kerabari-section"
+      +"project_meta_tags": ""
+    }
+    81 => {#7067
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "thulo-nete-khola-bridge-jhatare-mechidangi-section-jhapa"
+      +"project_meta_tags": ""
+    }
+    82 => {#7068
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "sano-nete-khola-bridge-kerabari-letang-section-morang"
+      +"project_meta_tags": ""
+    }
+    83 => {#7069
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "teli-khola-bridge-letang-morang"
+      +"project_meta_tags": ""
+    }
+    84 => {#7070
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "bagh-khola-bridge-sunsari"
+      +"project_meta_tags": null
+    }
+    85 => {#7071
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "nusari-khola-bridge-letang-madhumalla-seection-morang"
+      +"project_meta_tags": ""
+    }
+    86 => {#7072
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "sano-nete-khola-bridge-jhatare-mechidangi-section-jhapa"
+      +"project_meta_tags": ""
+    }
+    87 => {#7073
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "bhaluwa-khola-bridge-kerabari-letang-section-morang"
+      +"project_meta_tags": ""
+    }
+    88 => {#7074
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "khar-khola-bridge-jhatare-mechidangi-section-jhapa"
+      +"project_meta_tags": null
+    }
+    89 => {#7075
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "mikiku-khola-bridge-letang-madhumalla-section-morang"
+      +"project_meta_tags": ""
+    }
+    90 => {#7076
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "bagdwaar-khola-bridge-chulachuli-ilam"
+      +"project_meta_tags": null
+    }
+    91 => {#7077
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "goyang-khola-bridge-sahadat-sthal-jhataare-section-jhapa"
+      +"project_meta_tags": ""
+    }
+    92 => {#7078
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "saaune-khola-bridge-kerabari-letang-section-morang"
+      +"project_meta_tags": ""
+    }
+    93 => {#7079
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "gangate-khola-bridge-jhatare-mechidangi-section-jhapa"
+      +"project_meta_tags": null
+    }
+    94 => {#7080
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "solti-2-khola-bridge-letang-madhumalla-section-morang"
+      +"project_meta_tags": ""
+    }
+    95 => {#7081
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"project_url": "chaju-khola-bridge-chulachuli-ilam"
+      +"project_meta_tags": ""
+    }
+    96 => {#7082
+      +"office_id": 252
+      +"office_name": "Madan Bhandari Highway Project Office, Hetauda"
+      +"project_url": "projects"
+      +"project_meta_tags": null
+    }
+    97 => {#7083
+      +"office_id": 268
+      +"office_name": "Madan Bhandari Highway Project Office, Surkhet"
+      +"project_url": "construction-running-projects"
+      +"project_meta_tags": null
+    }
+    98 => {#7084
+      +"office_id": 185
+      +"office_name": "Mahakali Bridge Project"
+      +"project_url": "mbhpom"
+      +"project_meta_tags": "Mahakali Bridge Project"
+    }
+    99 => {#7085
+      +"office_id": 185
+      +"office_name": "Mahakali Bridge Project"
+      +"project_url": "sandani-khola-bridge-parashuram-na-pa-6-7"
+      +"project_meta_tags": null
+    }
+    100 => {#7086
+      +"office_id": 140
+      +"office_name": "Mahakali Corridor Road  (Brahmadev-Jhulaghat-Darchula-Tinkar)Road Project"
+      +"project_url": "dtrp"
+      +"project_meta_tags": null
+    }
+    101 => {#7087
+      +"office_id": 234
+      +"office_name": "Maintenance Branch, Department of Roads"
+      +"project_url": "currnet-projects-under-maintenance-branch"
+      +"project_meta_tags": null
+    }
+    102 => {#7088
+      +"office_id": 229
+      +"office_name": "Mirchaiya-Katari-Ghurmi Road Project"
+      +"project_url": "mkgrp"
+      +"project_meta_tags": "Mirchaiya-Katari-Ghurmi Road Project"
+    }
+    103 => {#7089
+      +"office_id": 267
+      +"office_name": "Muglin-Pokhara Road Project (Eastern Section)"
+      +"project_url": "muglin-pokhara-eastern-sector-road-project"
+      +"project_meta_tags": null
+    }
+    104 => {#7090
+      +"office_id": 177
+      +"office_name": "Muglin-Pokhara Road Project (Western Section)"
+      +"project_url": "mugling-pokhara-western-sector-road-project"
+      +"project_meta_tags": null
+    }
+    105 => {#7091
+      +"office_id": 254
+      +"office_name": "Nagdhunga Tunnel Construction Project"
+      +"project_url": "ntcp"
+      +"project_meta_tags": null
+    }
+    106 => {#7092
+      +"office_id": 142
+      +"office_name": "Nagdhunga-Muglin Road Project (Western Section)"
+      +"project_url": "https---www-dor-gov-np-nmrp"
+      +"project_meta_tags": null
+    }
+    107 => {#7093
+      +"office_id": 282
+      +"office_name": "Nagma-Gamgadhi-Nakchalagna Road Project"
+      +"project_url": "gamgadhi-nakchalagna-road-project"
+      +"project_meta_tags": null
+    }
+    108 => {#7094
+      +"office_id": 194
+      +"office_name": "Narayanghat-Butwal Road Project (Eastern-Section)"
+      +"project_url": "nbrp-east"
+      +"project_meta_tags": "Narayanghat-Butwal (Eastern-Sector) Road Project"
+    }
+    109 => {#7095
+      +"office_id": 263
+      +"office_name": "Narayanghat-ButwalRoad Project (Western-Section)"
+      +"project_url": "narayanghat-butwal-western-sector-road-project"
+      +"project_meta_tags": null
+    }
+    110 => {#7096
+      +"office_id": 272
+      +"office_name": "North-South (Koshi) Road Project"
+      +"project_url": "nskrp"
+      +"project_meta_tags": null
+    }
+    111 => {#7097
+      +"office_id": 134
+      +"office_name": "North-South/Trade Route Improvement Project Directorate"
+      +"project_url": "nstripd-road-projects"
+      +"project_meta_tags": "NSTRIPD Current Projects"
+    }
+    112 => {#7098
+      +"office_id": 134
+      +"office_name": "North-South/Trade Route Improvement Project Directorate"
+      +"project_url": "north-south-trade-route-expansion-project-directorate-details-of-national-pride-projects"
+      +"project_meta_tags": null
+    }
+    113 => {#7099
+      +"office_id": 176
+      +"office_name": "Postal Highway Directorate, Project Office, Birgunj"
+      +"project_url": "projects-phpo-brj"
+      +"project_meta_tags": null
+    }
+    114 => {#7100
+      +"office_id": 242
+      +"office_name": "Postal Highway Directorate, Project Office, Dhangadhi"
+      +"project_url": "postal-highway-project-office-dhangadhi"
+      +"project_meta_tags": "Postal Highway Project Office, Dhangadhi"
+    }
+    115 => {#7101
+      +"office_id": 262
+      +"office_name": "Postal Highway Directorate, Project Office, Itahari"
+      +"project_url": "projects-of-postal-highway-project-office-itahari"
+      +"project_meta_tags": null
+    }
+    116 => {#7102
+      +"office_id": 243
+      +"office_name": "Postal Highway Directorate, Project Office, Janakpur"
+      +"project_url": "projects"
+      +"project_meta_tags": null
+    }
+    117 => {#7103
+      +"office_id": 243
+      +"office_name": "Postal Highway Directorate, Project Office, Janakpur"
+      +"project_url": "progress-2079-80"
+      +"project_meta_tags": null
+    }
+    118 => {#7104
+      +"office_id": 183
+      +"office_name": "Postal Highway Directorate, Project Office, Kapilvastu"
+      +"project_url": "projects"
+      +"project_meta_tags": null
+    }
+    119 => {#7105
+      +"office_id": 291
+      +"office_name": "Postal Highway Directorate, Project Office, Nepalgunj"
       +"project_url": "rajapur-satighat-bridge-approach-road"
       +"project_meta_tags": null
-      +"project_meta_description": null
-      +"project_attachment": null
-      +"office_id": 144
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": 0.0
-      +"project_gravel": 0.0
-      +"project_earthen": 0.0
-      +"project_under_construction": 0.0
-      +"project_plan": 0.0
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 81
-      +"updated_by": 81
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2018-07-18 15:22:48"
-      +"updated_at": "2022-05-07 17:25:45"
-      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3508.6385228225054!2d81.0724572278663!3d28.430162226518018!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39a20bd5a25d2adb%3A0xef276f6bd10a0ccd!2sSatighat%20Bridge!5e0!3m2!1sen!2snp!4v1651944319999!5m2!1sen!2snp" width="1300" height="400" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>"
-      +"google_maps_location": null
     }
-    6 => {#6990
-      +"id": 192
-      +"project_url": "rapti-river-aproach-bridge"
+    120 => {#7106
+      +"office_id": 291
+      +"office_name": "Postal Highway Directorate, Project Office, Nepalgunj"
+      +"project_url": "nepalgunj-baghauda-road"
       +"project_meta_tags": null
-      +"project_meta_description": null
-      +"project_attachment": null
-      +"office_id": 144
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": 0.0
-      +"project_gravel": 0.0
-      +"project_earthen": 0.0
-      +"project_under_construction": 0.0
-      +"project_plan": 0.0
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 81
-      +"updated_by": 81
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2018-07-18 15:25:09"
-      +"updated_at": "2022-05-07 17:24:47"
-      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d56456.31917839584!2d82.63709162867362!3d27.824543740011922!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3997a79e268d6c25%3A0xa7ef686a325eaf2b!2sRapti%20River%20Bridge!5e0!3m2!1sen!2snp!4v1651944259027!5m2!1sen!2snp" width="1300" height="400" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>"
-      +"google_maps_location": null
     }
-    7 => {#6989
-      +"id": 193
-      +"project_url": "budikhola-bridge-bardiya"
-      +"project_meta_tags": null
-      +"project_meta_description": null
-      +"project_attachment": null
-      +"office_id": 144
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": 0.0
-      +"project_gravel": 0.0
-      +"project_earthen": 0.0
-      +"project_under_construction": 0.0
-      +"project_plan": 0.0
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 81
-      +"updated_by": 81
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2018-07-18 15:26:48"
-      +"updated_at": "2022-05-07 17:23:09"
-      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d449354.3349035239!2d81.13265650732441!3d28.371522507312182!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3998898eecdb02db%3A0xa29727eb49c00845!2sBardiya!5e0!3m2!1sen!2snp!4v1651944142026!5m2!1sen!2snp" width="1300" height="400" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>"
-      +"google_maps_location": null
-    }
-    8 => {#6988
-      +"id": 194
-      +"project_url": "sarjukhola-bridge-bardiya"
-      +"project_meta_tags": null
-      +"project_meta_description": null
-      +"project_attachment": null
-      +"office_id": 144
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": 0.0
-      +"project_gravel": 0.0
-      +"project_earthen": 0.0
-      +"project_under_construction": 0.0
-      +"project_plan": 0.0
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 81
-      +"updated_by": 81
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2018-07-18 15:27:52"
-      +"updated_at": "2022-05-07 17:22:48"
-      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d449354.3349035239!2d81.13265650732441!3d28.371522507312182!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3998898eecdb02db%3A0xa29727eb49c00845!2sBardiya!5e0!3m2!1sen!2snp!4v1651944142026!5m2!1sen!2snp" width="1300" height="400" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>"
-      +"google_maps_location": null
-    }
-    9 => {#6987
-      +"id": 195
+    121 => {#7107
+      +"office_id": 291
+      +"office_name": "Postal Highway Directorate, Project Office, Nepalgunj"
       +"project_url": "lamahi-koilabas-road-dang"
       +"project_meta_tags": null
-      +"project_meta_description": null
-      +"project_attachment": null
-      +"office_id": 144
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": 0.0
-      +"project_gravel": 0.0
-      +"project_earthen": 0.0
-      +"project_under_construction": 0.0
-      +"project_plan": 0.0
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 81
-      +"updated_by": 81
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2018-07-18 15:31:14"
-      +"updated_at": "2022-05-07 17:21:08"
-      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d451004.22003351833!2d82.08525310762097!3d27.979499104301702!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3997902bdbb35875%3A0x6d96ff2e6abc49bb!2sDang!5e0!3m2!1sen!2snp!4v1651944042355!5m2!1sen!2snp" width="1300" height="400" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>"
-      +"google_maps_location": null
     }
-    10 => {#6986
-      +"id": 365
-      +"project_url": "saljhandi-khursani"
-      +"project_meta_tags": ""
-      +"project_meta_description": ""
-      +"project_attachment": null
-      +"office_id": 161
-      +"project_class": ""
-      +"project_ref_no": ""
-      +"project_link_code": ""
-      +"project_black_tapped": 0.0
-      +"project_gravel": 0.0
-      +"project_earthen": 0.0
-      +"project_under_construction": 0.0
-      +"project_plan": 0.0
-      +"project_latitude": "27"
-      +"project_longitude": "83"
-      +"project_zoom": 0.0
-      +"created_by": 116
-      +"updated_by": 116
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2021-06-03 07:46:52"
-      +"updated_at": "2021-06-03 07:56:53"
-      +"google_map_embed": null
-      +"google_maps_location": null
-    }
-    11 => {#6985
-      +"id": 366
-      +"project_url": "balebang-to-furbang-arghakhachi-road-upgrading-work"
-      +"project_meta_tags": ""
-      +"project_meta_description": ""
-      +"project_attachment": null
-      +"office_id": 161
-      +"project_class": ""
-      +"project_ref_no": ""
-      +"project_link_code": ""
-      +"project_black_tapped": 9.0
-      +"project_gravel": 0.0
-      +"project_earthen": 0.0
-      +"project_under_construction": 0.0
-      +"project_plan": 0.0
-      +"project_latitude": "27"
-      +"project_longitude": "83"
-      +"project_zoom": 0.0
-      +"created_by": 116
-      +"updated_by": 116
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2021-06-03 07:55:03"
-      +"updated_at": "2021-06-03 07:55:51"
-      +"google_map_embed": null
-      +"google_maps_location": null
-    }
-    12 => {#6984
-      +"id": 387
-      +"project_url": "srctip"
-      +"project_meta_tags": "Strategic Road Connectivity and Trade Improvement Project, Strategic Road Connectivity and Trade Improvement Project"
-      +"project_meta_description": "Strategic Road Connectivity and Trade Improvement Project, Strategic Road Connectivity and Trade Improvement Project"
-      +"project_attachment": null
-      +"office_id": 209
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": null
-      +"project_gravel": null
-      +"project_earthen": null
-      +"project_under_construction": null
-      +"project_plan": null
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 11.0
-      +"created_by": 256
-      +"updated_by": 256
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2022-03-09 05:57:39"
-      +"updated_at": "2022-04-15 17:12:31"
-      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3533.0981110227517!2d85.31851666550158!3d27.68336238315152!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39eb1979350779e3%3A0x2588011690ab80e2!2sDevelopment%20Corporation%20Implementation%20Division%2C%20DOR!5e0!3m2!1sen!2snp!4v1647864169980!5m2!1sen!2snp" width="1300" height="400" style="border:0;" allowfullscreen="" loading="lazy"></iframe>"
-      +"google_maps_location": null
-    }
-    13 => {#6983
-      +"id": 391
-      +"project_url": "tctp-kalanki"
+    122 => {#7108
+      +"office_id": 291
+      +"office_name": "Postal Highway Directorate, Project Office, Nepalgunj"
+      +"project_url": "budikhola-bridge-bardiya"
       +"project_meta_tags": null
-      +"project_meta_description": null
-      +"project_attachment": null
-      +"office_id": 169
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": null
-      +"project_gravel": null
-      +"project_earthen": null
-      +"project_under_construction": null
-      +"project_plan": null
-      +"project_latitude": "27.6932178"
-      +"project_longitude": "85.2636338"
-      +"project_zoom": 7.0
-      +"created_by": 259
-      +"updated_by": 259
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2022-03-09 19:18:24"
-      +"updated_at": "2022-03-12 07:46:51"
-      +"google_map_embed": null
-      +"google_maps_location": null
     }
-    14 => {#6982
-      +"id": 392
-      +"project_url": "ntcpo"
-      +"project_meta_tags": "Nagdhunga Tunnel Construction Project"
-      +"project_meta_description": "Nagdhunga Tunnel Construction Project"
-      +"project_attachment": null
-      +"office_id": 210
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": null
-      +"project_gravel": null
-      +"project_earthen": null
-      +"project_under_construction": null
-      +"project_plan": null
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 257
-      +"updated_by": 257
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2022-03-09 19:29:23"
-      +"updated_at": "2022-03-22 11:48:04"
-      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d39968.36963650748!2d85.20611395877242!3d27.69448684678794!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39eb23d6481b2bb1%3A0x4a87b23479e83690!2sNagdhunga%20Tunnel%20east%20portal!5e0!3m2!1sen!2snp!4v1647949663560!5m2!1sen!2snp" width="1300" height="400" style="border:0;" allowfullscreen="" loading="lazy"></iframe>"
-      +"google_maps_location": null
-    }
-    15 => {#6981
-      +"id": 394
-      +"project_url": "ltjsrsrp"
-      +"project_meta_tags": "Lamosanghu-Tamakoshi-Jiri, Seleghat-Ramechhap-Sanghutar Road Project"
-      +"project_meta_description": "Lamosanghu-Tamakoshi-Jiri, Seleghat-Ramechhap-Sanghutar Road Project"
-      +"project_attachment": null
-      +"office_id": 214
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": null
-      +"project_gravel": null
-      +"project_earthen": null
-      +"project_under_construction": null
-      +"project_plan": null
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 262
-      +"updated_by": 262
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2022-03-10 11:35:22"
-      +"updated_at": "2022-03-20 12:58:32"
-      +"google_map_embed": null
-      +"google_maps_location": null
-    }
-    16 => {#6980
-      +"id": 395
-      +"project_url": "bnsbt"
-      +"project_meta_tags": "Bhaktapur-Nagarkot-Sipaghat, Balaju-Trishuli, Chhahare-Bidur Road Project"
-      +"project_meta_description": "Bhaktapur-Nagarkot-Sipaghat, Balaju-Trishuli, Chhahare-Bidur Road Project"
-      +"project_attachment": null
-      +"office_id": 213
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": null
-      +"project_gravel": null
-      +"project_earthen": null
-      +"project_under_construction": null
-      +"project_plan": null
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 263
-      +"updated_by": 266
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2022-03-10 11:43:11"
-      +"updated_at": "2022-03-20 12:59:25"
-      +"google_map_embed": null
-      +"google_maps_location": null
-    }
-    17 => {#6979
-      +"id": 396
-      +"project_url": "brrp"
-      +"project_meta_tags": "Bhedetar-Rabi-Ranke Road Project"
-      +"project_meta_description": "Bhedetar-Rabi-Ranke Road Project"
-      +"project_attachment": null
-      +"office_id": 215
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": null
-      +"project_gravel": null
-      +"project_earthen": null
-      +"project_under_construction": null
-      +"project_plan": null
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 264
-      +"updated_by": 264
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2022-03-10 12:16:29"
-      +"updated_at": "2022-03-20 13:00:44"
-      +"google_map_embed": null
-      +"google_maps_location": null
-    }
-    18 => {#6978
-      +"id": 398
-      +"project_url": "janakpur-incircle"
+    123 => {#7109
+      +"office_id": 291
+      +"office_name": "Postal Highway Directorate, Project Office, Nepalgunj"
+      +"project_url": "bhurigau-gulariya-murtiya-road"
       +"project_meta_tags": null
-      +"project_meta_description": null
-      +"project_attachment": null
-      +"office_id": 211
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": null
-      +"project_gravel": null
-      +"project_earthen": null
-      +"project_under_construction": null
-      +"project_plan": null
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 260
-      +"updated_by": 261
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2022-03-10 20:21:39"
-      +"updated_at": "2022-03-20 12:57:14"
-      +"google_map_embed": null
-      +"google_maps_location": null
     }
-    19 => {#6977
-      +"id": 399
-      +"project_url": "gandak"
+    124 => {#7110
+      +"office_id": 291
+      +"office_name": "Postal Highway Directorate, Project Office, Nepalgunj"
+      +"project_url": "sarjukhola-bridge-bardiya"
+      +"project_meta_tags": null
+    }
+    125 => {#7111
+      +"office_id": 291
+      +"office_name": "Postal Highway Directorate, Project Office, Nepalgunj"
+      +"project_url": "belwachowk-rajapur-road-bardiya"
+      +"project_meta_tags": null
+    }
+    126 => {#7112
+      +"office_id": 291
+      +"office_name": "Postal Highway Directorate, Project Office, Nepalgunj"
+      +"project_url": "rapti-river-aproach-bridge"
+      +"project_meta_tags": null
+    }
+    127 => {#7113
+      +"office_id": 136
+      +"office_name": "Project Directorate (ADB)"
+      +"project_url": "pdadb-current-projects"
+      +"project_meta_tags": "Projects Under PD (ADB)"
+    }
+    128 => {#7114
+      +"office_id": 138
+      +"office_name": "Pushpalal (Mid-Hill ) Highway Project Directorate"
+      +"project_url": "projects"
+      +"project_meta_tags": null
+    }
+    129 => {#7115
+      +"office_id": 269
+      +"office_name": "Pushpalal (Mid-Hill ) Highway Project Office, Parbat"
+      +"project_url": "projects"
+      +"project_meta_tags": null
+    }
+    130 => {#7116
+      +"office_id": 174
+      +"office_name": "Pushpalal (Mid-Hill) Highway Project Office, Dailekh"
+      +"project_url": "projects"
+      +"project_meta_tags": null
+    }
+    131 => {#7117
+      +"office_id": 179
+      +"office_name": "Pushpalal (Mid-Hill) Highway Project Office, Gorkha"
+      +"project_url": "projects"
+      +"project_meta_tags": null
+    }
+    132 => {#7118
+      +"office_id": 151
+      +"office_name": "Pushpalal (Mid-Hill) Highway Project Office, Panchthar"
+      +"project_url": "project"
+      +"project_meta_tags": null
+    }
+    133 => {#7119
+      +"office_id": 175
+      +"office_name": "Pushpalal (Mid-Hill) Highway Project Office, Ramechhap"
+      +"project_url": "projects"
+      +"project_meta_tags": null
+    }
+    134 => {#7120
+      +"office_id": 154
+      +"office_name": "Rani Biratnagar Itahari Dharan Road Project"
+      +"project_url": "rani-biratnagar-itahari-dharan-road-project"
+      +"project_meta_tags": null
+    }
+    135 => {#7121
+      +"office_id": 253
+      +"office_name": "Regional Trade Route Expansion Project"
+      +"project_url": "rtrep-details"
+      +"project_meta_tags": null
+    }
+    136 => {#7122
+      +"office_id": 89
+      +"office_name": "Road Division Bhaktapur"
+      +"project_url": "pmrpp"
+      +"project_meta_tags": "Panchkhal-Melamchi Road Project"
+    }
+    137 => {#7123
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"project_url": "traffic-safety"
+      +"project_meta_tags": null
+    }
+    138 => {#7124
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"project_url": "road-board-nepal-project-337310113"
+      +"project_meta_tags": ""
+    }
+    139 => {#7125
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"project_url": "rananaitik-sadak-pul-nirman-tatha-pul-pulesa-samrakhchan-337011324"
+      +"project_meta_tags": ""
+    }
+    140 => {#7126
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"project_url": "nirwachan-chhetra-rananaitik-sadak"
+      +"project_meta_tags": null
+    }
+    141 => {#7127
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"project_url": "local-road-and-bridge-construction-337011224"
+      +"project_meta_tags": ""
+    }
+    142 => {#7128
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"project_url": "337011694"
+      +"project_meta_tags": ""
+    }
+    143 => {#7129
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"project_url": "337011384"
+      +"project_meta_tags": ""
+    }
+    144 => {#7130
+      +"office_id": 131
+      +"office_name": "Road Division Harkapur"
+      +"project_url": "halesi-diktel-nunthala-road-project-adb-srcp"
+      +"project_meta_tags": "Halesi-Diktel-Nunthala Road Project (ADB-SRCP)"
+    }
+    145 => {#7131
+      +"office_id": 131
+      +"office_name": "Road Division Harkapur"
+      +"project_url": "leguwaghat-bhojpur-road-project-adb-srcp"
+      +"project_meta_tags": "Leguwaghat-Bhojpur Road Project (ADB-SRCP)"
+    }
+    146 => {#7132
+      +"office_id": 131
+      +"office_name": "Road Division Harkapur"
+      +"project_url": "projects-harkapur"
+      +"project_meta_tags": null
+    }
+    147 => {#7133
+      +"office_id": 131
+      +"office_name": "Road Division Harkapur"
+      +"project_url": "okhaldhunga-salleri-road-project"
+      +"project_meta_tags": "Okhaldhunga-Salleri Road Project"
+    }
+    148 => {#7134
+      +"office_id": 101
+      +"office_name": "Road Division Jumla"
+      +"project_url": "projects-of-road-division-jumla"
+      +"project_meta_tags": null
+    }
+    149 => {#7135
+      +"office_id": 106
+      +"office_name": "Road Division, Baitadi"
+      +"project_url": "projects-baitadi"
+      +"project_meta_tags": null
+    }
+    150 => {#7136
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"project_url": "projects-rd-bharatpur"
+      +"project_meta_tags": null
+    }
+    151 => {#7137
+      +"office_id": 95
+      +"office_name": "Road Division, Butwal"
+      +"project_url": "current-projects-and-programme"
+      +"project_meta_tags": null
+    }
+    152 => {#7138
+      +"office_id": 95
+      +"office_name": "Road Division, Butwal"
+      +"project_url": "lumbini-road"
+      +"project_meta_tags": "Lumbini Incircle (Bardaghat-Paldanda-Triveni) Road Project"
+    }
+    153 => {#7139
+      +"office_id": 84
+      +"office_name": "Road Division, Charikot"
+      +"project_url": "nirbachan-chhetra-road"
+      +"project_meta_tags": null
+    }
+    154 => {#7140
+      +"office_id": 84
+      +"office_name": "Road Division, Charikot"
+      +"project_url": "feeder-road"
+      +"project_meta_tags": null
+    }
+    155 => {#7141
+      +"office_id": 84
+      +"office_name": "Road Division, Charikot"
+      +"project_url": "highway-rehabilitation-and-reinstatement"
+      +"project_meta_tags": null
+    }
+    156 => {#7142
+      +"office_id": 84
+      +"office_name": "Road Division, Charikot"
+      +"project_url": "srn-bridges"
+      +"project_meta_tags": null
+    }
+    157 => {#7143
+      +"office_id": 84
+      +"office_name": "Road Division, Charikot"
+      +"project_url": "lrn-bridges"
+      +"project_meta_tags": null
+    }
+    158 => {#7144
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "kohabara-saniscahre-balubthan-maharanijhoda-gauradah-hudai-shivaganj-road"
+      +"project_meta_tags": ""
+    }
+    159 => {#7145
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "chaarali-kechana-ring-road"
+      +"project_meta_tags": ""
+    }
+    160 => {#7146
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "garamani-goladhara-bhutani-sarnarthi-sibir-puwatuwaadi-charawali-road"
+      +"project_meta_tags": ""
+    }
+    161 => {#7147
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "laxmipur-ghailadubba-road"
+      +"project_meta_tags": ""
+    }
+    162 => {#7148
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "padajungi-gauriganj-road"
+      +"project_meta_tags": ""
+    }
+    163 => {#7149
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "gauradah-milachowk-fakirdip-khajurgachhi-road"
+      +"project_meta_tags": ""
+    }
+    164 => {#7150
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "geuriya-khola-culvert-lakhanpur-6-bishnukatta-school-jhapa"
+      +"project_meta_tags": ""
+    }
+    165 => {#7151
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "geuriya-khola-bridge-gauradah-na-pa-4-samudayik-bhawan-najik"
+      +"project_meta_tags": ""
+    }
+    166 => {#7152
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "kamal-khola-bridge-baigundhura"
+      +"project_meta_tags": ""
+    }
+    167 => {#7153
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "parijat-chowk-bat-shree-krishna-pranami-mnadir-bdrapur-9-hudai-mechi-pul-road"
+      +"project_meta_tags": ""
+    }
+    168 => {#7154
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "damak-ring-road"
+      +"project_meta_tags": ""
+    }
+    169 => {#7155
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "uttar-dakshin-lokmarga-mechi-koridor-road"
+      +"project_meta_tags": ""
+    }
+    170 => {#7156
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "maintenance-of-strategic-roads-network"
+      +"project_meta_tags": ""
+    }
+    171 => {#7157
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "mechi-corridor-kecha-kawal-kanchanjangha-road"
+      +"project_meta_tags": ""
+    }
+    172 => {#7158
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "baalubaari-pathamari-road"
+      +"project_meta_tags": ""
+    }
+    173 => {#7159
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "krishne-khola-bridge-gauradah-baigundhura-road-jhapa"
+      +"project_meta_tags": ""
+    }
+    174 => {#7160
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "purano-kamal-khola-bridge-panchgachhi-baigundhura-road"
+      +"project_meta_tags": ""
+    }
+    175 => {#7161
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "jamuna-khola-bridge"
+      +"project_meta_tags": ""
+    }
+    176 => {#7162
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "birtamod-muktichok-sanischare-japur-budhbare-road"
+      +"project_meta_tags": ""
+    }
+    177 => {#7163
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "hadiya-khola-bridge-dhaijan-3-4"
+      +"project_meta_tags": ""
+    }
+    178 => {#7164
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "satasidham-mandir-jhiljhile-hawaldar-chowk-jantachowk-hokalbaari-india-boarder-road-jhapa"
+      +"project_meta_tags": ""
+    }
+    179 => {#7165
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "damak-chisapani-road"
+      +"project_meta_tags": null
+    }
+    180 => {#7166
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "khopwaadi-barghare-school-danda-devaniya-chowk-st-xaviers-kisanbhatta-keyar-kubare-garmani-road"
+      +"project_meta_tags": ""
+    }
+    181 => {#7167
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "lakhanpur-mangalbaare-mayurbhitta-shivaganj-road"
+      +"project_meta_tags": ""
+    }
+    182 => {#7168
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "birtamod-sanischare-budhbare-road"
+      +"project_meta_tags": ""
+    }
+    183 => {#7169
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "damak-highway-setumari-road-jhapa"
+      +"project_meta_tags": ""
+    }
+    184 => {#7170
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "aduwa-khola-bridge-mahendra-highway-birtamod"
+      +"project_meta_tags": ""
+    }
+    185 => {#7171
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "mrm-dhaijanmod-duwagadhi-ga-bi-sa-krishna-pranami-mandir-pathubari-bhdrapur-na-pa-road"
+      +"project_meta_tags": ""
+    }
+    186 => {#7172
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "geuriya-khola-bridge-hulaki-road-gauriganj"
+      +"project_meta_tags": ""
+    }
+    187 => {#7173
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "surunga-sharnamati-lasuna-dingal-bank-road-jhapa"
+      +"project_meta_tags": ""
+    }
+    188 => {#7174
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "damak-9-katheline-dipeni-marga-damak-4-10-jodne-road"
+      +"project_meta_tags": ""
+    }
+    189 => {#7175
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "tangting-khola-bridge"
+      +"project_meta_tags": ""
+    }
+    190 => {#7176
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "bhadrapur-7-danfechowk-kalika-mandir-marga-hundai-anjani-mod-jodne-road"
+      +"project_meta_tags": ""
+    }
+    191 => {#7177
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "krishna-mandir-beldangi-road-jhapa"
+      +"project_meta_tags": ""
+    }
+    192 => {#7178
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "surunga-sarnamati-tangandubba-lasunganj-road"
+      +"project_meta_tags": null
+    }
+    193 => {#7179
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "dharampur-5-basnet-tol-road"
+      +"project_meta_tags": ""
+    }
+    194 => {#7180
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "baluwa-khola-bridge-baluwaadi-ga-vi-sa-8-and-2-link-road-jhapa"
+      +"project_meta_tags": ""
+    }
+    195 => {#7181
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "birta-bazaar-miyabadi-buttabari-road"
+      +"project_meta_tags": ""
+    }
+    196 => {#7182
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "sharnamati-khaling-chowk-9-km-jange-pillar-road"
+      +"project_meta_tags": ""
+    }
+    197 => {#7183
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "gauradah-3-gurans-chowk-paschim-majuwa-doramari-chapramari-jhunamari-road"
+      +"project_meta_tags": ""
+    }
+    198 => {#7184
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "bhutlung-khola-bridge-dhrampur-3-4"
+      +"project_meta_tags": ""
+    }
+    199 => {#7185
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "bhadrapur-9-devkota-chowk-methibari-satkhape-road"
+      +"project_meta_tags": ""
+    }
+    200 => {#7186
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "altabaari-gauriganj-road"
+      +"project_meta_tags": ""
+    }
+    201 => {#7187
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "damak-buddhachowk-hi-ma-vi-dhukurpani-golatar-morangko-maheshchowk-tandi-road"
+      +"project_meta_tags": ""
+    }
+    202 => {#7188
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "pathariya-sukunadigi-bagaan-bazaar-dekhi-gherabari-road"
+      +"project_meta_tags": ""
+    }
+    203 => {#7189
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "dipini-khola-culvert-damak-10-nrayan-gopal-chauk-and-harchana-khola-bridge-garamuni-bazaar-purva-2-bishu-road-ko-khalvaadi-mildanda-jhapa"
+      +"project_meta_tags": ""
+    }
+    204 => {#7190
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "kohabara-gwaldubba-mahabhara-road"
+      +"project_meta_tags": ""
+    }
+    205 => {#7191
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "kurung-khola-bridge-shantinagar-4-and-5-jhapa"
+      +"project_meta_tags": ""
+    }
+    206 => {#7192
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "birtamod-sainik-bazaar-sainik-chowk-goldhap-rajgadh-road"
+      +"project_meta_tags": ""
+    }
+    207 => {#7193
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "kamak-khola-bridge-dharampur-topgachhi"
+      +"project_meta_tags": ""
+    }
+    208 => {#7194
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "bhadrapur-12-mechi-rajmarga-lakshmi-chowk-mechibaari-asmita-chiya-bagaan-road"
+      +"project_meta_tags": ""
+    }
+    209 => {#7195
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "birtamod-chandragadhi-road"
+      +"project_meta_tags": ""
+    }
+    210 => {#7196
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "arjundhara-na-pa-saavik-garuwachowk-ilam-laksmipur-bhalukhop-road"
+      +"project_meta_tags": ""
+    }
+    211 => {#7197
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "gauradah-baigundhura-korobari-road"
+      +"project_meta_tags": ""
+    }
+    212 => {#7198
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "deuniya-khola-bridge-bhdrapur-na-pa-13-and-15-kafle-tole-jhapa"
+      +"project_meta_tags": ""
+    }
+    213 => {#7199
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "jaypur-chowk-bat-sahid-ram-pradhan-shalik-dakshin-hadiya-pulchowk-road"
+      +"project_meta_tags": ""
+    }
+    214 => {#7200
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"project_url": "geuriya-khola-bridge-gauriganj-khajurgachhi-road"
+      +"project_meta_tags": ""
+    }
+    215 => {#7201
+      +"office_id": 91
+      +"office_name": "Road Division, Damauli"
+      +"project_url": "projects-damauli"
+      +"project_meta_tags": null
+    }
+    216 => {#7202
+      +"office_id": 98
+      +"office_name": "Road Division, Dang"
+      +"project_url": "projects-rd-dang"
+      +"project_meta_tags": null
+    }
+    217 => {#7203
+      +"office_id": 77
+      +"office_name": "Road Division, Dhankuta"
+      +"project_url": "projects-dhankuta"
+      +"project_meta_tags": null
+    }
+    218 => {#7204
+      +"office_id": 104
+      +"office_name": "Road Division, Doti"
+      +"project_url": "projects-doti"
+      +"project_meta_tags": null
+    }
+    219 => {#7205
+      +"office_id": 251
+      +"office_name": "Road Division, Hetauda"
+      +"project_url": "projects-rd-hetauda"
+      +"project_meta_tags": null
+    }
+    220 => {#7206
+      +"office_id": 74
+      +"office_name": "Road Division, Ilam"
+      +"project_url": "projects-all-illam"
+      +"project_meta_tags": null
+    }
+    221 => {#7207
+      +"office_id": 80
+      +"office_name": "Road Division, Janakpur"
+      +"project_url": "road-board-nepal-d"
+      +"project_meta_tags": null
+    }
+    222 => {#7208
+      +"office_id": 80
+      +"office_name": "Road Division, Janakpur"
+      +"project_url": "lrbc"
+      +"project_meta_tags": null
+    }
+    223 => {#7209
+      +"office_id": 80
+      +"office_name": "Road Division, Janakpur"
+      +"project_url": "srbcmw"
+      +"project_meta_tags": null
+    }
+    224 => {#7210
+      +"office_id": 80
+      +"office_name": "Road Division, Janakpur"
+      +"project_url": "https---earth-google-com-web--26-7829729-86-04358698-84-11369735a-136829-86638229d-35y-359-97384997h-0t-0r-data-mickjqojciexwetzrwthrfbsalbkqmtpm3hsrug5dgvvmxrfyv83uww6awobma-authuser-0"
+      +"project_meta_tags": null
+    }
+    225 => {#7211
+      +"office_id": 80
+      +"office_name": "Road Division, Janakpur"
+      +"project_url": "https---earth-google-com-web--26-77422927-85-96818698-89-11200314a-96353-36127941d-35y-10-53986541h-0t-0r-data-mickjqojciexwetzrwthrfbsalbkqmtpm3hsrug5dgvvmxrfyv83uww"
+      +"project_meta_tags": null
+    }
+    226 => {#7212
+      +"office_id": 88
+      +"office_name": "Road Division, Lalitpur"
+      +"project_url": "kathmandu-valley-road-extension-project"
+      +"project_meta_tags": null
+    }
+    227 => {#7213
+      +"office_id": 88
+      +"office_name": "Road Division, Lalitpur"
+      +"project_url": "construction-of-local-road-bridges"
+      +"project_meta_tags": null
+    }
+    228 => {#7214
+      +"office_id": 88
+      +"office_name": "Road Division, Lalitpur"
+      +"project_url": "constituency-strategic-road"
+      +"project_meta_tags": null
+    }
+    229 => {#7215
+      +"office_id": 88
+      +"office_name": "Road Division, Lalitpur"
+      +"project_url": "highway-upgradation-and-rehabilitation-programs"
+      +"project_meta_tags": null
+    }
+    230 => {#7216
+      +"office_id": 88
+      +"office_name": "Road Division, Lalitpur"
+      +"project_url": "alternative-auxiliary-highway-development-program"
+      +"project_meta_tags": null
+    }
+    231 => {#7217
+      +"office_id": 103
+      +"office_name": "Road Division, Mahendranagar"
+      +"project_url": "projects-rd-mahendranagar"
+      +"project_meta_tags": null
+    }
+    232 => {#7218
+      +"office_id": 99
+      +"office_name": "Road Division, Nepalgunj"
+      +"project_url": "project-description-rd-nepalgunj"
+      +"project_meta_tags": null
+    }
+    233 => {#7219
+      +"office_id": 99
+      +"office_name": "Road Division, Nepalgunj"
+      +"project_url": "nepalgunj-kohalpur-road-project-adb-step"
+      +"project_meta_tags": "Nepalgunj-Kohalpur Road Project (ADB-STEP)"
+    }
+    234 => {#7220
+      +"office_id": 90
+      +"office_name": "Road Division, Nuwakot"
+      +"project_url": "projects-nuwakot"
+      +"project_meta_tags": null
+    }
+    235 => {#7221
+      +"office_id": 90
+      +"office_name": "Road Division, Nuwakot"
+      +"project_url": "gangate-labdhu-samundratar-golphubhanjyang-road"
+      +"project_meta_tags": null
+    }
+    236 => {#7222
+      +"office_id": 90
+      +"office_name": "Road Division, Nuwakot"
+      +"project_url": "construction-of-two-lane-dbsd-road-along-lok-sanchar-marg-jilling-simkhet-keurini-kumari-jhyangli-pokhari-acharya-pokhari-dharke-road-nuwakot"
+      +"project_meta_tags": null
+    }
+    237 => {#7223
+      +"office_id": 94
+      +"office_name": "Road Division, Palpa"
+      +"project_url": "projects-palpa"
+      +"project_meta_tags": null
+    }
+    238 => {#7224
+      +"office_id": 94
+      +"office_name": "Road Division, Palpa"
+      +"project_url": "local-road-bridge-construction"
+      +"project_meta_tags": null
+    }
+    239 => {#7225
+      +"office_id": 92
+      +"office_name": "Road Division, Pokhara"
+      +"project_url": "projects-rd-pokhara"
+      +"project_meta_tags": null
+    }
+    240 => {#7226
+      +"office_id": 105
+      +"office_name": "Road Division, Sanphebagar"
+      +"project_url": "projects-sanphebagar"
+      +"project_meta_tags": null
+    }
+    241 => {#7227
+      +"office_id": 96
+      +"office_name": "Road Division, Shivapur"
+      +"project_url": "projects"
+      +"project_meta_tags": null
+    }
+    242 => {#7228
+      +"office_id": 100
+      +"office_name": "Road Division, Surkhet"
+      +"project_url": "projects-rd-surkhet"
+      +"project_meta_tags": null
+    }
+    243 => {#7229
+      +"office_id": 79
+      +"office_name": "Road Division, Tumlingtar"
+      +"project_url": "337165-road-board"
+      +"project_meta_tags": null
+    }
+    244 => {#7230
+      +"office_id": 79
+      +"office_name": "Road Division, Tumlingtar"
+      +"project_url": "337014-building"
+      +"project_meta_tags": null
+    }
+    245 => {#7231
+      +"office_id": 79
+      +"office_name": "Road Division, Tumlingtar"
+      +"project_url": "337331-trafic-safety"
+      +"project_meta_tags": ""
+    }
+    246 => {#7232
+      +"office_id": 79
+      +"office_name": "Road Division, Tumlingtar"
+      +"project_url": "337157-local-road-bridge"
+      +"project_meta_tags": null
+    }
+    247 => {#7233
+      +"office_id": 164
+      +"office_name": "Road Improvement and Development Project Directorate"
+      +"project_url": "current-projects-under-ridpd"
+      +"project_meta_tags": "Projects Under RIDPD"
+    }
+    248 => {#7234
+      +"office_id": 259
+      +"office_name": "Road Improvement and Development Project Office, Bara"
+      +"project_url": "basatpur-katahariya-kawagoth-pripradi-gandak-canal-road-malangawa-urban-road-project"
       +"project_meta_tags": "Basatpur-Katahariya-Kawagoth-Pripradi, Gandak Canal Road, Malangawa Urban Road Project"
-      +"project_meta_description": "Basatpur-Katahariya-Kawagoth-Pripradi, Gandak Canal Road, Malangawa Urban Road Project"
-      +"project_attachment": null
-      +"office_id": 216
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": null
-      +"project_gravel": null
-      +"project_earthen": null
-      +"project_under_construction": null
-      +"project_plan": null
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 267
-      +"updated_by": 267
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2022-03-11 06:13:33"
-      +"updated_at": "2022-03-20 13:02:36"
-      +"google_map_embed": null
-      +"google_maps_location": null
     }
-    20 => {#6976
-      +"id": 400
-      +"project_url": "bbckp"
-      +"project_meta_tags": "Bhalubhang-Bagdula-Bhimgitthe, Chandrauta-Krishnanagar, Lamahi-Ghorahi-Tulsipur Road Project"
-      +"project_meta_description": "Bhalubhang-Bagdula-Bhimgitthe, Chandrauta-Krishnanagar, Lamahi-Ghorahi-Tulsipur Road Project"
-      +"project_attachment": null
-      +"office_id": 217
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": null
-      +"project_gravel": null
-      +"project_earthen": null
-      +"project_under_construction": null
-      +"project_plan": null
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 268
-      +"updated_by": 268
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2022-03-11 06:21:55"
-      +"updated_at": "2022-03-20 13:04:39"
-      +"google_map_embed": null
-      +"google_maps_location": null
+    249 => {#7235
+      +"office_id": 260
+      +"office_name": "Road Improvement and Development Project Office, Dang"
+      +"project_url": "bhalubhang-bagdula-bhimgitthe-chandrauta-krishnanagar-lamahi-ghorahi-tulsipur-road-project"
+      +"project_meta_tags": null
     }
-    21 => {#6975
-      +"id": 401
-      +"project_url": "sbdp"
-      +"project_meta_tags": "Sahajpur-Boktan-Dipayal, Mahendra Highway-Gulariya-Nepalgunj Road Project"
-      +"project_meta_description": "Sahajpur-Boktan-Dipayal, Mahendra Highway-Gulariya-Nepalgunj Road Project"
-      +"project_attachment": null
-      +"office_id": 218
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": null
-      +"project_gravel": null
-      +"project_earthen": null
-      +"project_under_construction": null
-      +"project_plan": null
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 269
-      +"updated_by": 269
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2022-03-11 06:38:08"
-      +"updated_at": "2022-03-20 13:05:24"
-      +"google_map_embed": null
-      +"google_maps_location": null
+    250 => {#7236
+      +"office_id": 261
+      +"office_name": "Road Improvement and Development Project Office, Kailali"
+      +"project_url": "sahajpur-boktan-dipayal-mahendra-highway-gulariya-nepalgunj-road-project-office"
+      +"project_meta_tags": "Sahajpur-Boktan-Dipayal, Mahendra Highway-Gulariya-Nepalgunj Road Project Office"
     }
-    22 => {#6974
-      +"id": 409
-      +"project_url": "sh-south"
-      +"project_meta_tags": "Seti Highway (South Sector) Tikapur-Lode-Chainpur Road Project"
-      +"project_meta_description": "Seti Highway (South Sector) Tikapur-Lode-Chainpur Road Project"
-      +"project_attachment": null
-      +"office_id": 230
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": null
-      +"project_gravel": null
-      +"project_earthen": null
-      +"project_under_construction": null
-      +"project_plan": null
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 271
-      +"updated_by": 271
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2022-03-11 10:50:44"
-      +"updated_at": "2022-04-15 06:54:27"
-      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d55676.09813317812!2d80.79968058715632!3d29.28948799273976!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39a162b7ff1e5323%3A0x862b76373b1c6be0!2z4KS44KWH4KSk4KWAIOCksOCkvuCknOCkruCkvuCksOCljeCklw!5e0!3m2!1sne!2snp!4v1650005642707!5m2!1sne!2snp" width="1300" height="400" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>"
-      +"google_maps_location": null
+    251 => {#7237
+      +"office_id": 257
+      +"office_name": "Road Improvement and Development Project Office, Kathmandu"
+      +"project_url": "bhaktapur-nagarkot-sipaghat-balaju-trishuli-chhahare-bidur-road-project"
+      +"project_meta_tags": "Bhaktapur-Nagarkot-Sipaghat, Balaju-Trishuli, Chhahare-Bidur Road Project"
     }
-    23 => {#6973
-      +"id": 410
-      +"project_url": "sh-north"
-      +"project_meta_tags": "Seti Highway (North Sector) Chainpur-Taklakot Road Project"
-      +"project_meta_description": "Seti Highway (North Sector) Chainpur-Taklakot Road Project"
-      +"project_attachment": null
-      +"office_id": 231
-      +"project_class": null
-      +"project_ref_no": null
-      +"project_link_code": null
-      +"project_black_tapped": null
-      +"project_gravel": null
-      +"project_earthen": null
-      +"project_under_construction": null
-      +"project_plan": null
-      +"project_latitude": null
-      +"project_longitude": null
-      +"project_zoom": 7.0
-      +"created_by": 272
-      +"updated_by": 295
-      +"is_active": "1"
-      +"project_status": null
-      +"is_deleted": "0"
-      +"created_at": "2022-03-11 11:14:29"
-      +"updated_at": "2022-04-15 06:50:59"
-      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d39372.05978447072!2d80.8237483410074!3d29.281409581305383!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39a162b7ff1e5323%3A0x862b76373b1c6be0!2z4KS44KWH4KSk4KWAIOCksOCkvuCknOCkruCkvuCksOCljeCklw!5e0!3m2!1sne!2snp!4v1650005427191!5m2!1sne!2snp" width="1300" height="400" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>"
-      +"google_maps_location": null
+    252 => {#7238
+      +"office_id": 258
+      +"office_name": "Road Improvement and Development Project Office, Panchthar"
+      +"project_url": "bhedetar-rabi-ranke-road-project"
+      +"project_meta_tags": null
+    }
+    253 => {#7239
+      +"office_id": 256
+      +"office_name": "Road Improvement and Development Project Office, Ramechhap"
+      +"project_url": "srsrp"
+      +"project_meta_tags": null
+    }
+    254 => {#7240
+      +"office_id": 195
+      +"office_name": "Sagarmatha Lokmarg (Gaighat Diktel) Road Project"
+      +"project_url": "gdrp"
+      +"project_meta_tags": "Sagarmatha Lokmarg (Gaighat Diktel) Road Project"
+    }
+    255 => {#7241
+      +"office_id": 280
+      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
+      +"project_url": "kakahawa-rudrapur-saljhandi-sandhikharka-dhorpatan-road-project"
+      +"project_meta_tags": null
+    }
+    256 => {#7242
+      +"office_id": 233
+      +"office_name": "Seti Highway (North Section) Chainpur-Taklakot Road Project"
+      +"project_url": "nkcrrp"
+      +"project_meta_tags": "Seti Highway (North Section) Chainpur-Taklakot Road Project"
+    }
+    257 => {#7243
+      +"office_id": 197
+      +"office_name": "Seti Highway (South Section) Tikapur-Lode-Chainpur Road Project"
+      +"project_url": "srrps-project"
+      +"project_meta_tags": null
+    }
+    258 => {#7244
+      +"office_id": 279
+      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
+      +"project_url": "smrp"
+      +"project_meta_tags": null
+    }
+    259 => {#7245
+      +"office_id": 270
+      +"office_name": "Tamor Corridor (Chatara-Mulghat-Subhangkhola) RP"
+      +"project_url": "projects"
+      +"project_meta_tags": null
+    }
+    260 => {#7246
+      +"office_id": 271
+      +"office_name": "Tamor Corridor (Subhangkhola-Dobhan-Olangchunggola) Road Project"
+      +"project_url": "tcrp-sdo"
+      +"project_meta_tags": null
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:2
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
 doradmin@dorweb:/var/www/dor$
