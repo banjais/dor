@@ -1,1361 +1,4097 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-echo "===== SITEMAP FILES ====="
-ls -1 resources/views/layout/client/sitemap/
-
-echo "===== HEAVY / MECHANICAL SITEMAP ====="
-sed -n '1,280p' resources/views/layout/client/sitemap/menu_heavy_division_mechanical_division.blade.php
-
-echo "===== ROAD PROJECTS SITEMAP ====="
-sed -n '1,320p' resources/views/layout/client/sitemap/menu_road_projects.blade.php
-
-echo "===== ALL SITEMAP GROUP REFERENCES ====="
-grep -RniE 'FRSMO|NSTRIPD|RIDPD|QRDC|MTC|PDADB|PHPD|MAINTB|MBHPD|DCID|Bridge|Road Division|Heavy Division|Mechanical' \
-resources/views/layout/client/sitemap/
-
-echo "===== OFFICE MODEL METHOD ====="
-grep -Rni -A 70 -B 10 'function getOfficesByType' app/
-
-echo "===== ALL ACTIVE OFFICE RECORDS ====="
+echo "===== PROJECT TABLE COLUMNS ====="
 php artisan tinker --execute="
-dump(DB::table('office as o')
-    ->leftJoin('office_detail as od', function(\$join) {
-        \$join->on('od.office_id', '=', 'o.id')
-             ->where('od.language_id', '=', 2);
+dump(DB::select('SHOW COLUMNS FROM pndc_project'));
+dump(DB::select('SHOW COLUMNS FROM pndc_project_detail'));
+"
+
+echo "===== PROJECT RECORDS ====="
+php artisan tinker --execute="
+dump(DB::table('project')->limit(100)->get());
+"
+
+echo "===== OFFICE PARENT RELATIONSHIPS ====="
+php artisan tinker --execute="
+dump(DB::table('office')
+    ->join('office_detail', function(\$j) {
+        \$j->on('office_detail.office_id','=','office.id')
+          ->where('office_detail.language_id',2);
     })
-    ->where('o.is_active', '1')
-    ->where('o.is_deleted', '0')
-    ->select('o.id','o.office_subdomain','o.office_type','od.office_name')
-    ->orderBy('o.id')
+    ->where('office.is_active','1')
+    ->where('office.is_deleted','0')
+    ->whereNotNull('office.parent_id')
+    ->where('office.parent_id','!=',0)
+    ->select('office.id','office.parent_id','office.office_subdomain','office_detail.office_name')
+    ->orderBy('office.parent_id')
     ->get());
 "
-===== SITEMAP FILES =====
-default_footer_col_1.blade.php
-default_footer_col_2.blade.php
-default_footer_col_3.blade.php
-menu_heavy_division_mechanical_division.blade.php
-menu_items.blade.php
-menu_items.blade.php.backup-500fix-20261119-095540
-menu_items.blade.php.backup-footer-20261119-094902
-menu_items.blade.php.backup-footer-20261119-095300
-menu_items.blade.php.before-footer-sitemap-sync-20261119-081536
-menu_main_office_projects.blade.php
-menu_road_projects.blade.php
-menu_supervision_monitoring.blade.php
-===== HEAVY / MECHANICAL SITEMAP =====
-@if (count($HeavydivisionOffices) > 0)
-    <li>
-        <a class="nav-link dropdown-toggle" id="navbarDropdown" role="button" data-bs-toggle="dropdown"
-            aria-expanded="false"
-            href="#">{{ \Helper::getNameOftext('heavy-equipment-divisions-mechanical-offices', $languageId) }}</a>
-        <ul>
 
-            <li>
-                <a
-                    href="#">{{ \Helper::getNameOftext('heavy-equipment-divisions', $languageId) }}</a>
-                <ul>
-                    @foreach ($HeavydivisionOffices as $office)
-                        <li><a
-                                href="{{ url($office->office_subdomain) }}">{{ $office->office_name }}</a>
-                        </li>
-                    @endforeach
-                </ul>
-            </li>
-
-            <li>
-                <a href="#">{{ \Helper::getNameOftext('mechanical-offices', $languageId) }}</a>
-                <ul>
-                    @foreach ($MechanicalOffices as $office)
-                        <li><a
-                                href="{{ url($office->office_subdomain) }}">{{ $office->office_name }}</a>
-                        </li>
-                    @endforeach
-                </ul>
-            </li>
-
-        </ul>
-    </li>
-@endif
-===== ROAD PROJECTS SITEMAP =====
-@php
-use App\Models\Content;
-use App\Models\Office;
-// dd($projects_content);
-@endphp
-<li>
-    <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown"
-        aria-expanded="false">
-        {{ $content->content_heading }}
-    </a>
-    <ul>
-        @foreach ($subMenus as $subContent)
-            @php
-                $childMenus = Content::getContentsPostionWise($languageId, $subdomain, 1, $subContent->id, 50);
-            @endphp
-            @if (count($childMenus) > 0)
-                <li><a href="#">
-                        {{ $subContent->content_heading }}</a>
-                    <ul>
-                        @foreach ($childMenus as $child)
-                            @php
-                                // dd($child);
-                                $subchildMenus = Content::getContentsPostionWise($languageId, $subdomain, 1, $child->id, 50);
-                            @endphp
-                            <li><a href="{{ '/' . $child->content_url }}">
-                                    {{ $child->content_heading }}</a></li>
-                        @endforeach
-                    </ul>
-                @else
-                <li><a
-                        href="{{ $abs_site_url . $subdomain . '/page/' . $subContent->content_url }}">
-                        {{ $subContent->content_heading }}</a></li>
-            @endif
-        @endforeach
-        <li><a href="{{ $abs_site_url . $subdomain . '/projects' }}">
-                {{ \Helper::getNameOftext('other-projects', $languageId) }}</a></li>
-
-    </ul>
-</li>
-===== ALL SITEMAP GROUP REFERENCES =====
-resources/views/layout/client/sitemap/menu_items.blade.php.backup-500fix-20261119-095540:29:$MechanicalOffices = Office::getOfficesByType($languageId, 5);
-resources/views/layout/client/sitemap/menu_items.blade.php.backup-500fix-20261119-095540:166:    @include('layout.client.sitemap.menu_heavy_division_mechanical_division')
-resources/views/layout/client/sitemap/menu_items.blade.php:29:$MechanicalOffices = Office::getOfficesByType($languageId, 5);
-resources/views/layout/client/sitemap/menu_items.blade.php:167:    @include('layout.client.sitemap.menu_heavy_division_mechanical_division')
-resources/views/layout/client/sitemap/menu_items.blade.php.backup-footer-20261119-094902:15:$MechanicalOffices = Office::getOfficesByType($languageId, 5);
-resources/views/layout/client/sitemap/menu_items.blade.php.backup-footer-20261119-094902:152:    @include('layout.client.sitemap.menu_heavy_division_mechanical_division')
-resources/views/layout/client/sitemap/menu_items.blade.php.before-footer-sitemap-sync-20261119-081536:14:$MechanicalOffices = Office::getOfficesByType($languageId, 5);
-resources/views/layout/client/sitemap/menu_items.blade.php.before-footer-sitemap-sync-20261119-081536:149:    'layout.client.sitemap.menu_heavy_division_mechanical_division'
-resources/views/layout/client/sitemap/menu_heavy_division_mechanical_division.blade.php:5:            href="#">{{ \Helper::getNameOftext('heavy-equipment-divisions-mechanical-offices', $languageId) }}</a>
-resources/views/layout/client/sitemap/menu_heavy_division_mechanical_division.blade.php:21:                <a href="#">{{ \Helper::getNameOftext('mechanical-offices', $languageId) }}</a>
-resources/views/layout/client/sitemap/menu_heavy_division_mechanical_division.blade.php:23:                    @foreach ($MechanicalOffices as $office)
-resources/views/layout/client/sitemap/menu_items.blade.php.backup-footer-20261119-095300:15:$MechanicalOffices = Office::getOfficesByType($languageId, 5);
-resources/views/layout/client/sitemap/menu_items.blade.php.backup-footer-20261119-095300:152:    @include('layout.client.sitemap.menu_heavy_division_mechanical_division')
-===== OFFICE MODEL METHOD =====
-app/Models/Office.php-298-            ->where('office_type', 'like', '%%')
-app/Models/Office.php-299-            ->get();
-app/Models/Office.php-300-    }
-app/Models/Office.php-301-
-app/Models/Office.php-302-    /*
-app/Models/Office.php-303-      * get office list zone wise
-app/Models/Office.php-304-      * @param int $langId
-app/Models/Office.php-305-      * @param int $officeType
-app/Models/Office.php-306-      * @return object
-app/Models/Office.php-307-      */
-app/Models/Office.php:308:    public static function getOfficesByType($langId, $officeType)
-app/Models/Office.php-309-    {
-app/Models/Office.php-310-        return Office::join('office_detail', 'office.id', '=', 'office_detail.office_id')
-app/Models/Office.php-311-            ->select(
-app/Models/Office.php-312-                'office.id',
-app/Models/Office.php-313-                'office.office_subdomain',
-app/Models/Office.php-314-                'office_detail.office_name'
-app/Models/Office.php-315-            )
-app/Models/Office.php-316-            ->where('office.is_active', '1')
-app/Models/Office.php-317-            ->where('office.is_deleted', '0')
-app/Models/Office.php-318-            ->where('language_id', $langId)
-app/Models/Office.php-319-            ->where('office_type', 'like', '%' . $officeType . '%')
-app/Models/Office.php-320-            ->orderby('office.order_menu', 'ASC')
-app/Models/Office.php-321-            ->get();
-app/Models/Office.php-322-    }
-app/Models/Office.php-323-
-app/Models/Office.php-324-
-app/Models/Office.php-325-    /**
-app/Models/Office.php-326-     * get content list hierarchy wise
-app/Models/Office.php-327-     * @param  int $parentId
-app/Models/Office.php-328-     * @param  int $level
-app/Models/Office.php-329-     * @param  int $selected
-app/Models/Office.php-330-     * @return string
-app/Models/Office.php-331-     */
-app/Models/Office.php-332-    public static function content_list_for_Regional($officeId, $parentId, $level, $selected)
-app/Models/Office.php-333-    {
-app/Models/Office.php-334-        $languageId = Language::getIdFromCode('en');
-app/Models/Office.php-335-        $offices = Office::join('office_detail', 'office.id', '=', 'office_detail.office_id')
-app/Models/Office.php-336-            ->select(
-app/Models/Office.php-337-                'office.id',
-app/Models/Office.php-338-                'office.parent_id',
-app/Models/Office.php-339-                'office_detail.office_name'
-app/Models/Office.php-340-            )
-app/Models/Office.php-341-            ->where('office.office_type', $officeId)
-app/Models/Office.php-342-            ->where('office.parent_id', $parentId)
-app/Models/Office.php-343-            ->where('office.is_active', 1)
-app/Models/Office.php-344-            ->where('office_detail.language_id', $languageId)
-app/Models/Office.php-345-            ->orderby('office.id', 'asc')
-app/Models/Office.php-346-            ->get();
-app/Models/Office.php-347-
-app/Models/Office.php-348-        $returnList = '<select class="m-wrap span6" name="parent_id" id="parent_id">';
-app/Models/Office.php-349-        $returnList .= '<option value="0" selected>Parent Itself</option>';
-app/Models/Office.php-350-        foreach ($offices as $office) {
-app/Models/Office.php-351-            if ($selected > 0 && $selected == $office->id) {
-app/Models/Office.php-352-                $selected_option = 'selected="selected"';
-app/Models/Office.php-353-            } else {
-app/Models/Office.php-354-                $selected_option = "";
-app/Models/Office.php-355-            }
-app/Models/Office.php-356-
-app/Models/Office.php-357-            $returnList .= '<option value="' . $office->id . '" ' . $selected_option . '>' .
-app/Models/Office.php-358-                str_repeat('&nbsp;--|- &nbsp;', $level) . $office->office_name . '</option>';
-app/Models/Office.php-359-            $returnList .= self::suboffice_list_for_Regional($officeId, $office->id, $level + 1, $selected);
-app/Models/Office.php-360-        }
-app/Models/Office.php-361-        $returnList .= '</select>';
-app/Models/Office.php-362-
-app/Models/Office.php-363-        return $returnList;
-app/Models/Office.php-364-    }
-app/Models/Office.php-365-
-app/Models/Office.php-366-    /**
-app/Models/Office.php-367-     * get sub content list hierarchy wise
-app/Models/Office.php-368-     * @param  int $parentId
-app/Models/Office.php-369-     * @param  int $level
-app/Models/Office.php-370-     * @param  int $selected
-app/Models/Office.php-371-     * @return string
-app/Models/Office.php-372-     */
-app/Models/Office.php-373-    public static function suboffice_list_for_Regional($officeId, $parentId, $level, $selected = 0)
-app/Models/Office.php-374-    {
-app/Models/Office.php-375-        $languageId = Language::getIdFromCode('en');
-app/Models/Office.php-376-        $subcontents = Office::join('office_detail', 'office.id', '=', 'office_detail.office_id')
-app/Models/Office.php-377-            ->select(
-app/Models/Office.php-378-                'office.id',
---
-app/Models/Office.php.backup-footer-20261119-095300-291-            ->where('office_type', 'like', '%%')
-app/Models/Office.php.backup-footer-20261119-095300-292-            ->get();
-app/Models/Office.php.backup-footer-20261119-095300-293-    }
-app/Models/Office.php.backup-footer-20261119-095300-294-
-app/Models/Office.php.backup-footer-20261119-095300-295-    /*
-app/Models/Office.php.backup-footer-20261119-095300-296-        * get office list zone wise
-app/Models/Office.php.backup-footer-20261119-095300-297-        * @param int $langId
-app/Models/Office.php.backup-footer-20261119-095300-298-        * @param int $officeType
-app/Models/Office.php.backup-footer-20261119-095300-299-        * @return object
-app/Models/Office.php.backup-footer-20261119-095300-300-        */
-app/Models/Office.php.backup-footer-20261119-095300:301:    public static function getOfficesByType($langId, $officeType)
-app/Models/Office.php.backup-footer-20261119-095300-302-    {
-app/Models/Office.php.backup-footer-20261119-095300-303-        return Office::join('office_detail', 'office.id', '=', 'office_detail.office_id')
-app/Models/Office.php.backup-footer-20261119-095300-304-            ->select(
-app/Models/Office.php.backup-footer-20261119-095300-305-                'office.id',
-app/Models/Office.php.backup-footer-20261119-095300-306-                'office.office_subdomain',
-app/Models/Office.php.backup-footer-20261119-095300-307-                'office_detail.office_name'
-app/Models/Office.php.backup-footer-20261119-095300-308-            )
-app/Models/Office.php.backup-footer-20261119-095300-309-            ->where('office.is_active', '1')
-app/Models/Office.php.backup-footer-20261119-095300-310-            ->where('office.is_deleted', '0')
-app/Models/Office.php.backup-footer-20261119-095300-311-            ->where('language_id', $langId)
-app/Models/Office.php.backup-footer-20261119-095300-312-            ->where('office_type', 'like', '%' . $officeType . '%')
-app/Models/Office.php.backup-footer-20261119-095300-313-            ->orderby('office.order_menu', 'ASC')
-app/Models/Office.php.backup-footer-20261119-095300-314-            ->get();
-app/Models/Office.php.backup-footer-20261119-095300-315-    }
-app/Models/Office.php.backup-footer-20261119-095300-316-
-app/Models/Office.php.backup-footer-20261119-095300-317-
-app/Models/Office.php.backup-footer-20261119-095300-318-    /**
-app/Models/Office.php.backup-footer-20261119-095300-319-     * get content list hierarchy wise
-app/Models/Office.php.backup-footer-20261119-095300-320-     * @param  int $parentId
-app/Models/Office.php.backup-footer-20261119-095300-321-     * @param  int $level
-app/Models/Office.php.backup-footer-20261119-095300-322-     * @param  int $selected
-app/Models/Office.php.backup-footer-20261119-095300-323-     * @return string
-app/Models/Office.php.backup-footer-20261119-095300-324-     */
-app/Models/Office.php.backup-footer-20261119-095300-325-    public static function content_list_for_Regional($officeId, $parentId, $level, $selected)
-app/Models/Office.php.backup-footer-20261119-095300-326-    {
-app/Models/Office.php.backup-footer-20261119-095300-327-        $languageId = Language::getIdFromCode('en');
-app/Models/Office.php.backup-footer-20261119-095300-328-        $offices = Office::join('office_detail', 'office.id', '=', 'office_detail.office_id')
-app/Models/Office.php.backup-footer-20261119-095300-329-            ->select(
-app/Models/Office.php.backup-footer-20261119-095300-330-                'office.id',
-app/Models/Office.php.backup-footer-20261119-095300-331-                'office.parent_id',
-app/Models/Office.php.backup-footer-20261119-095300-332-                'office_detail.office_name'
-app/Models/Office.php.backup-footer-20261119-095300-333-            )
-app/Models/Office.php.backup-footer-20261119-095300-334-            ->where('office.office_type', $officeId)
-app/Models/Office.php.backup-footer-20261119-095300-335-            ->where('office.parent_id', $parentId)
-app/Models/Office.php.backup-footer-20261119-095300-336-            ->where('office.is_active', 1)
-app/Models/Office.php.backup-footer-20261119-095300-337-            ->where('office_detail.language_id', $languageId)
-app/Models/Office.php.backup-footer-20261119-095300-338-            ->orderby('office.id', 'asc')
-app/Models/Office.php.backup-footer-20261119-095300-339-            ->get();
-app/Models/Office.php.backup-footer-20261119-095300-340-
-app/Models/Office.php.backup-footer-20261119-095300-341-        $returnList = '<select class="m-wrap span6" name="parent_id" id="parent_id">';
-app/Models/Office.php.backup-footer-20261119-095300-342-        $returnList .= '<option value="0" selected>Parent Itself</option>';
-app/Models/Office.php.backup-footer-20261119-095300-343-        foreach ($offices as $office) {
-app/Models/Office.php.backup-footer-20261119-095300-344-            if ($selected > 0 && $selected == $office->id) {
-app/Models/Office.php.backup-footer-20261119-095300-345-                $selected_option = 'selected="selected"';
-app/Models/Office.php.backup-footer-20261119-095300-346-            } else {
-app/Models/Office.php.backup-footer-20261119-095300-347-                $selected_option = "";
-app/Models/Office.php.backup-footer-20261119-095300-348-            }
-app/Models/Office.php.backup-footer-20261119-095300-349-
-app/Models/Office.php.backup-footer-20261119-095300-350-            $returnList .= '<option value="' . $office->id . '" ' . $selected_option . '>' .
-app/Models/Office.php.backup-footer-20261119-095300-351-                str_repeat('&nbsp;--|- &nbsp;', $level) . $office->office_name . '</option>';
-app/Models/Office.php.backup-footer-20261119-095300-352-            $returnList .= self::suboffice_list_for_Regional($officeId, $office->id, $level + 1, $selected);
-app/Models/Office.php.backup-footer-20261119-095300-353-        }
-app/Models/Office.php.backup-footer-20261119-095300-354-        $returnList .= '</select>';
-app/Models/Office.php.backup-footer-20261119-095300-355-
-app/Models/Office.php.backup-footer-20261119-095300-356-        return $returnList;
-app/Models/Office.php.backup-footer-20261119-095300-357-    }
-app/Models/Office.php.backup-footer-20261119-095300-358-
-app/Models/Office.php.backup-footer-20261119-095300-359-    /**
-app/Models/Office.php.backup-footer-20261119-095300-360-     * get sub content list hierarchy wise
-app/Models/Office.php.backup-footer-20261119-095300-361-     * @param  int $parentId
-app/Models/Office.php.backup-footer-20261119-095300-362-     * @param  int $level
-app/Models/Office.php.backup-footer-20261119-095300-363-     * @param  int $selected
-app/Models/Office.php.backup-footer-20261119-095300-364-     * @return string
-app/Models/Office.php.backup-footer-20261119-095300-365-     */
-app/Models/Office.php.backup-footer-20261119-095300-366-    public static function suboffice_list_for_Regional($officeId, $parentId, $level, $selected = 0)
-app/Models/Office.php.backup-footer-20261119-095300-367-    {
-app/Models/Office.php.backup-footer-20261119-095300-368-        $languageId = Language::getIdFromCode('en');
-app/Models/Office.php.backup-footer-20261119-095300-369-        $subcontents = Office::join('office_detail', 'office.id', '=', 'office_detail.office_id')
-app/Models/Office.php.backup-footer-20261119-095300-370-            ->select(
-app/Models/Office.php.backup-footer-20261119-095300-371-                'office.id',
---
-app/Models/Office.php.backup-footer-20261119-094902-289-            ->where('office_type', 'like', '%%')
-app/Models/Office.php.backup-footer-20261119-094902-290-            ->get();
-app/Models/Office.php.backup-footer-20261119-094902-291-    }
-app/Models/Office.php.backup-footer-20261119-094902-292-
-app/Models/Office.php.backup-footer-20261119-094902-293-    /*
-app/Models/Office.php.backup-footer-20261119-094902-294-        * get office list zone wise
-app/Models/Office.php.backup-footer-20261119-094902-295-        * @param int $langId
-app/Models/Office.php.backup-footer-20261119-094902-296-        * @param int $officeType
-app/Models/Office.php.backup-footer-20261119-094902-297-        * @return object
-app/Models/Office.php.backup-footer-20261119-094902-298-        */
-app/Models/Office.php.backup-footer-20261119-094902:299:    public static function getOfficesByType($langId, $officeType)
-app/Models/Office.php.backup-footer-20261119-094902-300-    {
-app/Models/Office.php.backup-footer-20261119-094902-301-        return Office::join('office_detail', 'office.id', '=', 'office_detail.office_id')
-app/Models/Office.php.backup-footer-20261119-094902-302-            ->select(
-app/Models/Office.php.backup-footer-20261119-094902-303-                'office.id',
-app/Models/Office.php.backup-footer-20261119-094902-304-                'office.office_subdomain',
-app/Models/Office.php.backup-footer-20261119-094902-305-                'office_detail.office_name'
-app/Models/Office.php.backup-footer-20261119-094902-306-            )
-app/Models/Office.php.backup-footer-20261119-094902-307-            ->where('office.is_active', '1')
-app/Models/Office.php.backup-footer-20261119-094902-308-            ->where('office.is_deleted', '0')
-app/Models/Office.php.backup-footer-20261119-094902-309-            ->where('language_id', $langId)
-app/Models/Office.php.backup-footer-20261119-094902-310-            ->where('office_type', 'like', '%' . $officeType . '%')
-app/Models/Office.php.backup-footer-20261119-094902-311-            ->orderby('office.order_menu', 'ASC')
-app/Models/Office.php.backup-footer-20261119-094902-312-            ->get();
-app/Models/Office.php.backup-footer-20261119-094902-313-    }
-app/Models/Office.php.backup-footer-20261119-094902-314-
-app/Models/Office.php.backup-footer-20261119-094902-315-
-app/Models/Office.php.backup-footer-20261119-094902-316-    /**
-app/Models/Office.php.backup-footer-20261119-094902-317-     * get content list hierarchy wise
-app/Models/Office.php.backup-footer-20261119-094902-318-     * @param  int $parentId
-app/Models/Office.php.backup-footer-20261119-094902-319-     * @param  int $level
-app/Models/Office.php.backup-footer-20261119-094902-320-     * @param  int $selected
-app/Models/Office.php.backup-footer-20261119-094902-321-     * @return string
-app/Models/Office.php.backup-footer-20261119-094902-322-     */
-app/Models/Office.php.backup-footer-20261119-094902-323-    public static function content_list_for_Regional($officeId, $parentId, $level, $selected)
-app/Models/Office.php.backup-footer-20261119-094902-324-    {
-app/Models/Office.php.backup-footer-20261119-094902-325-        $languageId = Language::getIdFromCode('en');
-app/Models/Office.php.backup-footer-20261119-094902-326-        $offices = Office::join('office_detail', 'office.id', '=', 'office_detail.office_id')
-app/Models/Office.php.backup-footer-20261119-094902-327-            ->select(
-app/Models/Office.php.backup-footer-20261119-094902-328-                'office.id',
-app/Models/Office.php.backup-footer-20261119-094902-329-                'office.parent_id',
-app/Models/Office.php.backup-footer-20261119-094902-330-                'office_detail.office_name'
-app/Models/Office.php.backup-footer-20261119-094902-331-            )
-app/Models/Office.php.backup-footer-20261119-094902-332-            ->where('office.office_type', $officeId)
-app/Models/Office.php.backup-footer-20261119-094902-333-            ->where('office.parent_id', $parentId)
-app/Models/Office.php.backup-footer-20261119-094902-334-            ->where('office.is_active', 1)
-app/Models/Office.php.backup-footer-20261119-094902-335-            ->where('office_detail.language_id', $languageId)
-app/Models/Office.php.backup-footer-20261119-094902-336-            ->orderby('office.id', 'asc')
-app/Models/Office.php.backup-footer-20261119-094902-337-            ->get();
-app/Models/Office.php.backup-footer-20261119-094902-338-
-app/Models/Office.php.backup-footer-20261119-094902-339-        $returnList = '<select class="m-wrap span6" name="parent_id" id="parent_id">';
-app/Models/Office.php.backup-footer-20261119-094902-340-        $returnList .= '<option value="0" selected>Parent Itself</option>';
-app/Models/Office.php.backup-footer-20261119-094902-341-        foreach ($offices as $office) {
-app/Models/Office.php.backup-footer-20261119-094902-342-            if ($selected > 0 && $selected == $office->id) {
-app/Models/Office.php.backup-footer-20261119-094902-343-                $selected_option = 'selected="selected"';
-app/Models/Office.php.backup-footer-20261119-094902-344-            } else {
-app/Models/Office.php.backup-footer-20261119-094902-345-                $selected_option = "";
-app/Models/Office.php.backup-footer-20261119-094902-346-            }
-app/Models/Office.php.backup-footer-20261119-094902-347-
-app/Models/Office.php.backup-footer-20261119-094902-348-            $returnList .= '<option value="' . $office->id . '" ' . $selected_option . '>' .
-app/Models/Office.php.backup-footer-20261119-094902-349-                str_repeat('&nbsp;--|- &nbsp;', $level) . $office->office_name . '</option>';
-app/Models/Office.php.backup-footer-20261119-094902-350-            $returnList .= self::suboffice_list_for_Regional($officeId, $office->id, $level + 1, $selected);
-app/Models/Office.php.backup-footer-20261119-094902-351-        }
-app/Models/Office.php.backup-footer-20261119-094902-352-        $returnList .= '</select>';
-app/Models/Office.php.backup-footer-20261119-094902-353-
-app/Models/Office.php.backup-footer-20261119-094902-354-        return $returnList;
-app/Models/Office.php.backup-footer-20261119-094902-355-    }
-app/Models/Office.php.backup-footer-20261119-094902-356-
-app/Models/Office.php.backup-footer-20261119-094902-357-    /**
-app/Models/Office.php.backup-footer-20261119-094902-358-     * get sub content list hierarchy wise
-app/Models/Office.php.backup-footer-20261119-094902-359-     * @param  int $parentId
-app/Models/Office.php.backup-footer-20261119-094902-360-     * @param  int $level
-app/Models/Office.php.backup-footer-20261119-094902-361-     * @param  int $selected
-app/Models/Office.php.backup-footer-20261119-094902-362-     * @return string
-app/Models/Office.php.backup-footer-20261119-094902-363-     */
-app/Models/Office.php.backup-footer-20261119-094902-364-    public static function suboffice_list_for_Regional($officeId, $parentId, $level, $selected = 0)
-app/Models/Office.php.backup-footer-20261119-094902-365-    {
-app/Models/Office.php.backup-footer-20261119-094902-366-        $languageId = Language::getIdFromCode('en');
-app/Models/Office.php.backup-footer-20261119-094902-367-        $subcontents = Office::join('office_detail', 'office.id', '=', 'office_detail.office_id')
-app/Models/Office.php.backup-footer-20261119-094902-368-            ->select(
-app/Models/Office.php.backup-footer-20261119-094902-369-                'office.id',
---
-app/Models/Office.php.backup-20261124-110538-291-            ->where('office_type', 'like', '%%')
-app/Models/Office.php.backup-20261124-110538-292-            ->get();
-app/Models/Office.php.backup-20261124-110538-293-    }
-app/Models/Office.php.backup-20261124-110538-294-
-app/Models/Office.php.backup-20261124-110538-295-    /*
-app/Models/Office.php.backup-20261124-110538-296-       * get office list zone wise
-app/Models/Office.php.backup-20261124-110538-297-       * @param int $langId
-app/Models/Office.php.backup-20261124-110538-298-       * @param int $officeType
-app/Models/Office.php.backup-20261124-110538-299-       * @return object
-app/Models/Office.php.backup-20261124-110538-300-       */
-app/Models/Office.php.backup-20261124-110538:301:    public static function getOfficesByType($langId, $officeType)
-app/Models/Office.php.backup-20261124-110538-302-    {
-app/Models/Office.php.backup-20261124-110538-303-        return Office::join('office_detail', 'office.id', '=', 'office_detail.office_id')
-app/Models/Office.php.backup-20261124-110538-304-            ->select(
-app/Models/Office.php.backup-20261124-110538-305-                'office.id',
-app/Models/Office.php.backup-20261124-110538-306-                'office.office_subdomain',
-app/Models/Office.php.backup-20261124-110538-307-                'office_detail.office_name'
-app/Models/Office.php.backup-20261124-110538-308-            )
-app/Models/Office.php.backup-20261124-110538-309-            ->where('office.is_active', '1')
-app/Models/Office.php.backup-20261124-110538-310-            ->where('office.is_deleted', '0')
-app/Models/Office.php.backup-20261124-110538-311-            ->where('language_id', $langId)
-app/Models/Office.php.backup-20261124-110538-312-            ->where('office_type', 'like', '%' . $officeType . '%')
-app/Models/Office.php.backup-20261124-110538-313-            ->orderby('office.order_menu', 'ASC')
-app/Models/Office.php.backup-20261124-110538-314-            ->get();
-app/Models/Office.php.backup-20261124-110538-315-    }
-app/Models/Office.php.backup-20261124-110538-316-
-app/Models/Office.php.backup-20261124-110538-317-
-app/Models/Office.php.backup-20261124-110538-318-    /**
-app/Models/Office.php.backup-20261124-110538-319-     * get content list hierarchy wise
-app/Models/Office.php.backup-20261124-110538-320-     * @param  int $parentId
-app/Models/Office.php.backup-20261124-110538-321-     * @param  int $level
-app/Models/Office.php.backup-20261124-110538-322-     * @param  int $selected
-app/Models/Office.php.backup-20261124-110538-323-     * @return string
-app/Models/Office.php.backup-20261124-110538-324-     */
-app/Models/Office.php.backup-20261124-110538-325-    public static function content_list_for_Regional($officeId, $parentId, $level, $selected)
-app/Models/Office.php.backup-20261124-110538-326-    {
-app/Models/Office.php.backup-20261124-110538-327-        $languageId = Language::getIdFromCode('en');
-app/Models/Office.php.backup-20261124-110538-328-        $offices = Office::join('office_detail', 'office.id', '=', 'office_detail.office_id')
-app/Models/Office.php.backup-20261124-110538-329-            ->select(
-app/Models/Office.php.backup-20261124-110538-330-                'office.id',
-app/Models/Office.php.backup-20261124-110538-331-                'office.parent_id',
-app/Models/Office.php.backup-20261124-110538-332-                'office_detail.office_name'
-app/Models/Office.php.backup-20261124-110538-333-            )
-app/Models/Office.php.backup-20261124-110538-334-            ->where('office.office_type', $officeId)
-app/Models/Office.php.backup-20261124-110538-335-            ->where('office.parent_id', $parentId)
-app/Models/Office.php.backup-20261124-110538-336-            ->where('office.is_active', 1)
-app/Models/Office.php.backup-20261124-110538-337-            ->where('office_detail.language_id', $languageId)
-app/Models/Office.php.backup-20261124-110538-338-            ->orderby('office.id', 'asc')
-app/Models/Office.php.backup-20261124-110538-339-            ->get();
-app/Models/Office.php.backup-20261124-110538-340-
-app/Models/Office.php.backup-20261124-110538-341-        $returnList = '<select class="m-wrap span6" name="parent_id" id="parent_id">';
-app/Models/Office.php.backup-20261124-110538-342-        $returnList .= '<option value="0" selected>Parent Itself</option>';
-app/Models/Office.php.backup-20261124-110538-343-        foreach ($offices as $office) {
-app/Models/Office.php.backup-20261124-110538-344-            if ($selected > 0 && $selected == $office->id) {
-app/Models/Office.php.backup-20261124-110538-345-                $selected_option = 'selected="selected"';
-app/Models/Office.php.backup-20261124-110538-346-            } else {
-app/Models/Office.php.backup-20261124-110538-347-                $selected_option = "";
-app/Models/Office.php.backup-20261124-110538-348-            }
-app/Models/Office.php.backup-20261124-110538-349-
-app/Models/Office.php.backup-20261124-110538-350-            $returnList .= '<option value="' . $office->id . '" ' . $selected_option . '>' .
-app/Models/Office.php.backup-20261124-110538-351-                str_repeat('&nbsp;--|- &nbsp;', $level) . $office->office_name . '</option>';
-app/Models/Office.php.backup-20261124-110538-352-            $returnList .= self::suboffice_list_for_Regional($officeId, $office->id, $level + 1, $selected);
-app/Models/Office.php.backup-20261124-110538-353-        }
-app/Models/Office.php.backup-20261124-110538-354-        $returnList .= '</select>';
-app/Models/Office.php.backup-20261124-110538-355-
-app/Models/Office.php.backup-20261124-110538-356-        return $returnList;
-app/Models/Office.php.backup-20261124-110538-357-    }
-app/Models/Office.php.backup-20261124-110538-358-
-app/Models/Office.php.backup-20261124-110538-359-    /**
-app/Models/Office.php.backup-20261124-110538-360-     * get sub content list hierarchy wise
-app/Models/Office.php.backup-20261124-110538-361-     * @param  int $parentId
-app/Models/Office.php.backup-20261124-110538-362-     * @param  int $level
-app/Models/Office.php.backup-20261124-110538-363-     * @param  int $selected
-app/Models/Office.php.backup-20261124-110538-364-     * @return string
-app/Models/Office.php.backup-20261124-110538-365-     */
-app/Models/Office.php.backup-20261124-110538-366-    public static function suboffice_list_for_Regional($officeId, $parentId, $level, $selected = 0)
-app/Models/Office.php.backup-20261124-110538-367-    {
-app/Models/Office.php.backup-20261124-110538-368-        $languageId = Language::getIdFromCode('en');
-app/Models/Office.php.backup-20261124-110538-369-        $subcontents = Office::join('office_detail', 'office.id', '=', 'office_detail.office_id')
-app/Models/Office.php.backup-20261124-110538-370-            ->select(
-app/Models/Office.php.backup-20261124-110538-371-                'office.id',
-===== ALL ACTIVE OFFICE RECORDS =====
-Illuminate\Support\Collection^ {#7005
-  #items: array:149 [
-    0 => {#7002
-      +"id": 4
-      +"office_subdomain": "home"
-      +"office_type": "2,3"
-      +"office_name": "Department of Roads"
+echo "===== CONTACT DIRECTORY TYPE TABLES ====="
+php artisan tinker --execute="
+dump(DB::select('SHOW COLUMNS FROM pndc_contact_directory_office_types'));
+dump(DB::select('SHOW COLUMNS FROM pndc_contact_directory_office_type_assignments'));
+dump(DB::table('contact_directory_office_types')->get());
+dump(DB::table('contact_directory_office_type_assignments')->limit(100)->get());
+"
+===== PROJECT TABLE COLUMNS =====
+array:26 [
+  0 => {#6890
+    +"Field": "id"
+    +"Type": "int(11)"
+    +"Null": "NO"
+    +"Key": "PRI"
+    +"Default": null
+    +"Extra": "auto_increment"
+  }
+  1 => {#6888
+    +"Field": "project_url"
+    +"Type": "varchar(255)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  2 => {#6887
+    +"Field": "project_meta_tags"
+    +"Type": "varchar(255)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  3 => {#6886
+    +"Field": "project_meta_description"
+    +"Type": "varchar(255)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  4 => {#6885
+    +"Field": "project_attachment"
+    +"Type": "varchar(255)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  5 => {#6884
+    +"Field": "office_id"
+    +"Type": "int(11)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  6 => {#6883
+    +"Field": "project_class"
+    +"Type": "varchar(10)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  7 => {#6882
+    +"Field": "project_ref_no"
+    +"Type": "varchar(10)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  8 => {#6899
+    +"Field": "project_link_code"
+    +"Type": "varchar(10)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  9 => {#6855
+    +"Field": "project_black_tapped"
+    +"Type": "float"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  10 => {#6900
+    +"Field": "project_gravel"
+    +"Type": "float"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  11 => {#6901
+    +"Field": "project_earthen"
+    +"Type": "float"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  12 => {#6902
+    +"Field": "project_under_construction"
+    +"Type": "float"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  13 => {#6903
+    +"Field": "project_plan"
+    +"Type": "float"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  14 => {#6904
+    +"Field": "project_latitude"
+    +"Type": "varchar(20)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  15 => {#6905
+    +"Field": "project_longitude"
+    +"Type": "varchar(20)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  16 => {#6906
+    +"Field": "project_zoom"
+    +"Type": "float"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  17 => {#6907
+    +"Field": "created_by"
+    +"Type": "int(11)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  18 => {#6908
+    +"Field": "updated_by"
+    +"Type": "int(11)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  19 => {#6909
+    +"Field": "is_active"
+    +"Type": "enum('0','1')"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": "0"
+    +"Extra": ""
+  }
+  20 => {#6910
+    +"Field": "project_status"
+    +"Type": "varchar(30)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  21 => {#6911
+    +"Field": "is_deleted"
+    +"Type": "enum('0','1')"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": "0"
+    +"Extra": ""
+  }
+  22 => {#6912
+    +"Field": "created_at"
+    +"Type": "datetime"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  23 => {#6913
+    +"Field": "updated_at"
+    +"Type": "datetime"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  24 => {#6914
+    +"Field": "google_map_embed"
+    +"Type": "varchar(2000)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  25 => {#6915
+    +"Field": "google_maps_location"
+    +"Type": "text"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
+array:10 [
+  0 => {#6913
+    +"Field": "id"
+    +"Type": "int(11)"
+    +"Null": "NO"
+    +"Key": "PRI"
+    +"Default": null
+    +"Extra": "auto_increment"
+  }
+  1 => {#6912
+    +"Field": "project_id"
+    +"Type": "int(11)"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  2 => {#6911
+    +"Field": "language_id"
+    +"Type": "int(1)"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  3 => {#6910
+    +"Field": "project_heading"
+    +"Type": "varchar(500)"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  4 => {#6909
+    +"Field": "project_location"
+    +"Type": "varchar(500)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  5 => {#6908
+    +"Field": "project_short_description"
+    +"Type": "text"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  6 => {#6907
+    +"Field": "project_description"
+    +"Type": "blob"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  7 => {#6906
+    +"Field": "project_page_title"
+    +"Type": "varchar(500)"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  8 => {#6905
+    +"Field": "created_at"
+    +"Type": "datetime"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  9 => {#6904
+    +"Field": "updated_at"
+    +"Type": "datetime"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:2
+===== PROJECT RECORDS =====
+Illuminate\Support\Collection^ {#6885
+  #items: array:100 [
+    0 => {#6884
+      +"id": 16
+      +"project_url": "dhulikhel-sindhuli"
+      +"project_meta_tags": "Dhulikhel Sindhuli Bardibas Road Project"
+      +"project_meta_description": "Dhulikhel Sindhuli Bardibas Road Project"
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": "NH"
+      +"project_ref_no": "H06"
+      +"project_link_code": "H06-01 to "
+      +"project_black_tapped": 185.37
+      +"project_gravel": 6.0
+      +"project_earthen": 17.5
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.413490569558192"
+      +"project_longitude": "85.88128566741943"
+      +"project_zoom": 7.0
+      +"created_by": 2
+      +"updated_by": 86
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2015-06-22 10:08:44"
+      +"updated_at": "2022-03-11 07:46:35"
+      +"google_map_embed": null
+      +"google_maps_location": null
     }
-    1 => {#7004
+    1 => {#6882
+      +"id": 17
+      +"project_url": "kakarbhitta--charali"
+      +"project_meta_tags": "Kakarbhitta-Charali"
+      +"project_meta_description": "Kakarbhitta-Charali"
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": "NH"
+      +"project_ref_no": "H01"
+      +"project_link_code": "H0101"
+      +"project_black_tapped": 11.25
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.508061167562076"
+      +"project_longitude": "88.06468963623047"
+      +"project_zoom": 12.0
+      +"created_by": 2
+      +"updated_by": 88
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2015-06-25 06:59:59"
+      +"updated_at": "2022-03-02 07:35:10"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    2 => {#6880
+      +"id": 18
+      +"project_url": "kanti-lokpath-road-project"
+      +"project_meta_tags": "Kanti Lokpath Road Project"
+      +"project_meta_description": "Kanti Lokpath Road Project"
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": "FRN"
+      +"project_ref_no": "FR120"
+      +"project_link_code": "FR120-01 t"
+      +"project_black_tapped": 13.5
+      +"project_gravel": 19.0
+      +"project_earthen": 49.9
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 5.0
+      +"created_by": 2
+      +"updated_by": 83
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2015-06-28 06:19:54"
+      +"updated_at": "2022-03-19 11:32:24"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    3 => {#6894
+      +"id": 19
+      +"project_url": "kathmandu-valley-road-improvement-project-office"
+      +"project_meta_tags": "Kathmandu Valley Road Improvement Project Office, Kathmandu"
+      +"project_meta_description": "Kathmandu Valley Road Improvement Project Office, Kathmandu"
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 8.0
+      +"created_by": 2
+      +"updated_by": 88
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2015-06-28 06:21:49"
+      +"updated_at": "2022-03-11 07:41:59"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    4 => {#6895
+      +"id": 20
+      +"project_url": "road-network-development-project"
+      +"project_meta_tags": "Road Network Development Project (RNDP)"
+      +"project_meta_description": "Road Network Development Project (RNDP)"
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": "NH"
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 6.0
+      +"created_by": 2
+      +"updated_by": 2
+      +"is_active": "1"
+      +"project_status": null
+      +"is_deleted": "0"
+      +"created_at": "2015-06-28 06:23:49"
+      +"updated_at": "2015-06-28 06:24:03"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    5 => {#6855
+      +"id": 21
+      +"project_url": "road-maintenance-development-project"
+      +"project_meta_tags": "Road Maintenance & Development Project (RMDP)"
+      +"project_meta_description": "Road Maintenance & Development Project (RMDP)"
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 2
+      +"updated_by": 2
+      +"is_active": "1"
+      +"project_status": null
+      +"is_deleted": "0"
+      +"created_at": "2015-06-28 06:36:59"
+      +"updated_at": "2015-06-28 06:39:34"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    6 => {#6896
+      +"id": 22
+      +"project_url": "road-sector-development-project"
+      +"project_meta_tags": "Road Sector Development Project (RSDP)\r\n"
+      +"project_meta_description": "Road Sector Development Project (RSDP)\r\n"
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 2
+      +"updated_by": 2
+      +"is_active": "1"
+      +"project_status": null
+      +"is_deleted": "0"
+      +"created_at": "2015-06-28 06:45:51"
+      +"updated_at": "2015-06-28 06:45:51"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    7 => {#6897
+      +"id": 23
+      +"project_url": "road-sector-development-project--rsdp--project-under-preperation"
+      +"project_meta_tags": "Road Sector Development Project (RSDP) Project Under Preperation"
+      +"project_meta_description": "Road Sector Development Project (RSDP) Project Under Preperation"
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 9.0
+      +"created_by": 2
+      +"updated_by": 2
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2015-06-28 06:47:44"
+      +"updated_at": "2022-03-19 11:32:47"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    8 => {#6898
+      +"id": 24
+      +"project_url": "budi-gandaki-road-project"
+      +"project_meta_tags": "Lorem Ipsum "
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 23
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 7
+      +"updated_by": 7
+      +"is_active": "1"
+      +"project_status": null
+      +"is_deleted": "0"
+      +"created_at": "2015-06-30 10:16:30"
+      +"updated_at": "2015-06-30 10:16:30"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    9 => {#6899
+      +"id": 25
+      +"project_url": "division-sadak-karyalaya"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.6264239"
+      +"project_longitude": "83.37893889999998"
+      +"project_zoom": 11.0
+      +"created_by": 2
+      +"updated_by": 2
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2015-09-24 06:09:02"
+      +"updated_at": "2020-07-13 07:38:36"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    10 => {#6900
+      +"id": 26
+      +"project_url": "mid-hill-west"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": "MH"
+      +"project_ref_no": "H18"
+      +"project_link_code": "H18-18 to "
+      +"project_black_tapped": 35.0
+      +"project_gravel": 0.0
+      +"project_earthen": 373.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.6644011"
+      +"project_longitude": "85.31879140000001"
+      +"project_zoom": 11.0
+      +"created_by": 2
+      +"updated_by": 83
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2015-09-29 09:05:05"
+      +"updated_at": "2020-07-13 07:40:59"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    11 => {#6901
+      +"id": 27
+      +"project_url": "ghgfh"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": ""
+      +"project_longitude": ""
+      +"project_zoom": 0.0
+      +"created_by": 2
+      +"updated_by": 2
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2015-10-08 07:20:11"
+      +"updated_at": "2015-10-08 07:20:47"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    12 => {#6902
+      +"id": 28
+      +"project_url": "subregional-transport-echancement-project"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": "NA"
+      +"project_ref_no": "NA"
+      +"project_link_code": "NA"
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.6675861"
+      +"project_longitude": "87.43066629999998"
+      +"project_zoom": 9.0
+      +"created_by": 2
+      +"updated_by": 2
+      +"is_active": "1"
+      +"project_status": null
+      +"is_deleted": "0"
+      +"created_at": "2015-10-08 07:51:50"
+      +"updated_at": "2015-10-08 10:08:11"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    13 => {#6903
+      +"id": 29
+      +"project_url": "sasec-road-connectivity-project-srcp-old"
+      +"project_meta_tags": null
+      +"project_meta_description": null
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": "NA"
+      +"project_ref_no": "NA"
+      +"project_link_code": "NA"
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.3885665"
+      +"project_longitude": "86.06315610000001"
+      +"project_zoom": 11.0
+      +"created_by": 2
+      +"updated_by": 88
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2015-10-08 09:55:52"
+      +"updated_at": "2022-03-19 11:32:09"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    14 => {#6904
+      +"id": 30
+      +"project_url": "transport-project-preparatory-facility-tppf"
+      +"project_meta_tags": null
+      +"project_meta_description": null
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": "NA"
+      +"project_ref_no": "NA"
+      +"project_link_code": "NA"
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": null
+      +"project_longitude": null
+      +"project_zoom": 12.0
+      +"created_by": 2
+      +"updated_by": 88
+      +"is_active": "1"
+      +"project_status": null
+      +"is_deleted": "0"
+      +"created_at": "2015-10-08 10:24:59"
+      +"updated_at": "2022-03-21 12:11:05"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    15 => {#6905
+      +"id": 31
+      +"project_url": "emergency-flood-damage-rehabilitation-project-efdrp"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": "NA"
+      +"project_ref_no": "NA"
+      +"project_link_code": "NA"
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28.237987"
+      +"project_longitude": "83.99558789999992"
+      +"project_zoom": 12.0
+      +"created_by": 2
+      +"updated_by": 2
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "0"
+      +"created_at": "2015-10-08 10:31:39"
+      +"updated_at": "2022-03-11 07:41:31"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    16 => {#6906
+      +"id": 32
+      +"project_url": "pushpalal-mid-hill-highway-project-eastern-sector"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": "MH"
+      +"project_ref_no": "H18"
+      +"project_link_code": "H18-01 to "
+      +"project_black_tapped": 44.0
+      +"project_gravel": 91.0
+      +"project_earthen": 489.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.8297283"
+      +"project_longitude": "85.57621080000001"
+      +"project_zoom": 11.0
+      +"created_by": 2
+      +"updated_by": 83
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2015-10-08 11:18:45"
+      +"updated_at": "2022-03-11 07:41:35"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    17 => {#6907
+      +"id": 33
+      +"project_url": "dor-road-improvement-project"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": "NA"
+      +"project_ref_no": "NA"
+      +"project_link_code": "NA"
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.6275504"
+      +"project_longitude": "86.22601310000005"
+      +"project_zoom": 9.0
+      +"created_by": 2
+      +"updated_by": 83
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2015-10-08 11:34:56"
+      +"updated_at": "2020-07-13 07:39:51"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    18 => {#6908
+      +"id": 34
+      +"project_url": "dor-road-improvement-project-2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": "NA"
+      +"project_ref_no": "NA"
+      +"project_link_code": "NA"
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.7271466"
+      +"project_longitude": "85.9406745"
+      +"project_zoom": 12.0
+      +"created_by": 2
+      +"updated_by": 2
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2015-10-08 11:54:16"
+      +"updated_at": "2020-07-13 07:39:56"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    19 => {#6909
+      +"id": 35
+      +"project_url": "bridge-project-western-sector-no-3-nepalgunj"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "30.1452965"
+      +"project_longitude": "81.34617720000006"
+      +"project_zoom": 11.0
+      +"created_by": 83
+      +"updated_by": 83
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2015-12-03 07:45:23"
+      +"updated_at": "2022-03-11 07:42:13"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    20 => {#6910
+      +"id": 36
+      +"project_url": "bridge-improvement-and-maintenance-program"
+      +"project_meta_tags": ""
+      +"project_meta_description": "Bridge Improvement and Maintenance Program"
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": ""
+      +"project_longitude": ""
+      +"project_zoom": 0.0
+      +"created_by": 2
+      +"updated_by": 2
+      +"is_active": "1"
+      +"project_status": null
+      +"is_deleted": "0"
+      +"created_at": "2015-12-06 06:33:45"
+      +"updated_at": "2015-12-06 06:33:45"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    21 => {#6911
+      +"id": 37
+      +"project_url": "road-sector-development-project-additional-financing"
+      +"project_meta_tags": ""
+      +"project_meta_description": "Road Sector Development Project, Additional Financing"
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": ""
+      +"project_longitude": ""
+      +"project_zoom": 0.0
+      +"created_by": 2
+      +"updated_by": 2
+      +"is_active": "1"
+      +"project_status": null
+      +"is_deleted": "0"
+      +"created_at": "2015-12-06 06:38:09"
+      +"updated_at": "2020-07-12 10:36:31"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    22 => {#6912
+      +"id": 38
+      +"project_url": "darchula"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": "1"
+      +"project_ref_no": "1"
+      +"project_link_code": "1"
+      +"project_black_tapped": 1.0
+      +"project_gravel": 1.0
+      +"project_earthen": 1.0
+      +"project_under_construction": 1.0
+      +"project_plan": 1.0
+      +"project_latitude": "29.8473422"
+      +"project_longitude": "80.5369058"
+      +"project_zoom": 9.0
+      +"created_by": 83
+      +"updated_by": 83
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2015-12-06 06:39:17"
+      +"updated_at": "2015-12-06 06:39:44"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    23 => {#6913
+      +"id": 39
+      +"project_url": "dor-hulaki-rajmarga-postal-highway-project"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": ""
+      +"project_longitude": ""
+      +"project_zoom": 0.0
+      +"created_by": 2
+      +"updated_by": 2
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2015-12-06 07:07:58"
+      +"updated_at": "2020-07-13 07:39:42"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    24 => {#6914
+      +"id": 40
+      +"project_url": "nepal-india-regional-trade-transport-project-nirttp"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": ""
+      +"project_longitude": ""
+      +"project_zoom": 0.0
+      +"created_by": 2
+      +"updated_by": 2
+      +"is_active": "1"
+      +"project_status": null
+      +"is_deleted": "0"
+      +"created_at": "2015-12-06 07:15:21"
+      +"updated_at": "2016-03-06 04:52:23"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    25 => {#6915
+      +"id": 41
+      +"project_url": "department-of-roads-asset-management-contract-management-quality-control-project-acqmp"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": ""
+      +"project_longitude": ""
+      +"project_zoom": 0.0
+      +"created_by": 2
+      +"updated_by": 2
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "0"
+      +"created_at": "2015-12-06 07:21:35"
+      +"updated_at": "2020-07-12 10:35:01"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    26 => {#6916
+      +"id": 42
+      +"project_url": "road-improvement-project"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.7172453"
+      +"project_longitude": "85.3239605"
+      +"project_zoom": 4.0
+      +"created_by": 83
+      +"updated_by": 83
+      +"is_active": "1"
+      +"project_status": null
+      +"is_deleted": "0"
+      +"created_at": "2016-02-11 04:20:49"
+      +"updated_at": "2016-02-11 05:10:09"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    27 => {#6917
+      +"id": 43
+      +"project_url": "dharan-chatara-gaighat-katari-sindhuli-hetauda-road-project"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.4367653"
+      +"project_longitude": "85.00255390000007"
+      +"project_zoom": 8.0
+      +"created_by": 83
+      +"updated_by": 83
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-02-11 09:51:55"
+      +"updated_at": "2020-07-13 07:38:24"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    28 => {#6918
+      +"id": 44
+      +"project_url": "gaighat-diktel-road-project"
+      +"project_meta_tags": " Gaighat-Diktel Road Project, gdrp"
+      +"project_meta_description": " Gaighat-Diktel Road Project, gdrp"
+      +"project_attachment": null
+      +"office_id": 4
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.7881171"
+      +"project_longitude": "86.70642220000002"
+      +"project_zoom": 11.0
+      +"created_by": 83
+      +"updated_by": 88
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-02-11 10:10:30"
+      +"updated_at": "2022-03-19 11:31:20"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    29 => {#6919
+      +"id": 45
+      +"project_url": "te"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 65
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 81
+      +"updated_by": 81
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-03-15 07:54:24"
+      +"updated_at": "2016-10-02 06:11:05"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    30 => {#6920
+      +"id": 46
+      +"project_url": "project1"
+      +"project_meta_tags": "project1"
+      +"project_meta_description": "project1"
+      +"project_attachment": null
+      +"office_id": 71
+      +"project_class": "-"
+      +"project_ref_no": "-"
+      +"project_link_code": "-"
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 6.0
+      +"created_by": 79
+      +"updated_by": 79
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-12 05:29:51"
+      +"updated_at": "2016-08-12 05:20:00"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    31 => {#6921
+      +"id": 47
+      +"project_url": "projects"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 94
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 64
+      +"updated_by": 64
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-14 08:51:04"
+      +"updated_at": "2016-08-07 07:37:12"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    32 => {#6922
+      +"id": 48
+      +"project_url": "road-width"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 90
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 55
+      +"updated_by": 55
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-15 07:34:17"
+      +"updated_at": "2016-07-31 06:32:39"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    33 => {#6923
+      +"id": 49
+      +"project_url": ""
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 104
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 62
+      +"updated_by": 62
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-22 09:29:18"
+      +"updated_at": "2016-08-09 06:38:50"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    34 => {#6924
+      +"id": 50
+      +"project_url": "road-board-periodic-repair"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 104
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 62
+      +"updated_by": 62
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-22 09:36:20"
+      +"updated_at": "2016-08-09 07:08:24"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    35 => {#6925
+      +"id": 51
+      +"project_url": "road-board-emergency-and-special-support"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 104
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.7271012"
+      +"project_longitude": "88.39528610000002"
+      +"project_zoom": 11.0
+      +"created_by": 62
+      +"updated_by": 62
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-22 09:38:30"
+      +"updated_at": "2016-08-09 07:08:22"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    36 => {#6926
+      +"id": 52
+      +"project_url": "sambhabita-strategic-road"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 104
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 62
+      +"updated_by": 62
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-22 09:46:11"
+      +"updated_at": "2016-08-09 06:37:35"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    37 => {#6927
+      +"id": 53
+      +"project_url": "projects"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 74
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "11.1377346"
+      +"project_longitude": "79.0732706"
+      +"project_zoom": 11.0
+      +"created_by": 77
+      +"updated_by": 77
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-23 06:44:10"
+      +"updated_at": "2016-07-20 09:15:53"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    38 => {#6928
+      +"id": 54
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 74
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 77
+      +"updated_by": 77
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-23 06:46:55"
+      +"updated_at": "2016-07-20 07:52:54"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    39 => {#6929
+      +"id": 55
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 74
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 77
+      +"updated_by": 77
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-23 06:47:54"
+      +"updated_at": "2016-07-20 07:52:51"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    40 => {#6930
+      +"id": 56
+      +"project_url": "p3"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 74
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 77
+      +"updated_by": 77
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-23 06:49:23"
+      +"updated_at": "2016-07-20 07:52:48"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    41 => {#6931
+      +"id": 57
+      +"project_url": "training-building"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 88
+      +"project_class": ""
+      +"project_ref_no": "337-014-4"
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 68
+      +"updated_by": 68
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-23 16:06:05"
+      +"updated_at": "2016-11-21 08:27:03"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    42 => {#6932
+      +"id": 58
+      +"project_url": "united-cement-access-route"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 88
+      +"project_class": ""
+      +"project_ref_no": "307-108-4"
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 68
+      +"updated_by": 68
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-23 16:08:49"
+      +"updated_at": "2016-11-21 08:27:00"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    43 => {#6933
+      +"id": 59
+      +"project_url": "namobuddha-panauti-lamatar-lubhu-gwarko-road"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 88
+      +"project_class": ""
+      +"project_ref_no": "337-123-4"
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 68
+      +"updated_by": 68
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-23 16:11:37"
+      +"updated_at": "2016-11-21 08:26:58"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    44 => {#6934
+      +"id": 60
+      +"project_url": "ratmate-kaleshwar-cyamarangabesi-panauti-street-lalitpur"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 88
+      +"project_class": ""
+      +"project_ref_no": "337-123-4"
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 68
+      +"updated_by": 68
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-23 16:13:57"
+      +"updated_at": "2016-11-21 08:26:56"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    45 => {#6935
+      +"id": 61
+      +"project_url": "regular-maintenance"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 77
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.9834552"
+      +"project_longitude": "87.32149079999999"
+      +"project_zoom": 11.0
+      +"created_by": 73
+      +"updated_by": 73
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-25 06:45:22"
+      +"updated_at": "2016-11-21 09:52:35"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    46 => {#6936
+      +"id": 62
+      +"project_url": "maintenance"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 77
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.9834552"
+      +"project_longitude": "87.32149079999999"
+      +"project_zoom": 11.0
+      +"created_by": 73
+      +"updated_by": 73
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-25 06:46:40"
+      +"updated_at": "2016-11-21 09:52:33"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    47 => {#6937
+      +"id": 63
+      +"project_url": "specific-maintenance"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 77
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.7943861"
+      +"project_longitude": "87.28172719999998"
+      +"project_zoom": 11.0
+      +"created_by": 73
+      +"updated_by": 73
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-25 06:48:35"
+      +"updated_at": "2016-11-21 09:52:31"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    48 => {#6938
+      +"id": 64
+      +"project_url": "maintenance1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 77
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.7943861"
+      +"project_longitude": "87.28172719999998"
+      +"project_zoom": 11.0
+      +"created_by": 73
+      +"updated_by": 73
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-25 06:49:22"
+      +"updated_at": "2016-11-21 09:52:29"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    49 => {#6939
+      +"id": 65
+      +"project_url": "roadss"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 77
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.7943861"
+      +"project_longitude": "87.28172719999998"
+      +"project_zoom": 11.0
+      +"created_by": 73
+      +"updated_by": 73
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-25 06:50:30"
+      +"updated_at": "2016-11-21 09:52:26"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    50 => {#6940
+      +"id": 66
+      +"project_url": "bridge"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 77
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.9834552"
+      +"project_longitude": "87.32149079999999"
+      +"project_zoom": 11.0
+      +"created_by": 73
+      +"updated_by": 73
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-25 06:51:17"
+      +"updated_at": "2016-11-21 09:52:24"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    51 => {#6941
+      +"id": 67
+      +"project_url": "lamalake"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 106
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "29.5185787"
+      +"project_longitude": "80.46880609999994"
+      +"project_zoom": 11.0
+      +"created_by": 63
+      +"updated_by": 63
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-26 04:19:38"
+      +"updated_at": "2016-08-10 10:02:39"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    52 => {#6942
+      +"id": 68
+      +"project_url": "barmadevi"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 106
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "29.5185787"
+      +"project_longitude": "80.46880609999994"
+      +"project_zoom": 11.0
+      +"created_by": 63
+      +"updated_by": 63
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-26 04:20:49"
+      +"updated_at": "2016-08-10 10:02:36"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    53 => {#6943
+      +"id": 69
+      +"project_url": "shinkelake"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 106
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "29.5185787"
+      +"project_longitude": "80.46880609999994"
+      +"project_zoom": 11.0
+      +"created_by": 63
+      +"updated_by": 63
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-26 04:21:43"
+      +"updated_at": "2016-08-10 10:02:33"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    54 => {#6944
+      +"id": 70
+      +"project_url": "shreekote"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 106
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "29.5185787"
+      +"project_longitude": "80.46880609999994"
+      +"project_zoom": 11.0
+      +"created_by": 63
+      +"updated_by": 63
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-26 04:23:16"
+      +"updated_at": "2016-08-10 10:02:30"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    55 => {#6945
       +"id": 71
-      +"office_subdomain": "frsmo-itahari"
-      +"office_type": "2,3"
-      +"office_name": "Federal Road Supervision and Monitoring Office, Damak"
+      +"project_url": "baitadi-shera"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 106
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "29.5185787"
+      +"project_longitude": "80.46880609999994"
+      +"project_zoom": 11.0
+      +"created_by": 63
+      +"updated_by": 63
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-26 04:23:58"
+      +"updated_at": "2016-08-10 10:02:28"
+      +"google_map_embed": null
+      +"google_maps_location": null
     }
-    2 => {#7001
+    56 => {#6946
       +"id": 72
-      +"office_subdomain": "frsmo-surkhet"
-      +"office_type": "2"
-      +"office_name": "Federal Road Supervision and Monitoring Office, Surkhet"
+      +"project_url": "khechalake"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 106
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "29.5185787"
+      +"project_longitude": "80.46880609999994"
+      +"project_zoom": 11.0
+      +"created_by": 63
+      +"updated_by": 63
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-26 04:24:58"
+      +"updated_at": "2016-08-10 10:02:25"
+      +"google_map_embed": null
+      +"google_maps_location": null
     }
-    3 => {#6999
+    57 => {#6947
+      +"id": 73
+      +"project_url": "barakot"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 106
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "29.5185787"
+      +"project_longitude": "80.46880609999994"
+      +"project_zoom": 11.0
+      +"created_by": 63
+      +"updated_by": 63
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-26 04:25:33"
+      +"updated_at": "2016-08-10 10:02:22"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    58 => {#6948
       +"id": 74
+      +"project_url": "bithada"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 106
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "29.5185787"
+      +"project_longitude": "80.46880609999994"
+      +"project_zoom": 11.0
+      +"created_by": 63
+      +"updated_by": 63
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-26 04:26:18"
+      +"updated_at": "2016-08-10 10:02:19"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    59 => {#6949
+      +"id": 75
+      +"project_url": "jhulaghat"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 106
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "29.5185787"
+      +"project_longitude": "80.46880609999994"
+      +"project_zoom": 11.0
+      +"created_by": 63
+      +"updated_by": 63
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-26 04:26:53"
+      +"updated_at": "2016-08-10 10:02:17"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    60 => {#6950
+      +"id": 76
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 76
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 53
+      +"updated_by": 53
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-26 17:35:12"
+      +"updated_at": "2016-07-14 09:47:24"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    61 => {#6951
+      +"id": 77
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 76
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.4524746"
+      +"project_longitude": "87.27178099999992"
+      +"project_zoom": 11.0
+      +"created_by": 53
+      +"updated_by": 53
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-26 17:35:54"
+      +"updated_at": "2016-07-14 09:47:20"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    62 => {#6952
+      +"id": 78
+      +"project_url": "p3"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 76
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.4524746"
+      +"project_longitude": "87.27178099999992"
+      +"project_zoom": 11.0
+      +"created_by": 53
+      +"updated_by": 53
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-26 17:36:59"
+      +"updated_at": "2016-07-14 09:47:17"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    63 => {#6953
+      +"id": 79
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 79
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.3131591"
+      +"project_longitude": "87.19960839999999"
+      +"project_zoom": 11.0
+      +"created_by": 74
+      +"updated_by": 74
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 04:39:32"
+      +"updated_at": "2016-05-25 06:32:27"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    64 => {#6954
+      +"id": 80
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 79
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.3131591"
+      +"project_longitude": "87.19960839999999"
+      +"project_zoom": 11.0
+      +"created_by": 74
+      +"updated_by": 74
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 04:40:24"
+      +"updated_at": "2016-05-25 06:32:30"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    65 => {#6955
+      +"id": 81
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 78
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.7297141"
+      +"project_longitude": "86.4794359"
+      +"project_zoom": 11.0
+      +"created_by": 52
+      +"updated_by": 52
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 04:47:26"
+      +"updated_at": "2016-09-28 05:54:06"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    66 => {#6956
+      +"id": 82
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 78
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.7297141"
+      +"project_longitude": "86.4794359"
+      +"project_zoom": 11.0
+      +"created_by": 52
+      +"updated_by": 52
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 04:49:30"
+      +"updated_at": "2016-09-28 05:54:04"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    67 => {#6957
+      +"id": 83
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 80
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.7271466"
+      +"project_longitude": "85.9406745"
+      +"project_zoom": 11.0
+      +"created_by": 76
+      +"updated_by": 76
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 05:04:06"
+      +"updated_at": "2016-07-24 05:36:44"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    68 => {#6958
+      +"id": 84
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 80
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "26.7271466"
+      +"project_longitude": "85.9406745"
+      +"project_zoom": 11.0
+      +"created_by": 76
+      +"updated_by": 76
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 05:04:41"
+      +"updated_at": "2016-07-24 05:36:41"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    69 => {#6959
+      +"id": 85
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 81
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.166768"
+      +"project_longitude": "85.3342973"
+      +"project_zoom": 11.0
+      +"created_by": 51
+      +"updated_by": 51
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 05:49:12"
+      +"updated_at": "2016-07-24 05:44:39"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    70 => {#6960
+      +"id": 86
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 81
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.166768"
+      +"project_longitude": "85.3342973"
+      +"project_zoom": 11.0
+      +"created_by": 51
+      +"updated_by": 51
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 05:49:49"
+      +"updated_at": "2016-07-24 05:44:38"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    71 => {#6961
+      +"id": 87
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 84
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.6666123"
+      +"project_longitude": "86.05041110000002"
+      +"project_zoom": 11.0
+      +"created_by": 72
+      +"updated_by": 72
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 10:45:57"
+      +"updated_at": "2016-07-24 07:30:43"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    72 => {#6962
+      +"id": 88
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 84
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 72
+      +"updated_by": 72
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 10:47:44"
+      +"updated_at": "2016-07-24 07:30:41"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    73 => {#6963
+      +"id": 89
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 85
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28.2636897"
+      +"project_longitude": "83.66144000000008"
+      +"project_zoom": 11.0
+      +"created_by": 54
+      +"updated_by": 54
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 11:16:51"
+      +"updated_at": "2016-07-24 07:32:56"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    74 => {#6964
+      +"id": 90
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 85
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28.2636897"
+      +"project_longitude": "83.66144000000008"
+      +"project_zoom": 11.0
+      +"created_by": 54
+      +"updated_by": 54
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 11:18:06"
+      +"updated_at": "2016-07-24 07:32:54"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    75 => {#6965
+      +"id": 91
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 86
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.7172453"
+      +"project_longitude": "85.3239605"
+      +"project_zoom": 11.0
+      +"created_by": 67
+      +"updated_by": 67
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 11:22:54"
+      +"updated_at": "2016-08-16 05:33:00"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    76 => {#6966
+      +"id": 92
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 86
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28"
+      +"project_longitude": "84"
+      +"project_zoom": 7.0
+      +"created_by": 67
+      +"updated_by": 67
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 11:23:33"
+      +"updated_at": "2016-08-16 05:32:57"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    77 => {#6967
+      +"id": 93
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 93
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28.2774326"
+      +"project_longitude": "83.58161500000006"
+      +"project_zoom": 11.0
+      +"created_by": 60
+      +"updated_by": 60
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 11:48:54"
+      +"updated_at": "2016-11-24 06:35:33"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    78 => {#6968
+      +"id": 94
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 93
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28.2774326"
+      +"project_longitude": "83.58161500000006"
+      +"project_zoom": 11.0
+      +"created_by": 60
+      +"updated_by": 60
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 11:50:13"
+      +"updated_at": "2016-11-24 06:35:31"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    79 => {#6969
+      +"id": 95
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 87
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.7172453"
+      +"project_longitude": "85.3239605"
+      +"project_zoom": 11.0
+      +"created_by": 59
+      +"updated_by": 59
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 11:58:43"
+      +"updated_at": "2016-08-16 07:30:39"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    80 => {#6970
+      +"id": 96
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 87
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "27.7172453"
+      +"project_longitude": "85.3239605"
+      +"project_zoom": 11.0
+      +"created_by": 59
+      +"updated_by": 59
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 11:59:17"
+      +"updated_at": "2016-08-16 07:30:36"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    81 => {#6971
+      +"id": 97
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 97
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28.1016595"
+      +"project_longitude": "82.85329279999996"
+      +"project_zoom": 11.0
+      +"created_by": 56
+      +"updated_by": 56
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 16:05:09"
+      +"updated_at": "2016-08-07 07:57:07"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    82 => {#6972
+      +"id": 98
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 96
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "18.3390463"
+      +"project_longitude": "73.83970090000003"
+      +"project_zoom": 11.0
+      +"created_by": 57
+      +"updated_by": 57
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 16:05:42"
+      +"updated_at": "2016-08-07 07:52:06"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    83 => {#6973
+      +"id": 99
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 97
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28.1016595"
+      +"project_longitude": "82.85329279999996"
+      +"project_zoom": 11.0
+      +"created_by": 56
+      +"updated_by": 56
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 16:05:52"
+      +"updated_at": "2016-08-07 07:57:05"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    84 => {#6974
+      +"id": 100
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 96
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "18.3390463"
+      +"project_longitude": "73.83970090000003"
+      +"project_zoom": 11.0
+      +"created_by": 57
+      +"updated_by": 57
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-27 16:08:49"
+      +"updated_at": "2016-08-07 07:52:03"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    85 => {#6975
+      +"id": 101
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 99
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28.0547578"
+      +"project_longitude": "81.61446799999999"
+      +"project_zoom": 11.0
+      +"created_by": 66
+      +"updated_by": 66
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-28 03:25:55"
+      +"updated_at": "2016-08-09 05:40:22"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    86 => {#6976
+      +"id": 102
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 99
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28.0547578"
+      +"project_longitude": "81.61446799999999"
+      +"project_zoom": 11.0
+      +"created_by": 66
+      +"updated_by": 66
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-28 03:26:31"
+      +"updated_at": "2016-08-09 05:40:19"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    87 => {#6977
+      +"id": 103
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 100
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28.517456"
+      +"project_longitude": "81.77870209999992"
+      +"project_zoom": 11.0
+      +"created_by": 61
+      +"updated_by": 61
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-28 03:52:43"
+      +"updated_at": "2016-08-09 05:52:25"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    88 => {#6978
+      +"id": 104
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 100
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28.517456"
+      +"project_longitude": "81.77870209999992"
+      +"project_zoom": 11.0
+      +"created_by": 61
+      +"updated_by": 61
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-28 03:54:04"
+      +"updated_at": "2016-08-09 05:52:21"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    89 => {#6979
+      +"id": 105
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 105
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "29.2105258"
+      +"project_longitude": "81.21883550000007"
+      +"project_zoom": 11.0
+      +"created_by": 71
+      +"updated_by": 71
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-28 07:01:51"
+      +"updated_at": "2016-08-12 06:02:07"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    90 => {#6980
+      +"id": 106
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 105
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "29.2105258"
+      +"project_longitude": "81.21883550000007"
+      +"project_zoom": 11.0
+      +"created_by": 71
+      +"updated_by": 71
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-28 07:02:40"
+      +"updated_at": "2016-08-12 06:02:05"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    91 => {#6981
+      +"id": 107
+      +"project_url": "p1"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 103
+      +"project_class": ""
+      +"project_ref_no": ""
+      +"project_link_code": ""
+      +"project_black_tapped": 0.0
+      +"project_gravel": 0.0
+      +"project_earthen": 0.0
+      +"project_under_construction": 0.0
+      +"project_plan": 0.0
+      +"project_latitude": "28.9872803"
+      +"project_longitude": "80.16518539999993"
+      +"project_zoom": 11.0
+      +"created_by": 65
+      +"updated_by": 65
+      +"is_active": "0"
+      +"project_status": null
+      +"is_deleted": "1"
+      +"created_at": "2016-04-28 10:40:21"
+      +"updated_at": "2016-08-09 06:02:44"
+      +"google_map_embed": null
+      +"google_maps_location": null
+    }
+    92 => {#6982
+      +"id": 108
+      +"project_url": "p2"
+      +"project_meta_tags": ""
+      +"project_meta_description": ""
+      +"project_attachment": null
+      +"office_id": 103
+      +"project_class": ""
+      +"project_ref_no": ""
+       …18
+    }
+    93 => {#6983 …26}
+    94 => {#6984 …26}
+    95 => {#6985 …26}
+    96 => {#6986 …26}
+    97 => {#6987 …26}
+    98 => {#6988 …26}
+    99 => {#6989 …26}
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
+===== OFFICE PARENT RELATIONSHIPS =====
+Illuminate\Support\Collection^ {#7023
+  #items: array:4 [
+    0 => {#7019
+      +"id": 74
+      +"parent_id": 162
       +"office_subdomain": "ilam"
-      +"office_type": "3"
       +"office_name": "Road Division, Ilam"
     }
-    4 => {#6998
-      +"id": 75
-      +"office_subdomain": "damak"
-      +"office_type": "3"
-      +"office_name": "Road Division, Damak"
-    }
-    5 => {#6997
-      +"id": 76
-      +"office_subdomain": "biratnagar"
-      +"office_type": "3"
-      +"office_name": "Road Division, Biratnagar"
-    }
-    6 => {#6996
-      +"id": 77
-      +"office_subdomain": "dhankuta"
-      +"office_type": "3"
-      +"office_name": "Road Division, Dhankuta"
-    }
-    7 => {#6995
-      +"id": 78
-      +"office_subdomain": "lahan"
-      +"office_type": "3"
-      +"office_name": "Road Division, Lahan"
-    }
-    8 => {#6994
-      +"id": 79
-      +"office_subdomain": "tumlingtar"
-      +"office_type": "3"
-      +"office_name": "Road Division, Tumlingtar"
-    }
-    9 => {#6993
-      +"id": 80
-      +"office_subdomain": "Janakpur"
-      +"office_type": "3"
-      +"office_name": "Road Division, Janakpur"
-    }
-    10 => {#6992
-      +"id": 81
-      +"office_subdomain": "chandranigahapur"
-      +"office_type": "3"
-      +"office_name": "Road Division Chandranigahapur"
-    }
-    11 => {#6991
-      +"id": 83
-      +"office_subdomain": "bharatpur"
-      +"office_type": "3"
-      +"office_name": "Road Division, Bharatpur"
-    }
-    12 => {#6990
-      +"id": 84
-      +"office_subdomain": "charikot"
-      +"office_type": "3"
-      +"office_name": "Road Division, Charikot"
-    }
-    13 => {#6989
-      +"id": 85
-      +"office_subdomain": "khurkot"
-      +"office_type": "3"
-      +"office_name": "Road Division, Khalte"
-    }
-    14 => {#6988
-      +"id": 86
-      +"office_subdomain": "kathmandu"
-      +"office_type": "3"
-      +"office_name": "Road Division, Kathmandu"
-    }
-    15 => {#6987
-      +"id": 88
-      +"office_subdomain": "lalitpur"
-      +"office_type": "3"
-      +"office_name": "Road Division, Lalitpur"
-    }
-    16 => {#6986
-      +"id": 89
-      +"office_subdomain": "bhaktapur"
-      +"office_type": "3"
-      +"office_name": "Road Division Bhaktapur"
-    }
-    17 => {#6985
-      +"id": 90
-      +"office_subdomain": "nuwakot"
-      +"office_type": "3"
-      +"office_name": "Road Division, Nuwakot"
-    }
-    18 => {#6984
-      +"id": 91
-      +"office_subdomain": "damauli"
-      +"office_type": "3"
-      +"office_name": "Road Division, Damauli"
-    }
-    19 => {#6983
-      +"id": 92
-      +"office_subdomain": "pokhara"
-      +"office_type": "3"
-      +"office_name": "Road Division, Pokhara"
-    }
-    20 => {#6982
-      +"id": 93
-      +"office_subdomain": "baglung"
-      +"office_type": "3"
-      +"office_name": "Road Division, Baglung"
-    }
-    21 => {#6981
-      +"id": 94
-      +"office_subdomain": "palpa"
-      +"office_type": "3"
-      +"office_name": "Road Division, Palpa"
-    }
-    22 => {#6980
-      +"id": 95
-      +"office_subdomain": "butwal"
-      +"office_type": "3"
-      +"office_name": "Road Division, Butwal"
-    }
-    23 => {#6979
-      +"id": 96
-      +"office_subdomain": "shivapur"
-      +"office_type": "3"
-      +"office_name": "Road Division, Shivapur"
-    }
-    24 => {#6978
-      +"id": 97
-      +"office_subdomain": "pyuthan"
-      +"office_type": "3"
-      +"office_name": "Road Division, Pyuthan"
-    }
-    25 => {#6977
-      +"id": 98
-      +"office_subdomain": "dang"
-      +"office_type": "3"
-      +"office_name": "Road Division, Dang"
-    }
-    26 => {#6976
-      +"id": 99
-      +"office_subdomain": "nepalgunj"
-      +"office_type": "3"
-      +"office_name": "Road Division, Nepalgunj"
-    }
-    27 => {#6975
-      +"id": 100
-      +"office_subdomain": "surkhet"
-      +"office_type": "3"
-      +"office_name": "Road Division, Surkhet"
-    }
-    28 => {#6974
+    1 => {#7022
       +"id": 101
+      +"parent_id": 162
       +"office_subdomain": "jumla"
-      +"office_type": "3"
       +"office_name": "Road Division Jumla"
     }
-    29 => {#6973
-      +"id": 102
-      +"office_subdomain": "chaurjahari"
-      +"office_type": "3"
-      +"office_name": "Road Division Chaurjahari"
-    }
-    30 => {#6972
-      +"id": 103
-      +"office_subdomain": "mahendranagar"
-      +"office_type": "3"
-      +"office_name": "Road Division, Mahendranagar"
-    }
-    31 => {#6971
-      +"id": 104
-      +"office_subdomain": "doti"
-      +"office_type": "3"
-      +"office_name": "Road Division, Doti"
-    }
-    32 => {#6970
-      +"id": 105
-      +"office_subdomain": "sanphebagar"
-      +"office_type": "3"
-      +"office_name": "Road Division, Sanphebagar"
-    }
-    33 => {#6969
+    2 => {#7021
       +"id": 106
+      +"parent_id": 162
       +"office_subdomain": "baitadi"
-      +"office_type": "3"
       +"office_name": "Road Division, Baitadi"
     }
-    34 => {#6968
-      +"id": 113
-      +"office_subdomain": "hed-itahari"
-      +"office_type": "4"
-      +"office_name": "Heavy Equipment Division, Itahari"
-    }
-    35 => {#6967
-      +"id": 114
-      +"office_subdomain": "hed-hetauda"
-      +"office_type": "4"
-      +"office_name": "Heavy Equipment Division, Hetauda"
-    }
-    36 => {#6966
-      +"id": 115
-      +"office_subdomain": "hed-kathmandu"
-      +"office_type": "4"
-      +"office_name": "Heavy Equipment Division, Kathmandu"
-    }
-    37 => {#6965
-      +"id": 116
-      +"office_subdomain": "hed-pokhara"
-      +"office_type": "4"
-      +"office_name": "Heavy Equipment Division, Pokhara"
-    }
-    38 => {#6964
-      +"id": 117
-      +"office_subdomain": "hed-butwal"
-      +"office_type": "4"
-      +"office_name": "Heavy Equipment Division, Butwal"
-    }
-    39 => {#6963
-      +"id": 118
-      +"office_subdomain": "hed-nepalgunj"
-      +"office_type": "4"
-      +"office_name": "Heavy Equipment Division, Nepalgunj"
-    }
-    40 => {#6962
-      +"id": 119
-      +"office_subdomain": "hed-godawari"
-      +"office_type": "4"
-      +"office_name": "Heavy Equipment Division, Godawari"
-    }
-    41 => {#6961
-      +"id": 120
-      +"office_subdomain": "mo-phidim"
-      +"office_type": "5"
-      +"office_name": "Mechanical Office, Phidim"
-    }
-    42 => {#6960
-      +"id": 122
-      +"office_subdomain": "mo-lahan"
-      +"office_type": "5"
-      +"office_name": "Mechanical Office, Lahan"
-    }
-    43 => {#6959
-      +"id": 125
-      +"office_subdomain": "mo-nuwakot"
-      +"office_type": "5"
-      +"office_name": "Mechanical Office, Nuwakot"
-    }
-    44 => {#6958
-      +"id": 126
-      +"office_subdomain": "mo-dumre"
-      +"office_type": "5"
-      +"office_name": "Mechanical Office, Dumre"
-    }
-    45 => {#6957
-      +"id": 127
-      +"office_subdomain": "mo-dang"
-      +"office_type": "5"
-      +"office_name": "Mechanical Office, Dang"
-    }
-    46 => {#6956
-      +"id": 129
-      +"office_subdomain": "mtc"
-      +"office_type": "5"
-      +"office_name": "Mechanical Training Center, Lalitpur"
-    }
-    47 => {#6955
-      +"id": 130
-      +"office_subdomain": "mo-budar"
-      +"office_type": "5"
-      +"office_name": "Mechanical Office, Budar"
-    }
-    48 => {#6954
-      +"id": 131
-      +"office_subdomain": "harkapur"
-      +"office_type": "3"
-      +"office_name": "Road Division Harkapur"
-    }
-    49 => {#7016
-      +"id": 134
-      +"office_subdomain": "nshpd"
-      +"office_type": "6,7"
-      +"office_name": "North-South/Trade Route Improvement Project Directorate"
-    }
-    50 => {#7017
-      +"id": 136
-      +"office_subdomain": "pdadb"
-      +"office_type": "6"
-      +"office_name": "Project Directorate (ADB)"
-    }
-    51 => {#6855
-      +"id": 137
-      +"office_subdomain": "ppp"
-      +"office_type": "2,6"
-      +"office_name": "Puspalal (Mid-Hill)Highway Eastern Section"
-    }
-    52 => {#7018
-      +"id": 138
-      +"office_subdomain": "pmhpd"
-      +"office_type": "2,6"
-      +"office_name": "Pushpalal (Mid-Hill ) Highway Project Directorate"
-    }
-    53 => {#7019
-      +"id": 139
-      +"office_subdomain": "phpd"
-      +"office_type": "6"
-      +"office_name": "Postal Higway Directorate"
-    }
-    54 => {#7020
-      +"id": 140
-      +"office_subdomain": "dtrp"
-      +"office_type": "3"
-      +"office_name": "Mahakali Corridor Road  (Brahmadev-Jhulaghat-Darchula-Tinkar)Road Project"
-    }
-    55 => {#7021
-      +"id": 142
-      +"office_subdomain": "nmrp"
-      +"office_type": "6"
-      +"office_name": "Nagdhunga-Muglin Road Project (Western Section)"
-    }
-    56 => {#7022
-      +"id": 145
-      +"office_subdomain": "bs-dang"
-      +"office_type": "2,6"
-      +"office_name": "Bridge Sector, Nepalgunj"
-    }
-    57 => {#7023
-      +"id": 147
-      +"office_subdomain": "qrdc"
-      +"office_type": "2,6"
-      +"office_name": "Quality Research & Development Centre"
-    }
-    58 => {#7024
-      +"id": 151
-      +"office_subdomain": "pmhpp"
-      +"office_type": "2"
-      +"office_name": "Pushpalal (Mid-Hill) Highway Project Office, Panchthar"
-    }
-    59 => {#7025
-      +"id": 152
-      +"office_subdomain": "krrp"
-      +"office_type": "2"
-      +"office_name": "Kathmandu Ring Road Improvement Project"
-    }
-    60 => {#7026
-      +"id": 154
-      +"office_subdomain": "rbidroadp"
-      +"office_type": "6"
-      +"office_name": "Rani Biratnagar Itahari Dharan Road Project"
-    }
-    61 => {#7027
-      +"id": 156
-      +"office_subdomain": "admin"
-      +"office_type": ""
-      +"office_name": "Department of Roads Contents 1"
-    }
-    62 => {#7028
-      +"id": 159
-      +"office_subdomain": "pmeu1"
-      +"office_type": "2"
-      +"office_name": "Planning, Monitoring & Evaluation Unit (PMEU), DOR"
-    }
-    63 => {#7029
-      +"id": 163
-      +"office_subdomain": "TRIPD"
-      +"office_type": "6"
-      +"office_name": "Trade Route Improvements Project Directorate"
-    }
-    64 => {#7030
-      +"id": 164
-      +"office_subdomain": "ridpd"
-      +"office_type": "6"
-      +"office_name": "Road Improvement and Development Project Directorate"
-    }
-    65 => {#7031
-      +"id": 165
-      +"office_subdomain": "mabhpd"
-      +"office_type": "6"
-      +"office_name": "Madan Bhandari Highway Project Directorate"
-    }
-    66 => {#7032
-      +"id": 170
-      +"office_subdomain": "dorfcb"
-      +"office_type": "3"
-      +"office_name": "Development Cooperation Implementation Division"
-    }
-    67 => {#7033
-      +"id": 173
-      +"office_subdomain": "mbhpod"
-      +"office_type": "2"
-      +"office_name": "Madan Bhandari Highway Project Office, Damak"
-    }
-    68 => {#7034
-      +"id": 174
-      +"office_subdomain": "pmhpod"
-      +"office_type": "2"
-      +"office_name": "Pushpalal (Mid-Hill) Highway Project Office, Dailekh"
-    }
-    69 => {#7035
-      +"id": 175
-      +"office_subdomain": "pmhpr"
-      +"office_type": "2"
-      +"office_name": "Pushpalal (Mid-Hill) Highway Project Office, Ramechhap"
-    }
-    70 => {#7036
-      +"id": 176
-      +"office_subdomain": "phpobirgunj"
-      +"office_type": "2"
-      +"office_name": "Postal Highway Directorate, Project Office, Birgunj"
-    }
-    71 => {#7037
-      +"id": 177
-      +"office_subdomain": "mprpwestern"
-      +"office_type": "2"
-      +"office_name": "Muglin-Pokhara Road Project (Western Section)"
-    }
-    72 => {#7038
+    3 => {#7017
       +"id": 178
+      +"parent_id": 162
       +"office_subdomain": "bs-kathmandu"
-      +"office_type": "2"
       +"office_name": "Bridge Sector Kathmandu"
-    }
-    73 => {#7039
-      +"id": 179
-      +"office_subdomain": "pmhp-gorkha"
-      +"office_type": "2"
-      +"office_name": "Pushpalal (Mid-Hill) Highway Project Office, Gorkha"
-    }
-    74 => {#7040
-      +"id": 180
-      +"office_subdomain": "smrp-rolpa"
-      +"office_type": "2"
-      +"office_name": "Shahidmarga Road Project Office, Liwang, Rolpa"
-    }
-    75 => {#7041
-      +"id": 181
-      +"office_subdomain": "khutiyadipayal"
-      +"office_type": "2"
-      +"office_name": "Dhangadhi-Khutiya-Dipayal-Uraibhanjyang Road Project"
-    }
-    76 => {#7042
-      +"id": 182
-      +"office_subdomain": "mbhpogulmi"
-      +"office_type": "7"
-      +"office_name": "Madan Bhandari Highway Project Office Tamghas"
-    }
-    77 => {#7043
-      +"id": 183
-      +"office_subdomain": "phpokapilvastu"
-      +"office_type": "6"
-      +"office_name": "Postal Highway Directorate, Project Office, Kapilvastu"
-    }
-    78 => {#7044
-      +"id": 185
-      +"office_subdomain": "mbpom"
-      +"office_type": ""
-      +"office_name": "Mahakali Bridge Project"
-    }
-    79 => {#7045
-      +"id": 187
-      +"office_subdomain": "raptihighway"
-      +"office_type": "2"
-      +"office_name": "Rapti Highway Road Project"
-    }
-    80 => {#7046
-      +"id": 188
-      +"office_subdomain": "pkhsrp"
-      +"office_type": "2"
-      +"office_name": "Panthdihi-Katahare-Harmi-Sahiltar Road Project, Gorkha"
-    }
-    81 => {#7047
-      +"id": 190
-      +"office_subdomain": "bs-pokhara"
-      +"office_type": "2"
-      +"office_name": "Bridge Sector, Pokhara"
-    }
-    82 => {#7048
-      +"id": 191
-      +"office_subdomain": "nsrp"
-      +"office_type": "2"
-      +"office_name": "North-South (Mulghat-Dobhan-Olangchunggola) Road Project Office, Taplejung"
-    }
-    83 => {#7049
-      +"id": 192
-      +"office_subdomain": "mbhpoga"
-      +"office_type": "2"
-      +"office_name": "Madan Bhandari Highway Project Office, Gaighat"
-    }
-    84 => {#7050
-      +"id": 193
-      +"office_subdomain": "hed-janakpur"
-      +"office_type": "4"
-      +"office_name": "Heavy Equipment Division, Janakpur"
-    }
-    85 => {#7051
-      +"id": 194
-      +"office_subdomain": "nbrp-east"
-      +"office_type": ""
-      +"office_name": "Narayanghat-Butwal Road Project (Eastern-Section)"
-    }
-    86 => {#7052
-      +"id": 195
-      +"office_subdomain": "gdrp"
-      +"office_type": "2"
-      +"office_name": "Sagarmatha Lokmarg (Gaighat Diktel) Road Project"
-    }
-    87 => {#7053
-      +"id": 196
-      +"office_subdomain": "gtmsrrp"
-      +"office_type": "2"
-      +"office_name": "Galchhi Trishuli Mailung Syaphrubesshi Rasuwagadhi Road Project"
-    }
-    88 => {#7054
-      +"id": 197
-      +"office_subdomain": "srrps"
-      +"office_type": "2"
-      +"office_name": "Seti Highway (South Section) Tikapur-Lode-Chainpur Road Project"
-    }
-    89 => {#7055
-      +"id": 226
-      +"office_subdomain": "bs-surkhet"
-      +"office_type": "2"
-      +"office_name": "Bridge Sector, Surkhet"
-    }
-    90 => {#7056
-      +"id": 227
-      +"office_subdomain": "sdsbrp"
-      +"office_type": ""
-      +"office_name": "Suryabinayak-Dhulikhel Road Project"
-    }
-    91 => {#7057
-      +"id": 229
-      +"office_subdomain": "mkgrp"
-      +"office_type": "6"
-      +"office_name": "Mirchaiya-Katari-Ghurmi Road Project"
-    }
-    92 => {#7058
-      +"id": 232
-      +"office_subdomain": "gorkharoad"
-      +"office_type": "6"
-      +"office_name": "Gorkha Road Project, Gorkha"
-    }
-    93 => {#7059
-      +"id": 233
-      +"office_subdomain": "srrpn"
-      +"office_type": "2"
-      +"office_name": "Seti Highway (North Section) Chainpur-Taklakot Road Project"
-    }
-    94 => {#7060
-      +"id": 234
-      +"office_subdomain": "maintb"
-      +"office_type": ""
-      +"office_name": "Maintenance Branch, Department of Roads"
-    }
-    95 => {#7061
-      +"id": 235
-      +"office_subdomain": "nmrp-east"
-      +"office_type": ""
-      +"office_name": "Nagdhunga-Mugling Road Project (Eastern Section)"
-    }
-    96 => {#7062
-      +"id": 238
-      +"office_subdomain": "kdprp"
-      +"office_type": ""
-      +"office_name": "Kamala-Dhalkebar-Pathalaiya Road Project (Eastern Section)"
-    }
-    97 => {#7063
-      +"id": 242
-      +"office_subdomain": "phpodhangadhi"
-      +"office_type": ""
-      +"office_name": "Postal Highway Directorate, Project Office, Dhangadhi"
-    }
-    98 => {#7064
-      +"id": 243
-      +"office_subdomain": "phpojanakpur"
-      +"office_type": "2"
-      +"office_name": "Postal Highway Directorate, Project Office, Janakpur"
-    }
-    99 => {#7065
-      +"id": 244
-      +"office_subdomain": "bridgebranch"
-      +"office_type": ""
-      +"office_name": "Bridge Branch, Department of Roads"
-    }
-    100 => {#7066
-      +"id": 245
-      +"office_subdomain": "bps1"
-      +"office_type": "2"
-      +"office_name": "Bridge Sector, Dharan"
-    }
-    101 => {#7067
-      +"id": 246
-      +"office_subdomain": "mechb"
-      +"office_type": "2"
-      +"office_name": "Mechanical Branch"
-    }
-    102 => {#7068
-      +"id": 247
-      +"office_subdomain": "mo-mulkot"
-      +"office_type": "5"
-      +"office_name": "Mechanical Office, Mulkot"
-    }
-    103 => {#7069
-      +"id": 248
-      +"office_subdomain": "mo-jumla"
-      +"office_type": "5"
-      +"office_name": "Mechanical Office, Jumla"
-    }
-    104 => {#7070
-      +"id": 249
-      +"office_subdomain": "frsmo-kathmandu"
-      +"office_type": "2"
-      +"office_name": "Federal Road Supervision and Monitoring Office, Kathmandu"
-    }
-    105 => {#7071
-      +"id": 250
-      +"office_subdomain": "frsmo-pokhara"
-      +"office_type": ""
-      +"office_name": "Federal Road Supervision and Monitoring Office, Pokhara"
-    }
-    106 => {#7072
-      +"id": 251
-      +"office_subdomain": "hetauda"
-      +"office_type": ""
-      +"office_name": "Road Division, Hetauda"
-    }
-    107 => {#7073
-      +"id": 252
-      +"office_subdomain": "mbhpohtd"
-      +"office_type": ""
-      +"office_name": "Madan Bhandari Highway Project Office, Hetauda"
-    }
-    108 => {#7074
-      +"id": 253
-      +"office_subdomain": "rtrep"
-      +"office_type": ""
-      +"office_name": "Regional Trade Route Expansion Project"
-    }
-    109 => {#7075
-      +"id": 254
-      +"office_subdomain": "ntcp"
-      +"office_type": ""
-      +"office_name": "Nagdhunga Tunnel Construction Project"
-    }
-    110 => {#7076
-      +"id": 255
-      +"office_subdomain": "gcrp"
-      +"office_type": ""
-      +"office_name": "Gaur-Chandrapur Road Project"
-    }
-    111 => {#7077
-      +"id": 256
-      +"office_subdomain": "ridp-ltj"
-      +"office_type": ""
-      +"office_name": "Road Improvement and Development Project Office, Ramechhap"
-    }
-    112 => {#7078
-      +"id": 257
-      +"office_subdomain": "bnsbt"
-      +"office_type": ""
-      +"office_name": "Road Improvement and Development Project Office, Kathmandu"
-    }
-    113 => {#7079
-      +"id": 258
-      +"office_subdomain": "brrp"
-      +"office_type": ""
-      +"office_name": "Road Improvement and Development Project Office, Panchthar"
-    }
-    114 => {#7080
-      +"id": 260
-      +"office_subdomain": "bbbcklgt"
-      +"office_type": ""
-      +"office_name": "Road Improvement and Development Project Office, Dang"
-    }
-    115 => {#7081
-      +"id": 261
-      +"office_subdomain": "sbdp"
-      +"office_type": "6,7"
-      +"office_name": "Road Improvement and Development Project Office, Kailali"
-    }
-    116 => {#7082
-      +"id": 262
-      +"office_subdomain": "phpoitahari"
-      +"office_type": ""
-      +"office_name": "Postal Highway Directorate, Project Office, Itahari"
-    }
-    117 => {#7083
-      +"id": 263
-      +"office_subdomain": "nbrp-west"
-      +"office_type": ""
-      +"office_name": "Narayanghat-ButwalRoad Project (Western-Section)"
-    }
-    118 => {#7084
-      +"id": 264
-      +"office_subdomain": "kkrp-east"
-      +"office_type": "7"
-      +"office_name": "Kanchanpur-Kamala Road Project (Eastern Section)"
-    }
-    119 => {#7085
-      +"id": 265
-      +"office_subdomain": "kkrp-west"
-      +"office_type": ""
-      +"office_name": "Kanchanpur-Kamala Road Project (Western Section)"
-    }
-    120 => {#7086
-      +"id": 267
-      +"office_subdomain": "mprpeastern"
-      +"office_type": ""
-      +"office_name": "Muglin-Pokhara Road Project (Eastern Section)"
-    }
-    121 => {#7087
-      +"id": 268
-      +"office_subdomain": "mbhpos"
-      +"office_type": "6"
-      +"office_name": "Madan Bhandari Highway Project Office, Surkhet"
-    }
-    122 => {#7088
-      +"id": 269
-      +"office_subdomain": "pmhpop"
-      +"office_type": ""
-      +"office_name": "Pushpalal (Mid-Hill ) Highway Project Office, Parbat"
-    }
-    123 => {#7089
-      +"id": 270
-      +"office_subdomain": "tamorcorridor"
-      +"office_type": ""
-      +"office_name": "Tamor Corridor (Chatara-Mulghat-Subhangkhola) RP"
-    }
-    124 => {#7090
-      +"id": 271
-      +"office_subdomain": "tcrp-sdo"
-      +"office_type": ""
-      +"office_name": "Tamor Corridor (Subhangkhola-Dobhan-Olangchunggola) Road Project"
-    }
-    125 => {#7091
-      +"id": 272
-      +"office_subdomain": "snkrp"
-      +"office_type": "6"
-      +"office_name": "North-South (Koshi) Road Project"
-    }
-    126 => {#7092
-      +"id": 273
-      +"office_subdomain": "kcrp-bjk"
-      +"office_type": ""
-      +"office_name": "Kaligandaki Corridor (Beni-Jomsom-Korala) Road Project"
-    }
-    127 => {#7093
-      +"id": 274
-      +"office_subdomain": "kgcrp"
-      +"office_type": ""
-      +"office_name": "Kaligandaki Corridor (Gaindakot-Ramdi-Maldhunga) RP"
-    }
-    128 => {#7094
-      +"id": 275
-      +"office_subdomain": "bcrp"
-      +"office_type": ""
-      +"office_name": "Bheri Corridor (Jajarkot-Dunai-Marim-Tinje Dho) Road Project"
-    }
-    129 => {#7095
-      +"id": 276
-      +"office_subdomain": "kcrp-hs"
-      +"office_type": ""
-      +"office_name": "Karnali Corridor North Section (Hilsa-Simikot Road Project)"
-    }
-    130 => {#7096
-      +"id": 277
-      +"office_subdomain": "birgunj6lane"
-      +"office_type": ""
-      +"office_name": "Birgunj-Pathalaiya Road Expansion Project"
-    }
-    131 => {#7097
-      +"id": 278
-      +"office_subdomain": "bgcrp"
-      +"office_type": ""
-      +"office_name": "Butwal-Gorusinge-Chandrauta Road Project"
-    }
-    132 => {#7098
-      +"id": 279
-      +"office_subdomain": "smrp"
-      +"office_type": ""
-      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
-    }
-    133 => {#7099
-      +"id": 280
-      +"office_subdomain": "ssdrp"
-      +"office_type": ""
-      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
-    }
-    134 => {#7100
-      +"id": 281
-      +"office_subdomain": "klrp"
-      +"office_type": "6"
-      +"office_name": "Kanti Highway Road Project"
-    }
-    135 => {#7101
-      +"id": 282
-      +"office_subdomain": "gnrp"
-      +"office_type": ""
-      +"office_name": "Nagma-Gamgadhi-Nakchalagna Road Project"
-    }
-    136 => {#7102
-      +"id": 283
-      +"office_subdomain": "dbcrp"
-      +"office_type": ""
-      +"office_name": "Dumre-Besishahar-Chame Road Project"
-    }
-    137 => {#7103
-      +"id": 285
-      +"office_subdomain": "hmis-ict"
-      +"office_type": ""
-      +"office_name": "HMIS-ICT Unit, Planning & Monitoring Branch, DOR"
-    }
-    138 => {#7104
-      +"id": 286
-      +"office_subdomain": "kvlrp"
-      +"office_type": ""
-      +"office_name": "Kankadbhitta-Laukahi Road Project"
-    }
-    139 => {#7105
-      +"id": 287
-      +"office_subdomain": "kcrp-south"
-      +"office_type": ""
-      +"office_name": "Karnali Corridor South Sector (Khulalu-Sallisalla) Road Project"
-    }
-    140 => {#7106
-      +"id": 288
-      +"office_subdomain": "sbtp"
-      +"office_type": "6"
-      +"office_name": "Siddababa Tunnel Project"
-    }
-    141 => {#7107
-      +"id": 289
-      +"office_subdomain": "kblrp-east"
-      +"office_type": ""
-      +"office_name": "Kakarbhitta-Laukahi Road Project (Eastern Section)"
-    }
-    142 => {#7108
-      +"id": 290
-      +"office_subdomain": "klrp-west"
-      +"office_type": ""
-      +"office_name": "Kakarbhitta-Laukahi Road Project (Western Section)"
-    }
-    143 => {#7109
-      +"id": 291
-      +"office_subdomain": "phponpj"
-      +"office_type": "2"
-      +"office_name": "Postal Highway Directorate, Project Office, Nepalgunj"
-    }
-    144 => {#7110
-      +"id": 292
-      +"office_subdomain": "pmb"
-      +"office_type": "3"
-      +"office_name": "Planning and Monitoring Branch, Department of Roads"
-    }
-    145 => {#7111
-      +"id": 293
-      +"office_subdomain": "bs-dhi"
-      +"office_type": "2"
-      +"office_name": "Bridge Sector, Dhangadhi"
-    }
-    146 => {#7112
-      +"id": 295
-      +"office_subdomain": "kdpwest"
-      +"office_type": "2"
-      +"office_name": "Kamala-Dhalkebar-Pathalaiya Road Project (Western Section)"
-    }
-    147 => {#7113
-      +"id": 296
-      +"office_subdomain": "Jaspur Pyuthan"
-      +"office_type": "3"
-      +"office_name": "Road Division, Pyuthan"
-    }
-    148 => {#7114
-      +"id": 297
-      +"office_subdomain": "kiip"
-      +"office_type": ""
-      +"office_name": "Koteshwor Intersection Improvement Project"
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
-doradmin@dorweb:/var/www/dor$
+===== CONTACT DIRECTORY TYPE TABLES =====
+array:11 [
+  0 => {#6951
+    +"Field": "id"
+    +"Type": "bigint(20) unsigned"
+    +"Null": "NO"
+    +"Key": "PRI"
+    +"Default": null
+    +"Extra": "auto_increment"
+  }
+  1 => {#6949
+    +"Field": "type_code"
+    +"Type": "varchar(50)"
+    +"Null": "NO"
+    +"Key": "UNI"
+    +"Default": null
+    +"Extra": ""
+  }
+  2 => {#6948
+    +"Field": "type_name_ne"
+    +"Type": "varchar(255)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  3 => {#6947
+    +"Field": "type_name_en"
+    +"Type": "varchar(255)"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  4 => {#6946
+    +"Field": "description"
+    +"Type": "text"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  5 => {#6945
+    +"Field": "is_active"
+    +"Type": "tinyint(1)"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": "1"
+    +"Extra": ""
+  }
+  6 => {#6944
+    +"Field": "sort_order"
+    +"Type": "int(10) unsigned"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": "0"
+    +"Extra": ""
+  }
+  7 => {#6943
+    +"Field": "created_by"
+    +"Type": "bigint(20) unsigned"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  8 => {#6942
+    +"Field": "updated_by"
+    +"Type": "bigint(20) unsigned"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  9 => {#6941
+    +"Field": "created_at"
+    +"Type": "timestamp"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  10 => {#6940
+    +"Field": "updated_at"
+    +"Type": "timestamp"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
+array:7 [
+  0 => {#6942
+    +"Field": "id"
+    +"Type": "bigint(20) unsigned"
+    +"Null": "NO"
+    +"Key": "PRI"
+    +"Default": null
+    +"Extra": "auto_increment"
+  }
+  1 => {#6943
+    +"Field": "office_id"
+    +"Type": "bigint(20) unsigned"
+    +"Null": "NO"
+    +"Key": "MUL"
+    +"Default": null
+    +"Extra": ""
+  }
+  2 => {#6944
+    +"Field": "office_type_id"
+    +"Type": "bigint(20) unsigned"
+    +"Null": "NO"
+    +"Key": "MUL"
+    +"Default": null
+    +"Extra": ""
+  }
+  3 => {#6945
+    +"Field": "is_active"
+    +"Type": "tinyint(1)"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": "1"
+    +"Extra": ""
+  }
+  4 => {#6946
+    +"Field": "created_by"
+    +"Type": "bigint(20) unsigned"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  5 => {#6947
+    +"Field": "created_at"
+    +"Type": "timestamp"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  6 => {#6948
+    +"Field": "updated_at"
+    +"Type": "timestamp"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:2
+Illuminate\Support\Collection^ {#6947
+  #items: array:6 [
+    0 => {#6943
+      +"id": 1
+      +"type_code": "regional"
+      +"type_name_ne": "क्षेत्रीय कार्यालय"
+      +"type_name_en": "Regional Office"
+      +"description": null
+      +"is_active": 1
+      +"sort_order": 1
+      +"created_by": null
+      +"updated_by": null
+      +"created_at": "2026-12-05 17:54:00"
+      +"updated_at": "2026-12-05 17:54:00"
+    }
+    1 => {#6944
+      +"id": 2
+      +"type_code": "division"
+      +"type_name_ne": "डिभिजन कार्यालय"
+      +"type_name_en": "Division Office"
+      +"description": null
+      +"is_active": 1
+      +"sort_order": 2
+      +"created_by": null
+      +"updated_by": null
+      +"created_at": "2026-12-05 17:54:00"
+      +"updated_at": "2026-12-05 17:54:00"
+    }
+    2 => {#6942
+      +"id": 3
+      +"type_code": "heavy_equipment_division"
+      +"type_name_ne": "हेभी इक्विपमेन्ट डिभिजन"
+      +"type_name_en": "Heavy Equipment Division"
+      +"description": null
+      +"is_active": 1
+      +"sort_order": 3
+      +"created_by": null
+      +"updated_by": null
+      +"created_at": "2026-12-05 17:54:00"
+      +"updated_at": "2026-12-05 17:54:00"
+    }
+    3 => {#6941
+      +"id": 4
+      +"type_code": "mechanical"
+      +"type_name_ne": "यान्त्रिक कार्यालय"
+      +"type_name_en": "Mechanical Office"
+      +"description": null
+      +"is_active": 1
+      +"sort_order": 4
+      +"created_by": null
+      +"updated_by": null
+      +"created_at": "2026-12-05 17:54:00"
+      +"updated_at": "2026-12-05 17:54:00"
+    }
+    4 => {#6932
+      +"id": 5
+      +"type_code": "main_project_office_1"
+      +"type_name_ne": "मुख्य आयोजना कार्यालय १"
+      +"type_name_en": "Main Project Office 1"
+      +"description": null
+      +"is_active": 1
+      +"sort_order": 5
+      +"created_by": null
+      +"updated_by": null
+      +"created_at": "2026-12-05 17:54:00"
+      +"updated_at": "2026-12-05 17:54:00"
+    }
+    5 => {#6931
+      +"id": 6
+      +"type_code": "main_project_office_2"
+      +"type_name_ne": "मुख्य आयोजना कार्यालय २"
+      +"type_name_en": "Main Project Office 2"
+      +"description": null
+      +"is_active": 1
+      +"sort_order": 6
+      +"created_by": null
+      +"updated_by": null
+      +"created_at": "2026-12-05 17:54:00"
+      +"updated_at": "2026-12-05 17:54:00"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
+Illuminate\Support\Collection^ {#6931
+  #items: array:100 [
+    0 => {#6944
+      +"id": 1
+      +"office_id": 1
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    1 => {#6942
+      +"id": 2
+      +"office_id": 1
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    2 => {#6943
+      +"id": 3
+      +"office_id": 2
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    3 => {#6945
+      +"id": 4
+      +"office_id": 2
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    4 => {#6853
+      +"id": 5
+      +"office_id": 3
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    5 => {#6951
+      +"id": 6
+      +"office_id": 4
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    6 => {#6933
+      +"id": 7
+      +"office_id": 5
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    7 => {#6928
+      +"id": 8
+      +"office_id": 6
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    8 => {#6935
+      +"id": 9
+      +"office_id": 7
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    9 => {#6929
+      +"id": 10
+      +"office_id": 8
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    10 => {#6930
+      +"id": 11
+      +"office_id": 9
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    11 => {#6946
+      +"id": 12
+      +"office_id": 10
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    12 => {#6937
+      +"id": 13
+      +"office_id": 11
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    13 => {#6948
+      +"id": 14
+      +"office_id": 12
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    14 => {#6936
+      +"id": 15
+      +"office_id": 13
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    15 => {#6934
+      +"id": 16
+      +"office_id": 14
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    16 => {#6938
+      +"id": 17
+      +"office_id": 15
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    17 => {#6927
+      +"id": 18
+      +"office_id": 16
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    18 => {#6925
+      +"id": 19
+      +"office_id": 17
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    19 => {#6952
+      +"id": 20
+      +"office_id": 18
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    20 => {#6939
+      +"id": 21
+      +"office_id": 19
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    21 => {#6926
+      +"id": 22
+      +"office_id": 20
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    22 => {#6924
+      +"id": 23
+      +"office_id": 21
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    23 => {#6923
+      +"id": 24
+      +"office_id": 22
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    24 => {#6922
+      +"id": 25
+      +"office_id": 23
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    25 => {#6921
+      +"id": 26
+      +"office_id": 24
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    26 => {#6920
+      +"id": 27
+      +"office_id": 25
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    27 => {#6919
+      +"id": 28
+      +"office_id": 26
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    28 => {#6918
+      +"id": 29
+      +"office_id": 27
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    29 => {#6917
+      +"id": 30
+      +"office_id": 28
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    30 => {#6960
+      +"id": 31
+      +"office_id": 29
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    31 => {#6855
+      +"id": 32
+      +"office_id": 30
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    32 => {#6961
+      +"id": 33
+      +"office_id": 31
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    33 => {#6962
+      +"id": 34
+      +"office_id": 32
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    34 => {#6963
+      +"id": 35
+      +"office_id": 33
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    35 => {#6964
+      +"id": 36
+      +"office_id": 34
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    36 => {#6965
+      +"id": 37
+      +"office_id": 35
+      +"office_type_id": 3
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    37 => {#6966
+      +"id": 38
+      +"office_id": 36
+      +"office_type_id": 3
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    38 => {#6967
+      +"id": 39
+      +"office_id": 37
+      +"office_type_id": 3
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    39 => {#6968
+      +"id": 40
+      +"office_id": 38
+      +"office_type_id": 3
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    40 => {#6969
+      +"id": 41
+      +"office_id": 39
+      +"office_type_id": 3
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    41 => {#6970
+      +"id": 42
+      +"office_id": 40
+      +"office_type_id": 3
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    42 => {#6971
+      +"id": 43
+      +"office_id": 41
+      +"office_type_id": 3
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    43 => {#6972
+      +"id": 44
+      +"office_id": 42
+      +"office_type_id": 4
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    44 => {#6973
+      +"id": 45
+      +"office_id": 43
+      +"office_type_id": 4
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    45 => {#6974
+      +"id": 46
+      +"office_id": 44
+      +"office_type_id": 4
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    46 => {#6975
+      +"id": 47
+      +"office_id": 45
+      +"office_type_id": 4
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    47 => {#6976
+      +"id": 48
+      +"office_id": 46
+      +"office_type_id": 4
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    48 => {#6977
+      +"id": 49
+      +"office_id": 47
+      +"office_type_id": 4
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    49 => {#6978
+      +"id": 50
+      +"office_id": 48
+      +"office_type_id": 4
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    50 => {#6979
+      +"id": 51
+      +"office_id": 49
+      +"office_type_id": 4
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    51 => {#6980
+      +"id": 52
+      +"office_id": 50
+      +"office_type_id": 4
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    52 => {#6981
+      +"id": 53
+      +"office_id": 51
+      +"office_type_id": 4
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    53 => {#6982
+      +"id": 54
+      +"office_id": 52
+      +"office_type_id": 4
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    54 => {#6983
+      +"id": 55
+      +"office_id": 53
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    55 => {#6984
+      +"id": 56
+      +"office_id": 54
+      +"office_type_id": 5
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    56 => {#6985
+      +"id": 57
+      +"office_id": 54
+      +"office_type_id": 6
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    57 => {#6986
+      +"id": 58
+      +"office_id": 55
+      +"office_type_id": 5
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    58 => {#6987
+      +"id": 59
+      +"office_id": 56
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    59 => {#6988
+      +"id": 60
+      +"office_id": 56
+      +"office_type_id": 5
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    60 => {#6989
+      +"id": 61
+      +"office_id": 57
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    61 => {#6990
+      +"id": 62
+      +"office_id": 57
+      +"office_type_id": 5
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    62 => {#6991
+      +"id": 63
+      +"office_id": 58
+      +"office_type_id": 5
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    63 => {#6992
+      +"id": 64
+      +"office_id": 59
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    64 => {#6993
+      +"id": 65
+      +"office_id": 60
+      +"office_type_id": 5
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    65 => {#6994
+      +"id": 66
+      +"office_id": 61
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    66 => {#6995
+      +"id": 67
+      +"office_id": 61
+      +"office_type_id": 5
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    67 => {#6996
+      +"id": 68
+      +"office_id": 62
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    68 => {#6997
+      +"id": 69
+      +"office_id": 62
+      +"office_type_id": 5
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    69 => {#6998
+      +"id": 70
+      +"office_id": 63
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    70 => {#6999
+      +"id": 71
+      +"office_id": 64
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    71 => {#7000
+      +"id": 72
+      +"office_id": 65
+      +"office_type_id": 5
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    72 => {#7001
+      +"id": 73
+      +"office_id": 67
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    73 => {#7002
+      +"id": 74
+      +"office_id": 68
+      +"office_type_id": 5
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    74 => {#7003
+      +"id": 75
+      +"office_id": 69
+      +"office_type_id": 5
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    75 => {#7004
+      +"id": 76
+      +"office_id": 70
+      +"office_type_id": 5
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    76 => {#7005
+      +"id": 77
+      +"office_id": 71
+      +"office_type_id": 2
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    77 => {#7006
+      +"id": 78
+      +"office_id": 72
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    78 => {#7007
+      +"id": 79
+      +"office_id": 73
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    79 => {#7008
+      +"id": 80
+      +"office_id": 74
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    80 => {#7009
+      +"id": 81
+      +"office_id": 75
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    81 => {#7010
+      +"id": 82
+      +"office_id": 76
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    82 => {#7011
+      +"id": 83
+      +"office_id": 77
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    83 => {#7012
+      +"id": 84
+      +"office_id": 78
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    84 => {#7013
+      +"id": 85
+      +"office_id": 79
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    85 => {#7014
+      +"id": 86
+      +"office_id": 80
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    86 => {#7015
+      +"id": 87
+      +"office_id": 81
+      +"office_type_id": 6
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    87 => {#7016
+      +"id": 88
+      +"office_id": 82
+      +"office_type_id": 5
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    88 => {#7017
+      +"id": 89
+      +"office_id": 84
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    89 => {#7018
+      +"id": 90
+      +"office_id": 85
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    90 => {#7019
+      +"id": 91
+      +"office_id": 86
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    91 => {#7020
+      +"id": 92
+      +"office_id": 87
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    92 => {#7021
+      +"id": 93
+      +"office_id": 88
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    93 => {#7022
+      +"id": 94
+      +"office_id": 89
+      +"office_type_id": 3
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    94 => {#7023
+      +"id": 95
+      +"office_id": 91
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    95 => {#7024
+      +"id": 96
+      +"office_id": 92
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    96 => {#7025
+      +"id": 97
+      +"office_id": 93
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    97 => {#7026
+      +"id": 98
+      +"office_id": 94
+      +"office_type_id": 1
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    98 => {#7027
+      +"id": 99
+      +"office_id": 96
+      +"office_type_id": 5
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+    99 => {#7028
+      +"id": 100
+      +"office_id": 97
+      +"office_type_id": 5
+      +"is_active": 0
+      +"created_by": null
+      +"created_at": "2026-12-09 19:32:39"
+      +"updated_at": "2026-12-09 19:32:39"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
+doradmin@dorweb:/var/www/dor$ 
