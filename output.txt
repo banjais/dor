@@ -1,1166 +1,1373 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-echo "===== EMAIL REQUEST VIEW ====="
-sed -n '1,260p' resources/views/staff/staffs/emailrequest.blade.php
+echo "===== USERS TABLE COLUMNS ====="
+php artisan tinker --execute="dump(DB::select('SHOW COLUMNS FROM pndc_users'));"
 
-echo "===== HELPER SEND EMAIL FULL CODE ====="
-grep -R -n -A180 "function sendEmail" app
+echo "===== OFFICE TABLE COLUMNS ====="
+php artisan tinker --execute="dump(DB::select('SHOW COLUMNS FROM pndc_office'));"
 
-echo "===== SUPERADMIN SIDEBAR ====="
-sed -n '220,270p' resources/views/layout/admin/sidebar.blade.php
+echo "===== OFFICE 4 AND BRANCH OFFICES ====="
+php artisan tinker --execute="dump(DB::table('office')->whereIn('id',[4,292,234,170,244,246])->get());"
 
-echo "===== ROLE12 SIDEBAR ====="
-sed -n '425,465p' resources/views/layout/admin/sidebar.blade.php
+echo "===== POSSIBLE OFFICE / BRANCH MAPPING TABLES ====="
+php artisan tinker --execute="dump(collect(DB::select('SHOW TABLES'))->map(fn($r)=>(array)$r)->flatten()->filter(fn($t)=>preg_match('/office|branch|unit|hierarchy|contact_directory/i',$t))->values());"
 
-echo "===== EMAIL REQUEST ROUTES ====="
-grep -n -B3 -A8 "email/request" routes/web.php
-===== EMAIL REQUEST VIEW =====
-@extends('layout.admin.masters')
+echo "===== ROLE 12 USERS ====="
+php artisan tinker --execute="dump(DB::table('users')->where('user_type_id',12)->whereNull('deleted_at')->limit(50)->get());"
 
-@section('content')
-<div id="main-content">
-    <div class="container-fluid">
-        <div class="row-fluid">
-            <div class="span12">
-                <h3 class="page-title">Email Request</h3>
-                <ul class="breadcrumb">
-                    <li>
-                        <a href="{{ route('dashboard') }}"><i class="icon-home"></i></a>
-                        <span class="divider">&nbsp;</span>
-                    </li>
-                    <li>Email Request</li>
-                </ul>
-            </div>
-        </div>
-
-        <div class="row-fluid">
-            <div class="span12">
-                <div class="widget">
-                    <div class="widget-title">
-                        <h4><i class="icon-envelope"></i> Primary Office Email Password Request</h4>
-                    </div>
-
-                    <div class="widget-body form">
-                        @include('layout.admin.alert')
-
-                        <div class="alert alert-info">
-                            Select an employee from your office's active primary Employee Master list.
-                            This request is only for the employee's Primary Office Email password.
-                        </div>
-
-                        <form action="{{ route('admin.email.request.store') }}"
-                              method="POST" class="form-horizontal">
-                            @csrf
-
-                            <div class="control-group">
-                                <label class="control-label">Employee *</label>
-                                <div class="controls">
-                                    <select name="employee_master_id" id="employee_master_id"
-                                            class="span6" required>
-                                        <option value="">Select Employee</option>
-                                        @foreach ($employees as $employee)
-                                            <option value="{{ $employee->id }}"
-                                                data-name="{{ $employee->employee_name }}"
-                                                data-employee-id="{{ $employee->employee_id ?: 'Not yet verified' }}"
-                                                data-designation="{{ $employee->designation_name }}"
-                                                {{ old('employee_master_id') == $employee->id ? 'selected' : '' }}>
-                                                {{ $employee->employee_name }}
-                                                @if ($employee->employee_id)
-                                                    ({{ $employee->employee_id }})
-                                                @endif
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    @error('employee_master_id')
-                                        <span class="help-block">{{ $message }}</span>
-                                    @enderror
-                                </div>
-                            </div>
-
-                            <div class="control-group">
-                                <label class="control-label">Employee Details</label>
-                                <div class="controls">
-                                    <p><strong>Name:</strong> <span id="selected_employee_name">-</span></p>
-                                    <p><strong>Official Employee ID:</strong> <span id="selected_employee_id">-</span></p>
-                                    <p><strong>Designation:</strong> <span id="selected_employee_designation">-</span></p>
-                                </div>
-                            </div>
-
-                            <div class="control-group">
-                                <label class="control-label">Request Type</label>
-                                <div class="controls">
-                                    <input type="text" class="span6"
-                                           value="Primary Office Email password only"
-                                           readonly>
-                                </div>
-                            </div>
-
-                            <div class="control-group">
-                                <label class="control-label">Reason *</label>
-                                <div class="controls">
-                                    <textarea name="request_reason" class="span6" rows="5"
-                                              maxlength="10000" required>{{ old('request_reason') }}</textarea>
-                                    @error('request_reason')
-                                        <span class="help-block">{{ $message }}</span>
-                                    @enderror
-                                </div>
-                            </div>
-
-                            <div class="form-actions">
-                                <button type="submit" class="btn btn-primary">
-                                    <i class="icon-ok-sign"></i> Submit Request
-                                </button>
-                                <a href="{{ route('dashboard') }}" class="btn">Cancel</a>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var select = document.getElementById('employee_master_id');
-
-    function updateEmployeeDetails() {
-        var option = select.options[select.selectedIndex];
-
-        document.getElementById('selected_employee_name').textContent =
-            option && option.value ? option.dataset.name : '-';
-
-        document.getElementById('selected_employee_id').textContent =
-            option && option.value ? option.dataset.employeeId : '-';
-
-        document.getElementById('selected_employee_designation').textContent =
-            option && option.value ? option.dataset.designation : '-';
+echo "===== ADMIN DASHBOARD METHOD ====="
+grep -n -A100 -B10 "function getHome" app/Http/Controllers/Admin/LoginController.php
+===== USERS TABLE COLUMNS =====
+array:15 [
+  0 => {#6878
+    +"Field": "id"
+    +"Type": "int(11)"
+    +"Null": "NO"
+    +"Key": "PRI"
+    +"Default": null
+    +"Extra": "auto_increment"
+  }
+  1 => {#6855
+    +"Field": "email_address"
+    +"Type": "varchar(100)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  2 => {#6880
+    +"Field": "office_id"
+    +"Type": "int(11)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  3 => {#6881
+    +"Field": "project_id"
+    +"Type": "int(10)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  4 => {#6882
+    +"Field": "user_type_id"
+    +"Type": "int(11)"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  5 => {#6883
+    +"Field": "username"
+    +"Type": "varchar(100)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  6 => {#6884
+    +"Field": "password"
+    +"Type": "varchar(100)"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  7 => {#6885
+    +"Field": "remember_token"
+    +"Type": "varchar(200)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  8 => {#6886
+    +"Field": "password_changed_on"
+    +"Type": "datetime"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  9 => {#6887
+    +"Field": "created_by"
+    +"Type": "int(11)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  10 => {#6888
+    +"Field": "updated_by"
+    +"Type": "int(11)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  11 => {#6889
+    +"Field": "is_active"
+    +"Type": "enum('0','1')"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": "0"
+    +"Extra": ""
+  }
+  12 => {#6890
+    +"Field": "created_at"
+    +"Type": "datetime"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  13 => {#6891
+    +"Field": "updated_at"
+    +"Type": "datetime"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  14 => {#6892
+    +"Field": "deleted_at"
+    +"Type": "datetime"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
+===== OFFICE TABLE COLUMNS =====
+array:21 [
+  0 => {#6878
+    +"Field": "id"
+    +"Type": "bigint(20) unsigned"
+    +"Null": "NO"
+    +"Key": "PRI"
+    +"Default": null
+    +"Extra": ""
+  }
+  1 => {#6855
+    +"Field": "office_email_address"
+    +"Type": "varchar(200)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  2 => {#6880
+    +"Field": "office_subdomain"
+    +"Type": "varchar(255)"
+    +"Null": "NO"
+    +"Key": "UNI"
+    +"Default": null
+    +"Extra": ""
+  }
+  3 => {#6881
+    +"Field": "is_active"
+    +"Type": "varchar(1)"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": "1"
+    +"Extra": ""
+  }
+  4 => {#6882
+    +"Field": "is_deleted"
+    +"Type": "varchar(1)"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": "0"
+    +"Extra": ""
+  }
+  5 => {#6883
+    +"Field": "office_latitude"
+    +"Type": "varchar(20)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  6 => {#6884
+    +"Field": "office_longitude"
+    +"Type": "varchar(20)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  7 => {#6885
+    +"Field": "office_zoom"
+    +"Type": "float"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  8 => {#6886
+    +"Field": "office_type"
+    +"Type": "varchar(10)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  9 => {#6887
+    +"Field": "parent_id"
+    +"Type": "int(11)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  10 => {#6888
+    +"Field": "order_menu"
+    +"Type": "int(4)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  11 => {#6889
+    +"Field": "office_attachment"
+    +"Type": "varchar(255)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  12 => {#6890
+    +"Field": "created_by"
+    +"Type": "int(11)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  13 => {#6891
+    +"Field": "updated_by"
+    +"Type": "int(11)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  14 => {#6892
+    +"Field": "created_at"
+    +"Type": "datetime"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  15 => {#6893
+    +"Field": "updated_at"
+    +"Type": "datetime"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  16 => {#6894
+    +"Field": "zone_id"
+    +"Type": "int(2)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  17 => {#6895
+    +"Field": "google_map_embed"
+    +"Type": "varchar(2000)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  18 => {#6896
+    +"Field": "office_alternative_email"
+    +"Type": "varchar(254)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  19 => {#6897
+    +"Field": "office_facebook_page"
+    +"Type": "varchar(1000)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  20 => {#6898
+    +"Field": "office_instagram_page"
+    +"Type": "varchar(1000)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
+===== OFFICE 4 AND BRANCH OFFICES =====
+Illuminate\Support\Collection^ {#6909
+  #items: array:6 [
+    0 => {#6911
+      +"id": 4
+      +"office_email_address": "dgdor@dor.gov.np"
+      +"office_subdomain": "home"
+      +"is_active": "1"
+      +"is_deleted": "0"
+      +"office_latitude": ""
+      +"office_longitude": ""
+      +"office_zoom": 12.0
+      +"office_type": "2,3"
+      +"parent_id": 0
+      +"order_menu": 500
+      +"office_attachment": "office_1465122063.jpg"
+      +"created_by": 1
+      +"updated_by": 1
+      +"created_at": "2015-05-05 10:47:58"
+      +"updated_at": "2026-11-21 19:29:00"
+      +"zone_id": 5
+      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1249.1672211842224!2d85.31979194687077!3d27.680878918107968!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39eb19baa7117383%3A0x8c19ff3f4d1f16a0!2sDepartment%20Of%20Roads!5e0!3m2!1sen!2snp!4v1775558946398!5m2!1sen!2snp" width="500" height="520" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>"
+      +"office_alternative_email": "dgdor076@gmail.com"
+      +"office_facebook_page": "https://facebook.com/dgdornpl"
+      +"office_instagram_page": "https://instagram.com/dgdornpl"
     }
-
-    select.addEventListener('change', updateEmployeeDetails);
-    updateEmployeeDetails();
-});
-</script>
-@endsection
-===== HELPER SEND EMAIL FULL CODE =====
-app/Helpers/Helper.php:65:    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null, $mailer = null, $senderEmailOverride = null, $suppressConfiguredCc = false, $bccRecipients = [])
-app/Helpers/Helper.php-66-    {
-app/Helpers/Helper.php-67-        $senderEmail = Configuration::getValueFromName('no_reply_email');
-app/Helpers/Helper.php-68-        $senderName  = Configuration::getValueFromName('from_name');
-app/Helpers/Helper.php-69-
-app/Helpers/Helper.php-70-        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
-app/Helpers/Helper.php-71-        $configuredCc = is_string($cc_str) && trim($cc_str) !== ''
-app/Helpers/Helper.php-72-            ? explode(',', $cc_str)
-app/Helpers/Helper.php-73-            : [];
-app/Helpers/Helper.php-74-
-app/Helpers/Helper.php-75-        // Contact Form can suppress global automatic CC and use visitor CC only.
-app/Helpers/Helper.php-76-        $cc_array = $suppressConfiguredCc
-app/Helpers/Helper.php-77-            ? (is_array($ccBCC) ? $ccBCC : [])
-app/Helpers/Helper.php-78-            : array_merge($configuredCc, is_array($ccBCC) ? $ccBCC : []);
-app/Helpers/Helper.php-79-
-app/Helpers/Helper.php-80-        //see if email sending is in test mode
-app/Helpers/Helper.php-81-        $is_email_test_mode = config('general.email.is_test_mode');
-app/Helpers/Helper.php-82-        if ($is_email_test_mode) {
-app/Helpers/Helper.php-83-            $senderEmail = config('general.email.test_email_from');
-app/Helpers/Helper.php-84-
-app/Helpers/Helper.php-85-            // In Contact Form test mode, never CC a visitor-supplied address.
-app/Helpers/Helper.php-86-            if ($suppressConfiguredCc) {
-app/Helpers/Helper.php-87-                $cc_array = [];
-app/Helpers/Helper.php-88-                $bccRecipients = [];
-app/Helpers/Helper.php-89-            }
-app/Helpers/Helper.php-90-        }
-app/Helpers/Helper.php-91-
-app/Helpers/Helper.php-92-        // Test mode must retain its configured sender address.
-app/Helpers/Helper.php-93-        // Outside test mode, use the explicitly selected SMTP account's address.
-app/Helpers/Helper.php-94-        if (!$is_email_test_mode && $senderEmailOverride) {
-app/Helpers/Helper.php-95-            $senderEmail = $senderEmailOverride;
-app/Helpers/Helper.php-96-        }
-app/Helpers/Helper.php-97-
-app/Helpers/Helper.php-98-        // dd($senderEmail);
-app/Helpers/Helper.php-99-
-app/Helpers/Helper.php-100-        $sitePath    = Configuration::getValueFromName('absolute_site_path');
-app/Helpers/Helper.php-101-        $siteName    = Configuration::getValueFromName('site_name');
-app/Helpers/Helper.php-102-        // $office = Office::with('detail')->find(Auth::User()->office_id);
-app/Helpers/Helper.php-103-
-app/Helpers/Helper.php-104-
-app/Helpers/Helper.php-105-        $data = array(
-app/Helpers/Helper.php-106-            'logopath' => 'assets/admin/img/logo.png',
-app/Helpers/Helper.php-107-            'content'  => $content,
-app/Helpers/Helper.php-108-            'footer'   => ' Copyright ' . date('Y') . ' ',
-app/Helpers/Helper.php-109-            'sitepath' => $sitePath,
-app/Helpers/Helper.php-110-            'sitename' => $siteName,
-app/Helpers/Helper.php-111-        );
-app/Helpers/Helper.php-112-
-app/Helpers/Helper.php-113-        // Normalize recipients to support both single and multiple addresses.
-app/Helpers/Helper.php-114-        $receiverEmails = is_array($receiverEmail) ? $receiverEmail : [$receiverEmail];
-app/Helpers/Helper.php-115-        $receiverEmailKeys = array_map(function ($email) {
-app/Helpers/Helper.php-116-            return strtolower(trim((string) $email));
-app/Helpers/Helper.php-117-        }, $receiverEmails);
-app/Helpers/Helper.php-118-
-app/Helpers/Helper.php-119-        // Remove sender and all primary recipients from CC.
-app/Helpers/Helper.php-120-        $cc_array = array_values(array_filter($cc_array, function ($cc) use ($senderEmail, $receiverEmailKeys) {
-app/Helpers/Helper.php-121-            $cc = strtolower(trim((string) $cc));
-app/Helpers/Helper.php-122-            return $cc !== "" &&
-app/Helpers/Helper.php-123-                filter_var($cc, FILTER_VALIDATE_EMAIL) &&
-app/Helpers/Helper.php-124-                $cc !== strtolower(trim((string) $senderEmail)) &&
-app/Helpers/Helper.php-125-                !in_array($cc, $receiverEmailKeys, true);
-app/Helpers/Helper.php-126-        }));
-app/Helpers/Helper.php-127-
-app/Helpers/Helper.php-128-        // Normalize and validate BCC recipients; remove duplicates and addresses
-app/Helpers/Helper.php-129-        // already present in To, CC, or the effective sender address.
-app/Helpers/Helper.php-130-        $effectiveSenderEmail = $office_email ?: $senderEmail;
-app/Helpers/Helper.php-131-        $excludedRecipientKeys = array_merge(
-app/Helpers/Helper.php-132-            $receiverEmailKeys,
-app/Helpers/Helper.php-133-            array_map(function ($email) {
-app/Helpers/Helper.php-134-                return strtolower(trim((string) $email));
-app/Helpers/Helper.php-135-            }, $cc_array),
-app/Helpers/Helper.php-136-            [strtolower(trim((string) $effectiveSenderEmail))]
-app/Helpers/Helper.php-137-        );
-app/Helpers/Helper.php-138-
-app/Helpers/Helper.php-139-        $bcc_array = [];
-app/Helpers/Helper.php-140-        $seenBccKeys = [];
-app/Helpers/Helper.php-141-
-app/Helpers/Helper.php-142-        foreach ((array) $bccRecipients as $bccEmail) {
-app/Helpers/Helper.php-143-            $bccEmail = trim((string) $bccEmail);
-app/Helpers/Helper.php-144-            $bccKey = strtolower($bccEmail);
-app/Helpers/Helper.php-145-
-app/Helpers/Helper.php-146-            if (
-app/Helpers/Helper.php-147-                $bccEmail !== '' &&
-app/Helpers/Helper.php-148-                filter_var($bccEmail, FILTER_VALIDATE_EMAIL) &&
-app/Helpers/Helper.php-149-                !in_array($bccKey, $excludedRecipientKeys, true) &&
-app/Helpers/Helper.php-150-                !isset($seenBccKeys[$bccKey])
-app/Helpers/Helper.php-151-            ) {
-app/Helpers/Helper.php-152-                $seenBccKeys[$bccKey] = true;
-app/Helpers/Helper.php-153-                $bcc_array[] = $bccEmail;
-app/Helpers/Helper.php-154-            }
-app/Helpers/Helper.php-155-        }
-app/Helpers/Helper.php-156-
-app/Helpers/Helper.php-157-        try {
-app/Helpers/Helper.php-158-            $mailService = $mailer ? Mail::mailer($mailer) : Mail::mailer();
-app/Helpers/Helper.php-159-
-app/Helpers/Helper.php-160-            $sentMessage = $mailService->send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array, $bcc_array) {
-app/Helpers/Helper.php-161-                if ($office_email) {
-app/Helpers/Helper.php-162-                    if (!$office_name) $office_name = $office_email;
-app/Helpers/Helper.php-163-                    $message->from($office_email, $office_name);
-app/Helpers/Helper.php-164-                } else {
-app/Helpers/Helper.php-165-                    $message->from($senderEmail, $senderName);
-app/Helpers/Helper.php-166-                }
-app/Helpers/Helper.php-167-
-app/Helpers/Helper.php-168-                $message->to($receiverEmail)->subject($subject);
-app/Helpers/Helper.php-169-
-app/Helpers/Helper.php-170-                if (!empty($cc_array)) {
-app/Helpers/Helper.php-171-                    $message->cc($cc_array);
-app/Helpers/Helper.php-172-                }
-app/Helpers/Helper.php-173-
-app/Helpers/Helper.php-174-                if (!empty($bcc_array)) {
-app/Helpers/Helper.php-175-                    $message->bcc($bcc_array);
-app/Helpers/Helper.php-176-                }
-app/Helpers/Helper.php-177-
-app/Helpers/Helper.php-178-                if (count($attachments) > 0) {
-app/Helpers/Helper.php-179-                    foreach ($attachments as $attachment) {
-app/Helpers/Helper.php-180-                        $message->attach($attachment);
-app/Helpers/Helper.php-181-                    }
-app/Helpers/Helper.php-182-                }
-app/Helpers/Helper.php-183-            });
-app/Helpers/Helper.php-184-            if ($sentMessage === null) {
-app/Helpers/Helper.php-185-                \Illuminate\Support\Facades\Log::warning("Password reset email returned no sent message.", [
-app/Helpers/Helper.php-186-                    "mailer" => $mailer ?: config("mail.default"),
-app/Helpers/Helper.php-187-                    "sender_configured" => !empty($senderEmail),
-app/Helpers/Helper.php-188-                ]);
-app/Helpers/Helper.php-189-                return false;
-app/Helpers/Helper.php-190-            }
-app/Helpers/Helper.php-191-
-app/Helpers/Helper.php-192-            return true;
-app/Helpers/Helper.php-193-        } catch (RfcComplianceException | TransportExceptionInterface $e) {
-app/Helpers/Helper.php-194-            \Illuminate\Support\Facades\Log::warning("Password reset email transport failed.", [
-app/Helpers/Helper.php-195-                "exception" => get_class($e),
-app/Helpers/Helper.php-196-                "code" => $e->getCode(),
-app/Helpers/Helper.php-197-                "message" => preg_replace("/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i", "[EMAIL HIDDEN]", $e->getMessage()),
-app/Helpers/Helper.php-198-            ]);
-app/Helpers/Helper.php-199-            return false;
-app/Helpers/Helper.php-200-        }
-app/Helpers/Helper.php-201-    }
-app/Helpers/Helper.php-202-
-app/Helpers/Helper.php-203-    /**
-app/Helpers/Helper.php-204-     * create captcha image dynamically
-app/Helpers/Helper.php-205-     *
-app/Helpers/Helper.php-206-     * @return string
-app/Helpers/Helper.php-207-     */
-app/Helpers/Helper.php-208-    public static function create_captcha()
-app/Helpers/Helper.php-209-    {
-app/Helpers/Helper.php-210-        $builder = new CaptchaBuilder;
-app/Helpers/Helper.php-211-        $builder->build();
-app/Helpers/Helper.php-212-        $captcha = $builder->inline();
-app/Helpers/Helper.php-213-        Session::put('phrase', $builder->getPhrase());
-app/Helpers/Helper.php-214-        return $captcha;
-app/Helpers/Helper.php-215-    }
-app/Helpers/Helper.php-216-
-app/Helpers/Helper.php-217-    /**
-app/Helpers/Helper.php-218-     * Text is limited as provided length
-app/Helpers/Helper.php-219-     *
-app/Helpers/Helper.php-220-     * @return string
-app/Helpers/Helper.php-221-     */
-app/Helpers/Helper.php-222-    public static function charcut($text, $max_length = 450, $tail = ' ...')
-app/Helpers/Helper.php-223-    {
-app/Helpers/Helper.php-224-        $tail_len = strlen($tail);
-app/Helpers/Helper.php-225-        if (strlen($text) > $max_length) {
-app/Helpers/Helper.php-226-            $tmp_text = substr($text, 0, $max_length - $tail_len);
-app/Helpers/Helper.php-227-            if (substr($text, $max_length - $tail_len, 1) == ' ') {
-app/Helpers/Helper.php-228-                $text = $tmp_text;
-app/Helpers/Helper.php-229-            } else {
-app/Helpers/Helper.php-230-                $pos  = strrpos($tmp_text, ' ');
-app/Helpers/Helper.php-231-                $text = substr($text, 0, $pos);
-app/Helpers/Helper.php-232-            }
-app/Helpers/Helper.php-233-            $text = $text . $tail;
-app/Helpers/Helper.php-234-        }
-app/Helpers/Helper.php-235-        return $text;
-app/Helpers/Helper.php-236-    }
-app/Helpers/Helper.php-237-
-app/Helpers/Helper.php-238-    // get subheader in content
-app/Helpers/Helper.php-239-    public static function GetSubContentlist($parenturl, $parentId, $counter = "1")
-app/Helpers/Helper.php-240-    {
-app/Helpers/Helper.php-241-        $sitePath = Configuration::getValueFromName('absolute_site_path');
-app/Helpers/Helper.php-242-        $siteName = Configuration::getValueFromName('site_name');
-app/Helpers/Helper.php-243-
-app/Helpers/Helper.php-244-        $menuList = "";
-app/Helpers/Helper.php-245-        $newCount = $counter + 1;
---
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627:65:    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null, $mailer = null, $senderEmailOverride = null)
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-66-    {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-67-        $senderEmail = Configuration::getValueFromName('no_reply_email');
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-68-        $senderName  = Configuration::getValueFromName('from_name');
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-69-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-70-        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-71-        $cc_array = is_string($cc_str) && trim($cc_str) !== ''
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-72-            ? explode(',', $cc_str)
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-73-            : [];
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-74-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-75-        //see if email sending is in test mode
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-76-        $is_email_test_mode = config('general.email.is_test_mode');
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-77-        if ($is_email_test_mode) {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-78-            $senderEmail = config('general.email.test_email_from');
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-79-        }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-80-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-81-        // Test mode must retain its configured sender address.
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-82-        // Outside test mode, use the explicitly selected SMTP account's address.
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-83-        if (!$is_email_test_mode && $senderEmailOverride) {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-84-            $senderEmail = $senderEmailOverride;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-85-        }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-86-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-87-        // dd($senderEmail);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-88-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-89-        $sitePath    = Configuration::getValueFromName('absolute_site_path');
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-90-        $siteName    = Configuration::getValueFromName('site_name');
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-91-        // $office = Office::with('detail')->find(Auth::User()->office_id);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-92-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-93-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-94-        $data = array(
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-95-            'logopath' => 'assets/admin/img/logo.png',
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-96-            'content'  => $content,
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-97-            'footer'   => ' Copyright ' . date('Y') . ' ',
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-98-            'sitepath' => $sitePath,
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-99-            'sitename' => $siteName,
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-100-        );
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-101-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-102-        // Normalize recipients to support both single and multiple addresses.
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-103-        $receiverEmails = is_array($receiverEmail) ? $receiverEmail : [$receiverEmail];
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-104-        $receiverEmailKeys = array_map(function ($email) {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-105-            return strtolower(trim((string) $email));
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-106-        }, $receiverEmails);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-107-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-108-        // Remove sender and all primary recipients from CC.
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-109-        $cc_array = array_values(array_filter($cc_array, function ($cc) use ($senderEmail, $receiverEmailKeys) {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-110-            $cc = strtolower(trim($cc));
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-111-            return $cc !== "" &&
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-112-                $cc !== strtolower(trim((string) $senderEmail)) &&
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-113-                !in_array($cc, $receiverEmailKeys, true);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-114-        }));
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-115-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-116-        try {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-117-            $mailService = $mailer ? Mail::mailer($mailer) : Mail::mailer();
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-118-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-119-            $sentMessage = $mailService->send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array) {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-120-                if ($office_email) {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-121-                    if (!$office_name) $office_name = $office_email;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-122-                    $message->from($office_email, $office_name);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-123-                } else {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-124-                    $message->from($senderEmail, $senderName);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-125-                }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-126-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-127-                $message->to($receiverEmail)->subject($subject);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-128-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-129-                $message->cc($cc_array);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-130-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-131-                if (count($attachments) > 0) {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-132-                    foreach ($attachments as $attachment) {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-133-                        $message->attach($attachment);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-134-                    }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-135-                }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-136-            });
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-137-            if ($sentMessage === null) {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-138-                \Illuminate\Support\Facades\Log::warning("Password reset email returned no sent message.", [
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-139-                    "mailer" => $mailer ?: config("mail.default"),
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-140-                    "sender_configured" => !empty($senderEmail),
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-141-                ]);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-142-                return false;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-143-            }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-144-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-145-            return true;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-146-        } catch (RfcComplianceException | TransportExceptionInterface $e) {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-147-            \Illuminate\Support\Facades\Log::warning("Password reset email transport failed.", [
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-148-                "exception" => get_class($e),
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-149-                "code" => $e->getCode(),
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-150-                "message" => preg_replace("/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i", "[EMAIL HIDDEN]", $e->getMessage()),
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-151-            ]);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-152-            return false;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-153-        }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-154-    }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-155-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-156-    /**
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-157-     * create captcha image dynamically
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-158-     *
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-159-     * @return string
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-160-     */
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-161-    public static function create_captcha()
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-162-    {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-163-        $builder = new CaptchaBuilder;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-164-        $builder->build();
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-165-        $captcha = $builder->inline();
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-166-        Session::put('phrase', $builder->getPhrase());
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-167-        return $captcha;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-168-    }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-169-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-170-    /**
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-171-     * Text is limited as provided length
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-172-     *
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-173-     * @return string
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-174-     */
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-175-    public static function charcut($text, $max_length = 450, $tail = ' ...')
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-176-    {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-177-        $tail_len = strlen($tail);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-178-        if (strlen($text) > $max_length) {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-179-            $tmp_text = substr($text, 0, $max_length - $tail_len);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-180-            if (substr($text, $max_length - $tail_len, 1) == ' ') {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-181-                $text = $tmp_text;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-182-            } else {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-183-                $pos  = strrpos($tmp_text, ' ');
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-184-                $text = substr($text, 0, $pos);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-185-            }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-186-            $text = $text . $tail;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-187-        }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-188-        return $text;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-189-    }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-190-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-191-    // get subheader in content
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-192-    public static function GetSubContentlist($parenturl, $parentId, $counter = "1")
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-193-    {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-194-        $sitePath = Configuration::getValueFromName('absolute_site_path');
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-195-        $siteName = Configuration::getValueFromName('site_name');
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-196-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-197-        $menuList = "";
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-198-        $newCount = $counter + 1;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-199-        if ($parentId != 0) {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-200-            $listLevHeader = Home::headerContentAllList($parentId);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-201-            //        echo count($listLevHeader)."<br />";
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-202-            if (count($listLevHeader) > 0) {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-203-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-204-                $menuList .= "<table class='roadproj table-striped table-condensed'><thead><tr><th>SN</th><th>Name</th><th>Download</th></tr></thead><tbody>";
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-205-                $subCount = 1;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-206-                foreach ($listLevHeader as $lev2Content) {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-207-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-208-                    $listLev2Header = Home::headerContentMenus($lev2Content->id);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-209-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-210-                    $menuList .= '<tr><td>' . $subCount . '</td>';
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-211-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-212-                    $menuList .= '<td>' . $lev2Content->content_heading . '</td>';
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-213-                    // $menuList .= '<td>'.$lev2Content->content_attachment.'</td>';
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-214-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-215-                    if (file_exists("uploads/pages/" . $lev2Content->content_attachment) && $lev2Content->content_attachment != '') {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-216-                        // echo "uploads/page/".$lev2Content->content_attachment;exit;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-217-                        $menuList .= '<td><span><a href="' . $sitePath . 'home/page/force/' . $lev2Content->content_url . '" target="_blank">
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-218-                                                          <i class="glyphicon glyphicon-download mr6"></i>Download</a>
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-219-                                                          </span></td>';
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-220-                        $menuList .= '</tr>';
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-221-                    } else {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-222-                        $menuList .= '<td>File Not found.</td>';
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-223-                    }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-224-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-225-                    $menuList .= '</tr>';
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-226-                }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-227-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-228-                $subCount++;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-229-                $menuList .= '</tbody></table>';
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-230-            }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-231-        }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-232-        return $menuList;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-233-    }
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-234-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-235-    // get subheader in content
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-236-    public static function GetSubContentDoclist($parenturl, $parentId, $counter = "1")
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-237-    {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-238-        $sitePath = Configuration::getValueFromName('absolute_site_path');
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-239-        $siteName = Configuration::getValueFromName('site_name');
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-240-
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-241-        $menuList = "";
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-242-        $newCount = $counter + 1;
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-243-        if ($parentId != 0) {
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-244-            $listLevHeader = Content::content_alllist_for_attachment($parentId);
-app/Helpers/Helper.php.bak-contact-cc-20261116-202627-245-            //        echo count($listLevHeader)."<br />";
---
-app/Helpers/Helper.php.before-laravel13-mailer:64:    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null)
-app/Helpers/Helper.php.before-laravel13-mailer-65-    {
-app/Helpers/Helper.php.before-laravel13-mailer-66-        $senderEmail = Configuration::getValueFromName('no_reply_email');
-app/Helpers/Helper.php.before-laravel13-mailer-67-        $senderName  = Configuration::getValueFromName('from_name');
-app/Helpers/Helper.php.before-laravel13-mailer-68-
-app/Helpers/Helper.php.before-laravel13-mailer-69-        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
-app/Helpers/Helper.php.before-laravel13-mailer-70-        $cc_array = explode(',', $cc_str);
-app/Helpers/Helper.php.before-laravel13-mailer-71-
-app/Helpers/Helper.php.before-laravel13-mailer-72-        //see if email sending is in test mode
-app/Helpers/Helper.php.before-laravel13-mailer-73-        $is_email_test_mode = config('general.email.is_test_mode');
-app/Helpers/Helper.php.before-laravel13-mailer-74-        if($is_email_test_mode) $senderEmail =config('general.email.test_email_from');
-app/Helpers/Helper.php.before-laravel13-mailer-75-
-app/Helpers/Helper.php.before-laravel13-mailer-76-        // dd($senderEmail);
-app/Helpers/Helper.php.before-laravel13-mailer-77-
-app/Helpers/Helper.php.before-laravel13-mailer-78-        $sitePath    = Configuration::getValueFromName('absolute_site_path');
-app/Helpers/Helper.php.before-laravel13-mailer-79-        $siteName    = Configuration::getValueFromName('site_name');
-app/Helpers/Helper.php.before-laravel13-mailer-80-        // $office = Office::with('detail')->find(Auth::User()->office_id);
-app/Helpers/Helper.php.before-laravel13-mailer-81-
-app/Helpers/Helper.php.before-laravel13-mailer-82-
-app/Helpers/Helper.php.before-laravel13-mailer-83-        $data = array(
-app/Helpers/Helper.php.before-laravel13-mailer-84-            'logopath' => 'assets/admin/img/logo.png',
-app/Helpers/Helper.php.before-laravel13-mailer-85-            'content'  => $content,
-app/Helpers/Helper.php.before-laravel13-mailer-86-            'footer'   => ' Copyright ' . date('Y') . ' ',
-app/Helpers/Helper.php.before-laravel13-mailer-87-            'sitepath' => $sitePath,
-app/Helpers/Helper.php.before-laravel13-mailer-88-            'sitename' => $siteName,
-app/Helpers/Helper.php.before-laravel13-mailer-89-        );
-app/Helpers/Helper.php.before-laravel13-mailer-90-
-app/Helpers/Helper.php.before-laravel13-mailer-91-        //strip out cc email if it is same as sender email
-app/Helpers/Helper.php.before-laravel13-mailer-92-        $index = array_search($receiverEmail, $cc_array);
-app/Helpers/Helper.php.before-laravel13-mailer-93-        if($index >= 0){
-app/Helpers/Helper.php.before-laravel13-mailer-94-            unset($cc_array[$index]);
-app/Helpers/Helper.php.before-laravel13-mailer-95-        }
-app/Helpers/Helper.php.before-laravel13-mailer-96-
-app/Helpers/Helper.php.before-laravel13-mailer-97-        try {
-app/Helpers/Helper.php.before-laravel13-mailer-98-            Mail::send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array) {
-app/Helpers/Helper.php.before-laravel13-mailer-99-                if ($office_email) {
-app/Helpers/Helper.php.before-laravel13-mailer-100-                    if (!$office_name) $office_name = $office_email;
-app/Helpers/Helper.php.before-laravel13-mailer-101-                    $message->from($office_email, $office_name);
-app/Helpers/Helper.php.before-laravel13-mailer-102-                } else {
-app/Helpers/Helper.php.before-laravel13-mailer-103-                    $message->from($senderEmail, $senderName);
-app/Helpers/Helper.php.before-laravel13-mailer-104-                }
-app/Helpers/Helper.php.before-laravel13-mailer-105-
-app/Helpers/Helper.php.before-laravel13-mailer-106-                $message->to($receiverEmail)->subject($subject);
-app/Helpers/Helper.php.before-laravel13-mailer-107-
-app/Helpers/Helper.php.before-laravel13-mailer-108-                $message->cc($cc_array);
-app/Helpers/Helper.php.before-laravel13-mailer-109-
-app/Helpers/Helper.php.before-laravel13-mailer-110-                if (count($attachments) > 0) {
-app/Helpers/Helper.php.before-laravel13-mailer-111-                    foreach ($attachments as $attachment) {
-app/Helpers/Helper.php.before-laravel13-mailer-112-                        $message->attach($attachment);
-app/Helpers/Helper.php.before-laravel13-mailer-113-                    }
-app/Helpers/Helper.php.before-laravel13-mailer-114-                }
-app/Helpers/Helper.php.before-laravel13-mailer-115-            });
-app/Helpers/Helper.php.before-laravel13-mailer-116-            return count(Mail::failures()) > 0 ? false : true;
-app/Helpers/Helper.php.before-laravel13-mailer-117-        } catch (Swift_RfcComplianceException $e) {
-app/Helpers/Helper.php.before-laravel13-mailer-118-            info($e->getMessage());
-app/Helpers/Helper.php.before-laravel13-mailer-119-            return false;
-app/Helpers/Helper.php.before-laravel13-mailer-120-        }
-app/Helpers/Helper.php.before-laravel13-mailer-121-    }
-app/Helpers/Helper.php.before-laravel13-mailer-122-
-app/Helpers/Helper.php.before-laravel13-mailer-123-    /**
-app/Helpers/Helper.php.before-laravel13-mailer-124-     * create captcha image dynamically
-app/Helpers/Helper.php.before-laravel13-mailer-125-     *
-app/Helpers/Helper.php.before-laravel13-mailer-126-     * @return string
-app/Helpers/Helper.php.before-laravel13-mailer-127-     */
-app/Helpers/Helper.php.before-laravel13-mailer-128-    public static function create_captcha()
-app/Helpers/Helper.php.before-laravel13-mailer-129-    {
-app/Helpers/Helper.php.before-laravel13-mailer-130-        $builder = new CaptchaBuilder;
-app/Helpers/Helper.php.before-laravel13-mailer-131-        $builder->build();
-app/Helpers/Helper.php.before-laravel13-mailer-132-        $captcha = $builder->inline();
-app/Helpers/Helper.php.before-laravel13-mailer-133-        Session::put('phrase', $builder->getPhrase());
-app/Helpers/Helper.php.before-laravel13-mailer-134-        return $captcha;
-app/Helpers/Helper.php.before-laravel13-mailer-135-    }
-app/Helpers/Helper.php.before-laravel13-mailer-136-
-app/Helpers/Helper.php.before-laravel13-mailer-137-    /**
-app/Helpers/Helper.php.before-laravel13-mailer-138-     * Text is limited as provided length
-app/Helpers/Helper.php.before-laravel13-mailer-139-     *
-app/Helpers/Helper.php.before-laravel13-mailer-140-     * @return string
-app/Helpers/Helper.php.before-laravel13-mailer-141-     */
-app/Helpers/Helper.php.before-laravel13-mailer-142-    public static function charcut($text, $max_length = 450, $tail = ' ...')
-app/Helpers/Helper.php.before-laravel13-mailer-143-    {
-app/Helpers/Helper.php.before-laravel13-mailer-144-        $tail_len = strlen($tail);
-app/Helpers/Helper.php.before-laravel13-mailer-145-        if (strlen($text) > $max_length) {
-app/Helpers/Helper.php.before-laravel13-mailer-146-            $tmp_text = substr($text, 0, $max_length - $tail_len);
-app/Helpers/Helper.php.before-laravel13-mailer-147-            if (substr($text, $max_length - $tail_len, 1) == ' ') {
-app/Helpers/Helper.php.before-laravel13-mailer-148-                $text = $tmp_text;
-app/Helpers/Helper.php.before-laravel13-mailer-149-            } else {
-app/Helpers/Helper.php.before-laravel13-mailer-150-                $pos  = strrpos($tmp_text, ' ');
-app/Helpers/Helper.php.before-laravel13-mailer-151-                $text = substr($text, 0, $pos);
-app/Helpers/Helper.php.before-laravel13-mailer-152-            }
-app/Helpers/Helper.php.before-laravel13-mailer-153-            $text = $text . $tail;
-app/Helpers/Helper.php.before-laravel13-mailer-154-        }
-app/Helpers/Helper.php.before-laravel13-mailer-155-        return $text;
-app/Helpers/Helper.php.before-laravel13-mailer-156-    }
-app/Helpers/Helper.php.before-laravel13-mailer-157-
-app/Helpers/Helper.php.before-laravel13-mailer-158-    // get subheader in content
-app/Helpers/Helper.php.before-laravel13-mailer-159-    public static function GetSubContentlist($parenturl, $parentId, $counter = "1")
-app/Helpers/Helper.php.before-laravel13-mailer-160-    {
-app/Helpers/Helper.php.before-laravel13-mailer-161-        $sitePath = Configuration::getValueFromName('absolute_site_path');
-app/Helpers/Helper.php.before-laravel13-mailer-162-        $siteName = Configuration::getValueFromName('site_name');
-app/Helpers/Helper.php.before-laravel13-mailer-163-
-app/Helpers/Helper.php.before-laravel13-mailer-164-        $menuList = "";
-app/Helpers/Helper.php.before-laravel13-mailer-165-        $newCount = $counter + 1;
-app/Helpers/Helper.php.before-laravel13-mailer-166-        if ($parentId != 0) {
-app/Helpers/Helper.php.before-laravel13-mailer-167-            $listLevHeader = Home::headerContentAllList($parentId);
-app/Helpers/Helper.php.before-laravel13-mailer-168-            //        echo count($listLevHeader)."<br />";
-app/Helpers/Helper.php.before-laravel13-mailer-169-            if (count($listLevHeader) > 0) {
-app/Helpers/Helper.php.before-laravel13-mailer-170-
-app/Helpers/Helper.php.before-laravel13-mailer-171-                $menuList .= "<table class='roadproj table-striped table-condensed'><thead><tr><th>SN</th><th>Name</th><th>Download</th></tr></thead><tbody>";
-app/Helpers/Helper.php.before-laravel13-mailer-172-                $subCount = 1;
-app/Helpers/Helper.php.before-laravel13-mailer-173-                foreach ($listLevHeader as $lev2Content) {
-app/Helpers/Helper.php.before-laravel13-mailer-174-
-app/Helpers/Helper.php.before-laravel13-mailer-175-                    $listLev2Header = Home::headerContentMenus($lev2Content->id);
-app/Helpers/Helper.php.before-laravel13-mailer-176-
-app/Helpers/Helper.php.before-laravel13-mailer-177-                    $menuList .= '<tr><td>' . $subCount . '</td>';
-app/Helpers/Helper.php.before-laravel13-mailer-178-
-app/Helpers/Helper.php.before-laravel13-mailer-179-                    $menuList .= '<td>' . $lev2Content->content_heading . '</td>';
-app/Helpers/Helper.php.before-laravel13-mailer-180-                    // $menuList .= '<td>'.$lev2Content->content_attachment.'</td>';
-app/Helpers/Helper.php.before-laravel13-mailer-181-
-app/Helpers/Helper.php.before-laravel13-mailer-182-                    if (file_exists("uploads/pages/" . $lev2Content->content_attachment) && $lev2Content->content_attachment != '') {
-app/Helpers/Helper.php.before-laravel13-mailer-183-                        // echo "uploads/page/".$lev2Content->content_attachment;exit;
-app/Helpers/Helper.php.before-laravel13-mailer-184-                        $menuList .= '<td><span><a href="' . $sitePath . 'home/page/force/' . $lev2Content->content_url . '" target="_blank">
-app/Helpers/Helper.php.before-laravel13-mailer-185-                                                                 <i class="glyphicon glyphicon-download mr6"></i>Download</a>
-app/Helpers/Helper.php.before-laravel13-mailer-186-                                                                 </span></td>';
-app/Helpers/Helper.php.before-laravel13-mailer-187-                        $menuList .= '</tr>';
-app/Helpers/Helper.php.before-laravel13-mailer-188-                    } else {
-app/Helpers/Helper.php.before-laravel13-mailer-189-                        $menuList .= '<td>File Not found.</td>';
-app/Helpers/Helper.php.before-laravel13-mailer-190-                    }
-app/Helpers/Helper.php.before-laravel13-mailer-191-
-app/Helpers/Helper.php.before-laravel13-mailer-192-                    $menuList .= '</tr>';
-app/Helpers/Helper.php.before-laravel13-mailer-193-                }
-app/Helpers/Helper.php.before-laravel13-mailer-194-
-app/Helpers/Helper.php.before-laravel13-mailer-195-                $subCount++;
-app/Helpers/Helper.php.before-laravel13-mailer-196-                $menuList .= '</tbody></table>';
-app/Helpers/Helper.php.before-laravel13-mailer-197-            }
-app/Helpers/Helper.php.before-laravel13-mailer-198-        }
-app/Helpers/Helper.php.before-laravel13-mailer-199-        return $menuList;
-app/Helpers/Helper.php.before-laravel13-mailer-200-    }
-app/Helpers/Helper.php.before-laravel13-mailer-201-
-app/Helpers/Helper.php.before-laravel13-mailer-202-    // get subheader in content
-app/Helpers/Helper.php.before-laravel13-mailer-203-    public static function GetSubContentDoclist($parenturl, $parentId, $counter = "1")
-app/Helpers/Helper.php.before-laravel13-mailer-204-    {
-app/Helpers/Helper.php.before-laravel13-mailer-205-        $sitePath = Configuration::getValueFromName('absolute_site_path');
-app/Helpers/Helper.php.before-laravel13-mailer-206-        $siteName = Configuration::getValueFromName('site_name');
-app/Helpers/Helper.php.before-laravel13-mailer-207-
-app/Helpers/Helper.php.before-laravel13-mailer-208-        $menuList = "";
-app/Helpers/Helper.php.before-laravel13-mailer-209-        $newCount = $counter + 1;
-app/Helpers/Helper.php.before-laravel13-mailer-210-        if ($parentId != 0) {
-app/Helpers/Helper.php.before-laravel13-mailer-211-            $listLevHeader = Content::content_alllist_for_attachment($parentId);
-app/Helpers/Helper.php.before-laravel13-mailer-212-            //        echo count($listLevHeader)."<br />";
-app/Helpers/Helper.php.before-laravel13-mailer-213-            if (count($listLevHeader) > 0) {
-app/Helpers/Helper.php.before-laravel13-mailer-214-
-app/Helpers/Helper.php.before-laravel13-mailer-215-                $menuList .= "<table class='table table-striped table-condensed'><thead><tr><th>SN</th><th>Name</th><th>Download</th></tr></thead><tbody>";
-app/Helpers/Helper.php.before-laravel13-mailer-216-                $subCount = 1;
-app/Helpers/Helper.php.before-laravel13-mailer-217-                foreach ($listLevHeader as $lev2Content) {
-app/Helpers/Helper.php.before-laravel13-mailer-218-
-app/Helpers/Helper.php.before-laravel13-mailer-219-                    $menuList .= '<tr><td>' . $subCount . '</td>';
-app/Helpers/Helper.php.before-laravel13-mailer-220-
-app/Helpers/Helper.php.before-laravel13-mailer-221-                    $menuList .= '<td>' . $lev2Content->document_name . '</td>';
-app/Helpers/Helper.php.before-laravel13-mailer-222-                    // $menuList .= '<td>'.$lev2Content->content_attachment.'</td>';
-app/Helpers/Helper.php.before-laravel13-mailer-223-
-app/Helpers/Helper.php.before-laravel13-mailer-224-                    if (file_exists("uploads/pages/" . $lev2Content->document_attachment) && $lev2Content->document_attachment != '') {
-app/Helpers/Helper.php.before-laravel13-mailer-225-                        // echo "uploads/page/".$lev2Content->content_attachment;exit;
-app/Helpers/Helper.php.before-laravel13-mailer-226-                        $menuList .= '<td><span><a href="' . $sitePath . 'home/page/force/' . $lev2Content->id . '" target="_blank">
-app/Helpers/Helper.php.before-laravel13-mailer-227-                                                                 <i class="glyphicon glyphicon-download mr6"></i>Download</a>
-app/Helpers/Helper.php.before-laravel13-mailer-228-                                                                 </span></td>';
-app/Helpers/Helper.php.before-laravel13-mailer-229-                        $menuList .= '</tr>';
-app/Helpers/Helper.php.before-laravel13-mailer-230-                    } else {
-app/Helpers/Helper.php.before-laravel13-mailer-231-                        $menuList .= '<td>File Not found.</td>';
-app/Helpers/Helper.php.before-laravel13-mailer-232-                    }
-app/Helpers/Helper.php.before-laravel13-mailer-233-
-app/Helpers/Helper.php.before-laravel13-mailer-234-                    $menuList .= '</tr>';
-app/Helpers/Helper.php.before-laravel13-mailer-235-                    $subCount++;
-app/Helpers/Helper.php.before-laravel13-mailer-236-                }
-app/Helpers/Helper.php.before-laravel13-mailer-237-
-app/Helpers/Helper.php.before-laravel13-mailer-238-                $menuList .= '</tbody></table>';
-app/Helpers/Helper.php.before-laravel13-mailer-239-            }
-app/Helpers/Helper.php.before-laravel13-mailer-240-        }
-app/Helpers/Helper.php.before-laravel13-mailer-241-        return $menuList;
-app/Helpers/Helper.php.before-laravel13-mailer-242-    }
-app/Helpers/Helper.php.before-laravel13-mailer-243-
-app/Helpers/Helper.php.before-laravel13-mailer-244-    public static function getNameOftext($key, $lang)
---
-app/Helpers/Helper.php.bak-contact-bcc-20261117:65:    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null, $mailer = null, $senderEmailOverride = null, $suppressConfiguredCc = false)
-app/Helpers/Helper.php.bak-contact-bcc-20261117-66-    {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-67-        $senderEmail = Configuration::getValueFromName('no_reply_email');
-app/Helpers/Helper.php.bak-contact-bcc-20261117-68-        $senderName  = Configuration::getValueFromName('from_name');
-app/Helpers/Helper.php.bak-contact-bcc-20261117-69-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-70-        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
-app/Helpers/Helper.php.bak-contact-bcc-20261117-71-        $configuredCc = is_string($cc_str) && trim($cc_str) !== ''
-app/Helpers/Helper.php.bak-contact-bcc-20261117-72-            ? explode(',', $cc_str)
-app/Helpers/Helper.php.bak-contact-bcc-20261117-73-            : [];
-app/Helpers/Helper.php.bak-contact-bcc-20261117-74-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-75-        // Contact Form can suppress global automatic CC and use visitor CC only.
-app/Helpers/Helper.php.bak-contact-bcc-20261117-76-        $cc_array = $suppressConfiguredCc
-app/Helpers/Helper.php.bak-contact-bcc-20261117-77-            ? (is_array($ccBCC) ? $ccBCC : [])
-app/Helpers/Helper.php.bak-contact-bcc-20261117-78-            : array_merge($configuredCc, is_array($ccBCC) ? $ccBCC : []);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-79-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-80-        //see if email sending is in test mode
-app/Helpers/Helper.php.bak-contact-bcc-20261117-81-        $is_email_test_mode = config('general.email.is_test_mode');
-app/Helpers/Helper.php.bak-contact-bcc-20261117-82-        if ($is_email_test_mode) {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-83-            $senderEmail = config('general.email.test_email_from');
-app/Helpers/Helper.php.bak-contact-bcc-20261117-84-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-85-            // In Contact Form test mode, never CC a visitor-supplied address.
-app/Helpers/Helper.php.bak-contact-bcc-20261117-86-            if ($suppressConfiguredCc) {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-87-                $cc_array = [];
-app/Helpers/Helper.php.bak-contact-bcc-20261117-88-            }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-89-        }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-90-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-91-        // Test mode must retain its configured sender address.
-app/Helpers/Helper.php.bak-contact-bcc-20261117-92-        // Outside test mode, use the explicitly selected SMTP account's address.
-app/Helpers/Helper.php.bak-contact-bcc-20261117-93-        if (!$is_email_test_mode && $senderEmailOverride) {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-94-            $senderEmail = $senderEmailOverride;
-app/Helpers/Helper.php.bak-contact-bcc-20261117-95-        }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-96-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-97-        // dd($senderEmail);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-98-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-99-        $sitePath    = Configuration::getValueFromName('absolute_site_path');
-app/Helpers/Helper.php.bak-contact-bcc-20261117-100-        $siteName    = Configuration::getValueFromName('site_name');
-app/Helpers/Helper.php.bak-contact-bcc-20261117-101-        // $office = Office::with('detail')->find(Auth::User()->office_id);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-102-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-103-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-104-        $data = array(
-app/Helpers/Helper.php.bak-contact-bcc-20261117-105-            'logopath' => 'assets/admin/img/logo.png',
-app/Helpers/Helper.php.bak-contact-bcc-20261117-106-            'content'  => $content,
-app/Helpers/Helper.php.bak-contact-bcc-20261117-107-            'footer'   => ' Copyright ' . date('Y') . ' ',
-app/Helpers/Helper.php.bak-contact-bcc-20261117-108-            'sitepath' => $sitePath,
-app/Helpers/Helper.php.bak-contact-bcc-20261117-109-            'sitename' => $siteName,
-app/Helpers/Helper.php.bak-contact-bcc-20261117-110-        );
-app/Helpers/Helper.php.bak-contact-bcc-20261117-111-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-112-        // Normalize recipients to support both single and multiple addresses.
-app/Helpers/Helper.php.bak-contact-bcc-20261117-113-        $receiverEmails = is_array($receiverEmail) ? $receiverEmail : [$receiverEmail];
-app/Helpers/Helper.php.bak-contact-bcc-20261117-114-        $receiverEmailKeys = array_map(function ($email) {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-115-            return strtolower(trim((string) $email));
-app/Helpers/Helper.php.bak-contact-bcc-20261117-116-        }, $receiverEmails);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-117-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-118-        // Remove sender and all primary recipients from CC.
-app/Helpers/Helper.php.bak-contact-bcc-20261117-119-        $cc_array = array_values(array_filter($cc_array, function ($cc) use ($senderEmail, $receiverEmailKeys) {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-120-            $cc = strtolower(trim($cc));
-app/Helpers/Helper.php.bak-contact-bcc-20261117-121-            return $cc !== "" &&
-app/Helpers/Helper.php.bak-contact-bcc-20261117-122-                $cc !== strtolower(trim((string) $senderEmail)) &&
-app/Helpers/Helper.php.bak-contact-bcc-20261117-123-                !in_array($cc, $receiverEmailKeys, true);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-124-        }));
-app/Helpers/Helper.php.bak-contact-bcc-20261117-125-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-126-        try {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-127-            $mailService = $mailer ? Mail::mailer($mailer) : Mail::mailer();
-app/Helpers/Helper.php.bak-contact-bcc-20261117-128-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-129-            $sentMessage = $mailService->send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array) {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-130-                if ($office_email) {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-131-                    if (!$office_name) $office_name = $office_email;
-app/Helpers/Helper.php.bak-contact-bcc-20261117-132-                    $message->from($office_email, $office_name);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-133-                } else {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-134-                    $message->from($senderEmail, $senderName);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-135-                }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-136-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-137-                $message->to($receiverEmail)->subject($subject);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-138-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-139-                $message->cc($cc_array);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-140-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-141-                if (count($attachments) > 0) {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-142-                    foreach ($attachments as $attachment) {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-143-                        $message->attach($attachment);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-144-                    }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-145-                }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-146-            });
-app/Helpers/Helper.php.bak-contact-bcc-20261117-147-            if ($sentMessage === null) {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-148-                \Illuminate\Support\Facades\Log::warning("Password reset email returned no sent message.", [
-app/Helpers/Helper.php.bak-contact-bcc-20261117-149-                    "mailer" => $mailer ?: config("mail.default"),
-app/Helpers/Helper.php.bak-contact-bcc-20261117-150-                    "sender_configured" => !empty($senderEmail),
-app/Helpers/Helper.php.bak-contact-bcc-20261117-151-                ]);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-152-                return false;
-app/Helpers/Helper.php.bak-contact-bcc-20261117-153-            }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-154-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-155-            return true;
-app/Helpers/Helper.php.bak-contact-bcc-20261117-156-        } catch (RfcComplianceException | TransportExceptionInterface $e) {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-157-            \Illuminate\Support\Facades\Log::warning("Password reset email transport failed.", [
-app/Helpers/Helper.php.bak-contact-bcc-20261117-158-                "exception" => get_class($e),
-app/Helpers/Helper.php.bak-contact-bcc-20261117-159-                "code" => $e->getCode(),
-app/Helpers/Helper.php.bak-contact-bcc-20261117-160-                "message" => preg_replace("/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i", "[EMAIL HIDDEN]", $e->getMessage()),
-app/Helpers/Helper.php.bak-contact-bcc-20261117-161-            ]);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-162-            return false;
-app/Helpers/Helper.php.bak-contact-bcc-20261117-163-        }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-164-    }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-165-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-166-    /**
-app/Helpers/Helper.php.bak-contact-bcc-20261117-167-     * create captcha image dynamically
-app/Helpers/Helper.php.bak-contact-bcc-20261117-168-     *
-app/Helpers/Helper.php.bak-contact-bcc-20261117-169-     * @return string
-app/Helpers/Helper.php.bak-contact-bcc-20261117-170-     */
-app/Helpers/Helper.php.bak-contact-bcc-20261117-171-    public static function create_captcha()
-app/Helpers/Helper.php.bak-contact-bcc-20261117-172-    {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-173-        $builder = new CaptchaBuilder;
-app/Helpers/Helper.php.bak-contact-bcc-20261117-174-        $builder->build();
-app/Helpers/Helper.php.bak-contact-bcc-20261117-175-        $captcha = $builder->inline();
-app/Helpers/Helper.php.bak-contact-bcc-20261117-176-        Session::put('phrase', $builder->getPhrase());
-app/Helpers/Helper.php.bak-contact-bcc-20261117-177-        return $captcha;
-app/Helpers/Helper.php.bak-contact-bcc-20261117-178-    }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-179-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-180-    /**
-app/Helpers/Helper.php.bak-contact-bcc-20261117-181-     * Text is limited as provided length
-app/Helpers/Helper.php.bak-contact-bcc-20261117-182-     *
-app/Helpers/Helper.php.bak-contact-bcc-20261117-183-     * @return string
-app/Helpers/Helper.php.bak-contact-bcc-20261117-184-     */
-app/Helpers/Helper.php.bak-contact-bcc-20261117-185-    public static function charcut($text, $max_length = 450, $tail = ' ...')
-app/Helpers/Helper.php.bak-contact-bcc-20261117-186-    {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-187-        $tail_len = strlen($tail);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-188-        if (strlen($text) > $max_length) {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-189-            $tmp_text = substr($text, 0, $max_length - $tail_len);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-190-            if (substr($text, $max_length - $tail_len, 1) == ' ') {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-191-                $text = $tmp_text;
-app/Helpers/Helper.php.bak-contact-bcc-20261117-192-            } else {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-193-                $pos  = strrpos($tmp_text, ' ');
-app/Helpers/Helper.php.bak-contact-bcc-20261117-194-                $text = substr($text, 0, $pos);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-195-            }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-196-            $text = $text . $tail;
-app/Helpers/Helper.php.bak-contact-bcc-20261117-197-        }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-198-        return $text;
-app/Helpers/Helper.php.bak-contact-bcc-20261117-199-    }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-200-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-201-    // get subheader in content
-app/Helpers/Helper.php.bak-contact-bcc-20261117-202-    public static function GetSubContentlist($parenturl, $parentId, $counter = "1")
-app/Helpers/Helper.php.bak-contact-bcc-20261117-203-    {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-204-        $sitePath = Configuration::getValueFromName('absolute_site_path');
-app/Helpers/Helper.php.bak-contact-bcc-20261117-205-        $siteName = Configuration::getValueFromName('site_name');
-app/Helpers/Helper.php.bak-contact-bcc-20261117-206-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-207-        $menuList = "";
-app/Helpers/Helper.php.bak-contact-bcc-20261117-208-        $newCount = $counter + 1;
-app/Helpers/Helper.php.bak-contact-bcc-20261117-209-        if ($parentId != 0) {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-210-            $listLevHeader = Home::headerContentAllList($parentId);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-211-            //        echo count($listLevHeader)."<br />";
-app/Helpers/Helper.php.bak-contact-bcc-20261117-212-            if (count($listLevHeader) > 0) {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-213-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-214-                $menuList .= "<table class='roadproj table-striped table-condensed'><thead><tr><th>SN</th><th>Name</th><th>Download</th></tr></thead><tbody>";
-app/Helpers/Helper.php.bak-contact-bcc-20261117-215-                $subCount = 1;
-app/Helpers/Helper.php.bak-contact-bcc-20261117-216-                foreach ($listLevHeader as $lev2Content) {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-217-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-218-                    $listLev2Header = Home::headerContentMenus($lev2Content->id);
-app/Helpers/Helper.php.bak-contact-bcc-20261117-219-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-220-                    $menuList .= '<tr><td>' . $subCount . '</td>';
-app/Helpers/Helper.php.bak-contact-bcc-20261117-221-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-222-                    $menuList .= '<td>' . $lev2Content->content_heading . '</td>';
-app/Helpers/Helper.php.bak-contact-bcc-20261117-223-                    // $menuList .= '<td>'.$lev2Content->content_attachment.'</td>';
-app/Helpers/Helper.php.bak-contact-bcc-20261117-224-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-225-                    if (file_exists("uploads/pages/" . $lev2Content->content_attachment) && $lev2Content->content_attachment != '') {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-226-                        // echo "uploads/page/".$lev2Content->content_attachment;exit;
-app/Helpers/Helper.php.bak-contact-bcc-20261117-227-                        $menuList .= '<td><span><a href="' . $sitePath . 'home/page/force/' . $lev2Content->content_url . '" target="_blank">
-app/Helpers/Helper.php.bak-contact-bcc-20261117-228-                                                                <i class="glyphicon glyphicon-download mr6"></i>Download</a>
-app/Helpers/Helper.php.bak-contact-bcc-20261117-229-                                                                </span></td>';
-app/Helpers/Helper.php.bak-contact-bcc-20261117-230-                        $menuList .= '</tr>';
-app/Helpers/Helper.php.bak-contact-bcc-20261117-231-                    } else {
-app/Helpers/Helper.php.bak-contact-bcc-20261117-232-                        $menuList .= '<td>File Not found.</td>';
-app/Helpers/Helper.php.bak-contact-bcc-20261117-233-                    }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-234-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-235-                    $menuList .= '</tr>';
-app/Helpers/Helper.php.bak-contact-bcc-20261117-236-                }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-237-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-238-                $subCount++;
-app/Helpers/Helper.php.bak-contact-bcc-20261117-239-                $menuList .= '</tbody></table>';
-app/Helpers/Helper.php.bak-contact-bcc-20261117-240-            }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-241-        }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-242-        return $menuList;
-app/Helpers/Helper.php.bak-contact-bcc-20261117-243-    }
-app/Helpers/Helper.php.bak-contact-bcc-20261117-244-
-app/Helpers/Helper.php.bak-contact-bcc-20261117-245-    // get subheader in content
---
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725:65:    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null, $mailer = null, $senderEmailOverride = null)
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-66-    {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-67-        $senderEmail = Configuration::getValueFromName('no_reply_email');
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-68-        $senderName  = Configuration::getValueFromName('from_name');
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-69-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-70-        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-71-        $cc_array = is_string($cc_str) && trim($cc_str) !== ''
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-72-            ? explode(',', $cc_str)
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-73-            : [];
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-74-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-75-        //see if email sending is in test mode
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-76-        $is_email_test_mode = config('general.email.is_test_mode');
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-77-        if ($is_email_test_mode) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-78-            $senderEmail = config('general.email.test_email_from');
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-79-        }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-80-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-81-        // Test mode must retain its configured sender address.
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-82-        // Outside test mode, use the explicitly selected SMTP account's address.
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-83-        if (!$is_email_test_mode && $senderEmailOverride) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-84-            $senderEmail = $senderEmailOverride;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-85-        }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-86-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-87-        // dd($senderEmail);
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-88-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-89-        $sitePath    = Configuration::getValueFromName('absolute_site_path');
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-90-        $siteName    = Configuration::getValueFromName('site_name');
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-91-        // $office = Office::with('detail')->find(Auth::User()->office_id);
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-92-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-93-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-94-        $data = array(
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-95-            'logopath' => 'assets/admin/img/logo.png',
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-96-            'content'  => $content,
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-97-            'footer'   => ' Copyright ' . date('Y') . ' ',
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-98-            'sitepath' => $sitePath,
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-99-            'sitename' => $siteName,
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-100-        );
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-101-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-102-        // Remove sender and primary recipient from CC to avoid duplicate recipients.
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-103-        $cc_array = array_values(array_filter($cc_array, function ($cc) use ($senderEmail, $receiverEmail) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-104-            $cc = strtolower(trim($cc));
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-105-            return $cc !== "" &&
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-106-                $cc !== strtolower(trim((string) $senderEmail)) &&
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-107-                $cc !== strtolower(trim((string) $receiverEmail));
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-108-        }));
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-109-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-110-        try {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-111-            $mailService = $mailer ? Mail::mailer($mailer) : Mail::mailer();
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-112-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-113-            $sentMessage = $mailService->send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-114-                if ($office_email) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-115-                    if (!$office_name) $office_name = $office_email;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-116-                    $message->from($office_email, $office_name);
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-117-                } else {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-118-                    $message->from($senderEmail, $senderName);
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-119-                }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-120-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-121-                $message->to($receiverEmail)->subject($subject);
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-122-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-123-                $message->cc($cc_array);
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-124-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-125-                if (count($attachments) > 0) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-126-                    foreach ($attachments as $attachment) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-127-                        $message->attach($attachment);
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-128-                    }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-129-                }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-130-            });
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-131-            if ($sentMessage === null) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-132-                \Illuminate\Support\Facades\Log::warning("Password reset email returned no sent message.", [
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-133-                    "mailer" => $mailer ?: config("mail.default"),
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-134-                    "sender_configured" => !empty($senderEmail),
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-135-                ]);
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-136-                return false;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-137-            }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-138-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-139-            return true;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-140-        } catch (RfcComplianceException | TransportExceptionInterface $e) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-141-            \Illuminate\Support\Facades\Log::warning("Password reset email transport failed.", [
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-142-                "exception" => get_class($e),
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-143-                "code" => $e->getCode(),
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-144-                "message" => preg_replace("/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i", "[EMAIL HIDDEN]", $e->getMessage()),
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-145-            ]);
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-146-            return false;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-147-        }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-148-    }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-149-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-150-    /**
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-151-     * create captcha image dynamically
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-152-     *
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-153-     * @return string
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-154-     */
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-155-    public static function create_captcha()
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-156-    {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-157-        $builder = new CaptchaBuilder;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-158-        $builder->build();
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-159-        $captcha = $builder->inline();
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-160-        Session::put('phrase', $builder->getPhrase());
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-161-        return $captcha;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-162-    }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-163-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-164-    /**
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-165-     * Text is limited as provided length
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-166-     *
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-167-     * @return string
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-168-     */
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-169-    public static function charcut($text, $max_length = 450, $tail = ' ...')
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-170-    {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-171-        $tail_len = strlen($tail);
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-172-        if (strlen($text) > $max_length) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-173-            $tmp_text = substr($text, 0, $max_length - $tail_len);
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-174-            if (substr($text, $max_length - $tail_len, 1) == ' ') {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-175-                $text = $tmp_text;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-176-            } else {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-177-                $pos  = strrpos($tmp_text, ' ');
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-178-                $text = substr($text, 0, $pos);
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-179-            }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-180-            $text = $text . $tail;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-181-        }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-182-        return $text;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-183-    }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-184-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-185-    // get subheader in content
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-186-    public static function GetSubContentlist($parenturl, $parentId, $counter = "1")
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-187-    {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-188-        $sitePath = Configuration::getValueFromName('absolute_site_path');
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-189-        $siteName = Configuration::getValueFromName('site_name');
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-190-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-191-        $menuList = "";
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-192-        $newCount = $counter + 1;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-193-        if ($parentId != 0) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-194-            $listLevHeader = Home::headerContentAllList($parentId);
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-195-            //        echo count($listLevHeader)."<br />";
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-196-            if (count($listLevHeader) > 0) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-197-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-198-                $menuList .= "<table class='roadproj table-striped table-condensed'><thead><tr><th>SN</th><th>Name</th><th>Download</th></tr></thead><tbody>";
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-199-                $subCount = 1;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-200-                foreach ($listLevHeader as $lev2Content) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-201-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-202-                    $listLev2Header = Home::headerContentMenus($lev2Content->id);
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-203-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-204-                    $menuList .= '<tr><td>' . $subCount . '</td>';
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-205-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-206-                    $menuList .= '<td>' . $lev2Content->content_heading . '</td>';
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-207-                    // $menuList .= '<td>'.$lev2Content->content_attachment.'</td>';
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-208-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-209-                    if (file_exists("uploads/pages/" . $lev2Content->content_attachment) && $lev2Content->content_attachment != '') {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-210-                        // echo "uploads/page/".$lev2Content->content_attachment;exit;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-211-                        $menuList .= '<td><span><a href="' . $sitePath . 'home/page/force/' . $lev2Content->content_url . '" target="_blank">
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-212-                                                     <i class="glyphicon glyphicon-download mr6"></i>Download</a>
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-213-                                                     </span></td>';
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-214-                        $menuList .= '</tr>';
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-215-                    } else {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-216-                        $menuList .= '<td>File Not found.</td>';
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-217-                    }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-218-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-219-                    $menuList .= '</tr>';
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-220-                }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-221-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-222-                $subCount++;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-223-                $menuList .= '</tbody></table>';
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-224-            }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-225-        }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-226-        return $menuList;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-227-    }
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-228-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-229-    // get subheader in content
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-230-    public static function GetSubContentDoclist($parenturl, $parentId, $counter = "1")
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-231-    {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-232-        $sitePath = Configuration::getValueFromName('absolute_site_path');
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-233-        $siteName = Configuration::getValueFromName('site_name');
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-234-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-235-        $menuList = "";
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-236-        $newCount = $counter + 1;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-237-        if ($parentId != 0) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-238-            $listLevHeader = Content::content_alllist_for_attachment($parentId);
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-239-            //        echo count($listLevHeader)."<br />";
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-240-            if (count($listLevHeader) > 0) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-241-
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-242-                $menuList .= "<table class='table table-striped table-condensed'><thead><tr><th>SN</th><th>Name</th><th>Download</th></tr></thead><tbody>";
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-243-                $subCount = 1;
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-244-                foreach ($listLevHeader as $lev2Content) {
-app/Helpers/Helper.php.bak-office-feedback-20261116-201725-245-
-===== SUPERADMIN SIDEBAR =====
-
-        @if ($user && (int) $user->user_type_id === 2)
-            <li id="flash-box-settings">
-                <a href="{{ route('admin.flash-box-settings.index') }}">
-                    <span class="icon-box"><i class="icon-bullhorn"></i></span>
-                    Flash Box
-                </a>
-            </li>
-        @endif
-        <?php if(in_array(1,$accessList) || in_array(20,$accessList) || in_array(30,$accessList) || in_array(29,$accessList) || in_array(26,$accessList) || in_array(34,$accessList)) { ?>
-        <li id="content" class="has-sub">
-            <a href="javascript:;" class="">
-                <span class=" icon-box"> <i class="icon-home"></i></span> Content
-                <span class="arrow"></span>
-            </a>
-            <ul class="sub">
-                @if (in_array(30, $accessList))
-                    <li id="homes"><a class="" href=" {{ route('admin.homes') }}">Homes</a></li>
-                @endif
-                @if (in_array(1, $accessList))
-                    <li id="contents"><a class="" href=" {{ route('admin.contents') }}">Contents</a>
-                    </li>
-                @endif
-                @if (in_array(20, $accessList))
-                    <li id="projects"><a class="" href=" {{ route('admin.projects') }}">Projects</a>
-                    </li>
-                @endif
-                @if (in_array(29, $accessList) && !in_array($roleId, [12, 18], true) && !($roleId === 2 && (int) ($user->office_id ?? 0) === 4))
-                    <li id="staffsmgmt"><a class="" href="{{ route('admin.staffs') }}">Staffs</a></li>
-                @endif
-                @if (in_array(34, $accessList))
-                    <li id="office_chiefs"><a class="" href="{{ route('admin.office_chiefs') }}">Office Chiefs</a></li>
-                @endif
-                @if ($roleId === 12 && (int) ($user->office_id ?? 0) !== 4)
-                    {{-- Credential Requests is displayed as a standalone menu below. --}}
-                @elseif (in_array(26, $accessList) && $roleId !== 2)
-                    {{-- <li id="emailrequest"><a class="" href="{{ route('admin.email.request') }}">Request Email</a></li> --}}
-                @else
-                    <li id="loginrequest"><a class="" href="{{ route('admin.login-credentials.request') }}">Login Credential Requests</a></li>
-                @endif
-            </ul>
-        </li>
-        <?php } ?>
-
-        <?php
-                                        if(in_array(2,$accessList) || in_array(4,$accessList) || in_array(10,$accessList) || in_array(18,$accessList) || in_array(22,$accessList) || in_array(27,$accessList) || in_array(31,$accessList))
-                                { ?>
-        <li id="informations" class="has-sub">
-            <a href="javascript:;" class="">
-                <span class=" icon-box"> <i class="icon-bookmark-empty"></i></span> Information
-                <span class="arrow"></span>
-===== ROLE12 SIDEBAR =====
-                        <li id="equipments"><a class="" href=" {{ route('admin.equipments') }}">Equipments</a></li>
-                    @endif
-                    @if (in_array(25, $accessList))
-                        <li id="log"><a class="" href=" {{ route('admin.logs') }}">Activity Log</a></li>
-                    @endif
-                    @if (in_array(33, $accessList))
-                        <li id="log"><a class="" href=" {{ route('admin.tools') }}">External Tools</a></li>
-                    @endif
-                </ul>
-            </li>
-        @endif
-        <?php } ?>
-
-        @if ($roleId === 12 && (int) ($user->office_id ?? 0) !== 4)
-            <li id="emailrequest">
-                <a href="{{ route('admin.email.request') }}">
-                    <span class="icon-box"><i class="icon-envelope"></i></span> Email Request
-                </a>
-            </li>
-        @endif
-        @else
-            @if ($roleId === 12)
-                <li id="usersmgmt" class="has-sub">
-                    <a href="javascript:;">
-                        <span class="icon-box"><i class="icon-user"></i></span> Account
-                        <span class="arrow"></span>
-                    </a>
-                    <ul class="sub">
-                        <li id="office-profile">
-                            <a href="{{ route('admin.office.edit', $user->office_id) }}">Office Profile</a>
-                        </li>
-                        <li id="circular-admin-accounts">
-                            <a href="{{ route('admin.circular-admin.index') }}">Circular Admin</a>
-                        </li>
-                    </ul>
-                </li>
-            @endif
-            <li id="circulars">
-                <a href="{{ route('admin.circulars') }}">
-                    <span class="icon-box"><i class="icon-bookmark-empty"></i></span> Circulars
-                </a>
-===== EMAIL REQUEST ROUTES =====
-749-    Route::post('staff/delete', array('as' => 'admin.staff.delete', 'uses' => 'Admin\StaffController@deleteStaff'));
-750-    Route::post('staff/change-status', array('as' => 'admin.staff.change.status', 'uses' => 'Admin\StaffController@changeStatus'));
-751-
-752:    Route::get('email/request',  array('as' => 'admin.email.request', 'uses' => 'Admin\EmailRequestController@getEmailRequestForm'));
-753:    Route::post('email/request',  array('as' => 'admin.email.request.store', 'uses' => 'Admin\EmailRequestController@submitEmailRequestForm'));
-754:    Route::get('email/request/forms',  array('as' => 'admin.email.request.forms', 'uses' => 'Admin\EmailRequestController@emailRequestForms'));
-755:    Route::post('email/request/change-status',  array('as' => 'admin.email.request.change.status', 'uses' => 'Admin\EmailRequestController@changeStatus'));
-756:    Route::get('email/request/force/{id}', ['as' => 'admin.email.request.download', 'uses' => 'Admin\EmailRequestController@getForceDownload']);
-757-
-758-    Route::get('login-credentials',  array('as' => 'admin.login-credentials.request', 'uses' => 'Admin\LoginRequestController@getAll'));
-759-    Route::post('login-credentials/change-status',  array('as' => 'admin.login-credentials.request.change.status', 'uses' => 'Admin\LoginRequestController@changeStatus'));
-760-
-761-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
-762-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
-763-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
-764-    // Internal AI Photo Studio (Staff and Office Chief)
+    1 => {#6912
+      +"id": 170
+      +"office_email_address": "dorfcb@dor.gov.np"
+      +"office_subdomain": "dorfcb"
+      +"is_active": "1"
+      +"is_deleted": "0"
+      +"office_latitude": ""
+      +"office_longitude": ""
+      +"office_zoom": 7.0
+      +"office_type": "3"
+      +"parent_id": 0
+      +"order_menu": 0
+      +"office_attachment": ""
+      +"created_by": 88
+      +"updated_by": 88
+      +"created_at": "2020-08-24 08:06:52"
+      +"updated_at": "2026-04-10 07:14:18"
+      +"zone_id": 5
+      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3533.176356352235!2d85.31761436658023!3d27.680943692669565!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39eb19baa7117383%3A0x8c19ff3f4d1f16a0!2sDepartment%20Of%20Roads!5e0!3m2!1sen!2snp!4v1775805227745!5m2!1sen!2snp" width="500" height="520" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>"
+      +"office_alternative_email": null
+      +"office_facebook_page": null
+      +"office_instagram_page": null
+    }
+    2 => {#6910
+      +"id": 234
+      +"office_email_address": "maintb@dor.gov.np"
+      +"office_subdomain": "maintb"
+      +"is_active": "1"
+      +"is_deleted": "0"
+      +"office_latitude": ""
+      +"office_longitude": ""
+      +"office_zoom": 11.0
+      +"office_type": ""
+      +"parent_id": 0
+      +"order_menu": 0
+      +"office_attachment": null
+      +"created_by": 88
+      +"updated_by": 88
+      +"created_at": "2022-03-13 11:52:06"
+      +"updated_at": "2026-12-01 21:21:07"
+      +"zone_id": 5
+      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3533.1836238285673!2d85.31769071458255!3d27.68071903326957!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39eb195636d2874d%3A0xb7b14408f3bcbc04!2zRGVwYXJ0bWVudCBvZiBSb2FkcyDgpLjgpKHgpJUg4KS14KS_4KSt4KS-4KSX!5e0!3m2!1sen!2snp!4v1648331549120!5m2!1sen!2snp" width="500" height="520" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>"
+      +"office_alternative_email": "maintb23@gmail.com"
+      +"office_facebook_page": null
+      +"office_instagram_page": null
+    }
+    3 => {#6906
+      +"id": 244
+      +"office_email_address": "bridgebranch@dor.gov.np"
+      +"office_subdomain": "bridgebranch"
+      +"is_active": "1"
+      +"is_deleted": "0"
+      +"office_latitude": null
+      +"office_longitude": null
+      +"office_zoom": null
+      +"office_type": ""
+      +"parent_id": 0
+      +"order_menu": 1
+      +"office_attachment": null
+      +"created_by": 88
+      +"updated_by": 88
+      +"created_at": "2022-03-25 09:06:12"
+      +"updated_at": "2022-03-25 09:12:23"
+      +"zone_id": 0
+      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1766.5998342529542!2d85.31893663177675!3d27.68022303842441!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39eb195636d2874d%3A0xb7b14408f3bcbc04!2zRGVwYXJ0bWVudCBvZiBSb2FkcyDgpLjgpKHgpJUg4KS14KS_4KSt4KS-4KSX!5e0!3m2!1sen!2snp!4v1648065506121!5m2!1sen!2snp" width="500" height="520" style="border:0;" allowfullscreen="" loading="lazy"></iframe>"
+      +"office_alternative_email": null
+      +"office_facebook_page": null
+      +"office_instagram_page": null
+    }
+    4 => {#6905
+      +"id": 246
+      +"office_email_address": "mechb@dor.gov.np"
+      +"office_subdomain": "mechb"
+      +"is_active": "1"
+      +"is_deleted": "0"
+      +"office_latitude": null
+      +"office_longitude": null
+      +"office_zoom": null
+      +"office_type": "2"
+      +"parent_id": 0
+      +"order_menu": 1
+      +"office_attachment": null
+      +"created_by": 88
+      +"updated_by": 88
+      +"created_at": "2022-03-26 21:53:05"
+      +"updated_at": "2022-03-26 21:59:23"
+      +"zone_id": 5
+      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3533.1836238285673!2d85.31769071458255!3d27.68071903326957!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39eb195636d2874d%3A0xb7b14408f3bcbc04!2zRGVwYXJ0bWVudCBvZiBSb2FkcyDgpLjgpKHgpJUg4KS14KS_4KSt4KS-4KSX!5e0!3m2!1sen!2snp!4v1648331549120!5m2!1sen!2snp" width="500" height="520" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>"
+      +"office_alternative_email": "mahashakhayantrik@gmail.com"
+      +"office_facebook_page": null
+      +"office_instagram_page": null
+    }
+    5 => {#6904
+      +"id": 292
+      +"office_email_address": "pmb@dor.gov.np"
+      +"office_subdomain": "pmb"
+      +"is_active": "1"
+      +"is_deleted": "0"
+      +"office_latitude": null
+      +"office_longitude": null
+      +"office_zoom": null
+      +"office_type": "3"
+      +"parent_id": 0
+      +"order_menu": 0
+      +"office_attachment": null
+      +"created_by": 88
+      +"updated_by": 88
+      +"created_at": "2025-05-26 11:35:48"
+      +"updated_at": "2026-12-01 21:21:07"
+      +"zone_id": 5
+      +"google_map_embed": "<iframe src="https://www.google.com/maps/embed?pb=!1m23!1m12!1m3!1d1766.3950637645871!2d85.32315433696415!3d27.692880764229198!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m8!3e2!4m0!4m5!1s0x39eb19baa7117383%3A0x8c19ff3f4d1f16a0!2sM8VF%2B4JW%20Department%20Of%20Roads%2C%20Kathmandu%2044600!3m2!1d27.692868599999997!2d85.3240658!5e0!3m2!1sen!2snp!4v1692993614651!5m2!1sen!2snp" width="500" height="520" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>"
+      +"office_alternative_email": "planning.section2000@gmail.com"
+      +"office_facebook_page": null
+      +"office_instagram_page": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
+===== POSSIBLE OFFICE / BRANCH MAPPING TABLES =====
+   PARSE ERROR  PHP Parse error: Syntax error, unexpected ')' in vendor/psy/psysh/src/Exception/ParseErrorException.php on line 44.
+===== ROLE 12 USERS =====
+Illuminate\Support\Collection^ {#6906
+  #items: array:50 [
+    0 => {#6905
+      +"id": 1
+      +"email_address": "mis@dor.gov.np"
+      +"office_id": 285
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "mis@dor.gov.np"
+      +"password": "$2y$10$nwg3pIkuTqvCesMFN2rrw.BedDvIHIYXA/oNyeLQmj1DFPXKGitgC"
+      +"remember_token": "sW0qoAB5dt2kNrh8p2lpye0KvD8cr0jvMzrDm5H7DbLJywieBDRQuE6ABhfT"
+      +"password_changed_on": "2026-11-25 09:10:27"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2016-06-16 00:00:00"
+      +"updated_at": "2026-11-25 09:10:27"
+      +"deleted_at": null
+    }
+    1 => {#6901
+      +"id": 3
+      +"email_address": "frsmo_pokhara@dor.gov.np"
+      +"office_id": 250
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "frsmo_pokhara@dor.gov.np"
+      +"password": "$2y$10$yJC9K5C3I8PMwSrVOUC1qujJEAOCJwDy1FEGCsn1fQ7RTMtUBygnC"
+      +"remember_token": "oehAjhsxnFTZCeKvxJETDSuH9z7aU84nid55oFZogxLyCUM95b6iiVWJEUsX"
+      +"password_changed_on": "2026-05-11 05:56:40"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-06-23 06:53:04"
+      +"updated_at": "2026-05-11 05:56:40"
+      +"deleted_at": null
+    }
+    2 => {#6904
+      +"id": 4
+      +"email_address": "frsmo_kathmandu@dor.gov.np"
+      +"office_id": 249
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "frsmo_kathmandu@dor.gov.np"
+      +"password": "$2y$10$NOFRGyR5ni5f22NWrgTi2eoturvrLzne9uEGsyuwcG3/TuHUvpuLq"
+      +"remember_token": "y9mownWVXY0P7imxTaZo0NBLzksowoDQmUwx3hbciug4IbMwi9iET020O5ZI"
+      +"password_changed_on": "2025-01-02 07:50:05"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-05 09:40:06"
+      +"updated_at": "2025-01-02 07:50:05"
+      +"deleted_at": null
+    }
+    3 => {#6900
+      +"id": 5
+      +"email_address": "frsmo_itahari@dor.gov.np"
+      +"office_id": 71
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "frsmo_itahari@dor.gov.np"
+      +"password": "$2y$10$E6wXS6c6OU.1VqMkjSMxWu2/W5wWO9ud.MZyu.Zw80aDC9BSksIf2"
+      +"remember_token": "CnBfpKxE8k1EGiwewsncVUSFQ3IMo1mYthzkTy2akDxNDTmZs9lTqWu7jKFX"
+      +"password_changed_on": "2024-05-24 09:52:35"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-08 06:04:30"
+      +"updated_at": "2024-05-24 09:52:35"
+      +"deleted_at": null
+    }
+    4 => {#6899
+      +"id": 6
+      +"email_address": "frsmo_surkhet@dor.gov.np"
+      +"office_id": 72
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "frsmo_surkhet@dor.gov.np"
+      +"password": "$2y$10$jfkDqFaaSsahre0gdSTmDOtwsxrkrH7.4vFYr4tui00VnKQWZSAbu"
+      +"remember_token": "rcFebPpAX732LtZaJnDzCm5zMIuoCNCKfbY21bbK5UGQHo7ISBPZbweTeqhd"
+      +"password_changed_on": "2026-12-04 11:24:45"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-08 06:09:24"
+      +"updated_at": "2026-12-04 11:24:45"
+      +"deleted_at": null
+    }
+    5 => {#6898
+      +"id": 8
+      +"email_address": "rd_ilam@dor.gov.np"
+      +"office_id": 74
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_ilam@dor.gov.np"
+      +"password": "$2y$10$e.cq4RfMDWBPhv5oQ/nTYuX.Qmez1Sense79sR6AsOLWl8q2LsRPa"
+      +"remember_token": "YOJxVVwoZo34rr8Xd9uFcQ5f3jICFUI4P4G2yGMt9iZU5yDqaVYYaxRX7umX"
+      +"password_changed_on": "2026-11-30 12:08:17"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 05:38:35"
+      +"updated_at": "2026-11-30 12:08:17"
+      +"deleted_at": null
+    }
+    6 => {#6897
+      +"id": 9
+      +"email_address": "rd_damak@dor.gov.np"
+      +"office_id": 75
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_damak@dor.gov.np"
+      +"password": "$2y$10$1w7OnQCbnOhD3LANAemUo.Sr078K1cbKle/huugzX7RlZ7WO./gGG"
+      +"remember_token": "lH8iSlYiVi8OsZK7wwAHXWpsxgTMMM0EThFKciyaAADyBk9LtjeKj1APwgzF"
+      +"password_changed_on": "2026-12-02 09:39:41"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 07:08:04"
+      +"updated_at": "2026-12-02 09:39:41"
+      +"deleted_at": null
+    }
+    7 => {#6896
+      +"id": 10
+      +"email_address": "rd_biratnagar@dor.gov.np"
+      +"office_id": 76
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_biratnagar@dor.gov.np"
+      +"password": "$2y$10$VlyLjiAWQ4E7qUswXT0EruXqHE2ukehEv2EV0M6t79cF2oNflseRu"
+      +"remember_token": "fgK7TFX7hzqlDjLpbsnDSQuCmSPTXL1oS5TCBSLJDoZUf74C5MGb1Np8XCgo"
+      +"password_changed_on": "2026-04-08 05:26:12"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 07:11:10"
+      +"updated_at": "2026-04-08 05:26:12"
+      +"deleted_at": null
+    }
+    8 => {#6895
+      +"id": 11
+      +"email_address": "rd_dhankuta@dor.gov.np"
+      +"office_id": 77
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_dhankuta@dor.gov.np"
+      +"password": "$2y$10$F0ZgHc0QT5C./H0TTb4Sl.x3ZD/yKz5o2Xq4BcQds9xnLHNbGne6m"
+      +"remember_token": "77SQyrAauxzpUtgFJqbrtFHnIpZ5Be04P6AzxgvvFYRMTd24YNrljc0al1Yq"
+      +"password_changed_on": "2026-12-02 10:31:27"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 07:15:34"
+      +"updated_at": "2026-12-02 10:31:27"
+      +"deleted_at": null
+    }
+    9 => {#6894
+      +"id": 12
+      +"email_address": "rd_lahan@dor.gov.np"
+      +"office_id": 78
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_lahan@dor.gov.np"
+      +"password": "$2y$10$v1LgwpX3O8tbNPjxxg4DXO7ME05XW5SzOg63eRWcLG6QDFFEfJc.."
+      +"remember_token": "pbYmVpleGjxETifUGEN9oFJ87uoVCcm8KdZYpSa19DQqtFYZaCJUCOfo8Jaw"
+      +"password_changed_on": "2026-04-09 08:49:18"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 07:19:04"
+      +"updated_at": "2026-04-09 08:49:18"
+      +"deleted_at": null
+    }
+    10 => {#6893
+      +"id": 13
+      +"email_address": "rd_tumlingtar@dor.gov.np"
+      +"office_id": 79
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_tumlingtar@dor.gov.np"
+      +"password": "$2y$10$e3FA4pbBIe.HqnkIr.zhb.MxXaKGclVmgPNyhGoLKE.nUk.tlIVvG"
+      +"remember_token": "gaugGp2xeWRMvOPIOT7GqK2EgdbVnSffym5gEOFIac6S0Xhgv8kdrpoNjXcw"
+      +"password_changed_on": "2023-10-04 09:40:44"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 07:22:24"
+      +"updated_at": "2023-10-04 09:40:44"
+      +"deleted_at": null
+    }
+    11 => {#6892
+      +"id": 14
+      +"email_address": "rd_janakpur@dor.gov.np"
+      +"office_id": 80
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_janakpur@dor.gov.np"
+      +"password": "$2y$10$/tbfhT59LMF.iaO3sRzhvOnF7u3XHNASX1PqYMBjhHgSbfTMDfWIe"
+      +"remember_token": "NMKh35OId2hD1yhTTGBJJy7bS7CilzD1FKbaWJfuX63hCvCNJbG4hiTJ6S3L"
+      +"password_changed_on": "2026-07-10 10:07:16"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 07:30:34"
+      +"updated_at": "2026-07-10 10:07:16"
+      +"deleted_at": null
+    }
+    12 => {#6891
+      +"id": 15
+      +"email_address": "rd_chandranigahapur@dor.gov.np"
+      +"office_id": 81
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_chandranigahapur@dor.gov.np"
+      +"password": "$2y$10$sMZ7gnj4XU8pv/m5bXWf0uW.EhBxuAjEgbHDQ9dCXgOk.axHREwmi"
+      +"remember_token": "EniufGzuXKowWWMjOID0KCqMlD8ASN06r9wyEe0DV88uku0383Kt6nLguHKt"
+      +"password_changed_on": "2025-01-24 08:08:05"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 07:33:05"
+      +"updated_at": "2025-01-24 08:08:05"
+      +"deleted_at": null
+    }
+    13 => {#6915
+      +"id": 16
+      +"email_address": "rd_hetauda@dor.gov.np"
+      +"office_id": 251
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_hetauda@dor.gov.np"
+      +"password": "$2y$10$rQwh6NFVbXoNWHWN5eVtCOil9xy/lI0IXs0wHwHcceoMRmn4Ac24W"
+      +"remember_token": "xrwUmugXneZqQpamnL2nLBVjxkSSMcbhZ4wcHDgt89An1gALCPXwNHn7ubEs"
+      +"password_changed_on": "2024-10-02 08:09:17"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 07:35:34"
+      +"updated_at": "2024-10-02 08:09:17"
+      +"deleted_at": null
+    }
+    14 => {#6916
+      +"id": 17
+      +"email_address": "rd_bharatpur@dor.gov.np"
+      +"office_id": 83
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_bharatpur@dor.gov.np"
+      +"password": "$2y$10$0RYo.1dXq6Yg1q3keXv3F.FWc4DbflgNnHczDZQZAGHRMABdrsCtu"
+      +"remember_token": "t9N4gvNZhmXMQFf8gKniPVtNRF64GN0qglrPd1zbEAKEtGXV0nvcVKvVgtjr"
+      +"password_changed_on": "2026-05-08 03:40:43"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 07:37:34"
+      +"updated_at": "2026-05-08 03:40:43"
+      +"deleted_at": null
+    }
+    15 => {#6855
+      +"id": 18
+      +"email_address": "rd_charikot@dor.gov.np"
+      +"office_id": 84
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_charikot@dor.gov.np"
+      +"password": "$2y$10$eOfsMpgPvJ8OsDQMTMfthON7HZDdYwPRBYM98kAOlV/23jkBzclgO"
+      +"remember_token": "vAmQom2pBOGoeN1jNLmsfDJOVB3T2fUUDnoRkPXNZ37TD8rKF6TOTBBRECUa"
+      +"password_changed_on": "2024-08-01 09:27:59"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 07:39:39"
+      +"updated_at": "2024-08-01 09:27:59"
+      +"deleted_at": null
+    }
+    16 => {#6917
+      +"id": 19
+      +"email_address": "rd_khurkot@dor.gov.np"
+      +"office_id": 85
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_khurkot@dor.gov.np"
+      +"password": "$2y$10$udMmFukIis9bX4TfSsCM4.g9VRi0YFWExxhNad3yf2pDD7kx25r9y"
+      +"remember_token": "s1IyY72Mjz00dcWLHxW8shWiM05TGY32bhI57KCwyrZdYzNRiLzaz3nXoGSs"
+      +"password_changed_on": "2024-05-24 11:17:28"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 07:41:32"
+      +"updated_at": "2024-05-24 11:17:28"
+      +"deleted_at": null
+    }
+    17 => {#6918
+      +"id": 20
+      +"email_address": "rd_kathmandu@dor.gov.np"
+      +"office_id": 86
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_kathmandu@dor.gov.np"
+      +"password": "$2y$10$AGGTg7oGuDSROOwl./3cUeTM0r2AqOwvCaasdST.0EUWd42WlNuei"
+      +"remember_token": "a546rOwZeVKLSRhEORJDkKV7ERLr2mgkh2VdAf26gYyWwR8fhrHiuzNf30jQ"
+      +"password_changed_on": "2021-12-31 12:56:09"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:08:21"
+      +"updated_at": "2022-04-28 10:56:27"
+      +"deleted_at": null
+    }
+    18 => {#6919
+      +"id": 22
+      +"email_address": "rd_lalitpur@dor.gov.np"
+      +"office_id": 88
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_lalitpur@dor.gov.np"
+      +"password": "$2y$10$gVnmiG9G0P6W/ryw6vRg1.y3KxXgrdafSRyepgYj5DTYRfpu.30Ti"
+      +"remember_token": "EAUNJ4PS0kRB0HHLd5MxLFT9tsEBGjBeK2Ey1nIGJFPwqozMqw7Ezzh0vXVJ"
+      +"password_changed_on": "2024-11-17 09:13:40"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:14:54"
+      +"updated_at": "2024-11-17 09:13:40"
+      +"deleted_at": null
+    }
+    19 => {#6920
+      +"id": 23
+      +"email_address": "rd_bhaktapur@dor.gov.np"
+      +"office_id": 89
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_bhaktapur@dor.gov.np"
+      +"password": "$2y$10$68jOsA9r2Hs1lNsX8wTLtuA.6BJld1.8IuQamQfaGPQ7UcMmz9fha"
+      +"remember_token": "VT7tOYNptpAmiqEzzU6frC3ps1LNJvsdnfczrzN9KNVkCsn9sTJbLuTU4Um8"
+      +"password_changed_on": "2026-06-18 03:25:11"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:17:26"
+      +"updated_at": "2026-06-18 03:25:11"
+      +"deleted_at": null
+    }
+    20 => {#6921
+      +"id": 24
+      +"email_address": "rd_nuwakot@dor.gov.np"
+      +"office_id": 90
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_nuwakot@dor.gov.np"
+      +"password": "$2y$10$01vpDnaefGkzyborz8hJkejghIfIZvFI7pKK/bfNWjWpGdb081QrS"
+      +"remember_token": "Ja2EIF8uFHU2vRM3sBC9WHJKH8OTiNlUNQlNEZD7Q6cEewDB9DSNdT6RD7O3"
+      +"password_changed_on": "2025-02-02 05:05:49"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:21:51"
+      +"updated_at": "2025-02-02 05:05:49"
+      +"deleted_at": null
+    }
+    21 => {#6922
+      +"id": 25
+      +"email_address": "rd_damauli@dor.gov.np"
+      +"office_id": 91
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_damauli@dor.gov.np"
+      +"password": "$2y$10$to1rbv9sFK4LH1sSld.zeOw8r.Q7n./phRoe1oKPwEOO4tjReOnPe"
+      +"remember_token": "BCXxxRs78jHskQebrUHW95GuX2DlWbX1N55zSB2r5LBZJBAAIOmd1BvRUuJ2"
+      +"password_changed_on": "2026-12-04 15:57:09"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:24:02"
+      +"updated_at": "2026-12-04 15:57:09"
+      +"deleted_at": null
+    }
+    22 => {#6923
+      +"id": 26
+      +"email_address": "rd_pokhara@dor.gov.np"
+      +"office_id": 92
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_pokhara@dor.gov.np"
+      +"password": "$2y$10$ZMNyZka6kHWcnOMMlTLTMu0WvpA230A/WsyXlkI4lr9CV9jnoT8zq"
+      +"remember_token": "zvoco24ZIuBnv9Yv3cpMpYwbHqtD1mm2zDVtFxzV8RH7C1xeCQjSwWpUDSHW"
+      +"password_changed_on": "2026-07-09 08:40:51"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:26:24"
+      +"updated_at": "2026-07-09 08:40:51"
+      +"deleted_at": null
+    }
+    23 => {#6924
+      +"id": 27
+      +"email_address": "rd_baglung@dor.gov.np"
+      +"office_id": 93
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_baglung@dor.gov.np"
+      +"password": "$2y$10$PvPs6DDC8m9qD1TfNUsdr.lrvBvYDAJ8AMjIsusYBTqfcyK1KYjSm"
+      +"remember_token": "3r2V05XpVVmNmAdYVKCrMfqwQG9gm9Ij1dHI9nBfF8iyqg14GAeoVhjb2ygY"
+      +"password_changed_on": "2025-11-26 07:20:47"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:28:24"
+      +"updated_at": "2025-11-26 07:20:47"
+      +"deleted_at": null
+    }
+    24 => {#6925
+      +"id": 28
+      +"email_address": "rd_palpa@dor.gov.np"
+      +"office_id": 94
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_palpa@dor.gov.np"
+      +"password": "$2y$10$KKhTAx6JTrYJc8hCfhP2bu6ZsVFlnDGzSjAG06.4u8biAt5SYU/mm"
+      +"remember_token": "1uBZUVBcDKPv7tkGxNwYqefk6xjkBvG7PKBVW2lWrUqLDXM4rqJU8iEYi158"
+      +"password_changed_on": "2023-12-11 10:04:16"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:30:20"
+      +"updated_at": "2023-12-11 10:04:16"
+      +"deleted_at": null
+    }
+    25 => {#6926
+      +"id": 29
+      +"email_address": "rd_butwal@dor.gov.np"
+      +"office_id": 95
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_butwal@dor.gov.np"
+      +"password": "$2y$10$M4jBbQ7cQpzEiVkY972xguEQ09/3Sh8.QDkUwobO2TbiBKetdSZ9y"
+      +"remember_token": "uLt7ks8kXN7HYKQCoF1hr4yG1smP3RVFVPzNU4IkrikN5EyJaIKrLw0x3Bs7"
+      +"password_changed_on": "2026-04-20 07:21:20"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:32:46"
+      +"updated_at": "2026-04-20 07:21:20"
+      +"deleted_at": null
+    }
+    26 => {#6927
+      +"id": 30
+      +"email_address": "rd_shivapur@dor.gov.np"
+      +"office_id": 96
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_shivapur@dor.gov.np"
+      +"password": "$2y$10$sfkA5bAGmF5ChUZ9PVdZ8ec.y6zZif9NXTBzh3QOAB9BfYw423Q1u"
+      +"remember_token": "8WR2nVjkluEFEKKbgHYCf9GrX2xwuVGSCl8snapRTMe35UxKxW0ue7gR2WkX"
+      +"password_changed_on": "2021-12-31 12:56:10"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:36:15"
+      +"updated_at": "2021-12-31 12:56:10"
+      +"deleted_at": null
+    }
+    27 => {#6928
+      +"id": 31
+      +"email_address": "rd_pyuthan@dor.gov.np"
+      +"office_id": 97
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_pyuthan@dor.gov.np"
+      +"password": "$2y$10$qDbfgNi1QkrSH6yiuH4vHOG4DLZCoRgzmQ2LOpn0wUrhVs6VEqGpq"
+      +"remember_token": "34bMF1Ig58UdUfvrEqd1SIefjgtQVTimra2mj78P3ji8QXVxgpfDtpmeUNc3"
+      +"password_changed_on": "2026-04-29 09:50:51"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:38:29"
+      +"updated_at": "2026-04-29 09:50:51"
+      +"deleted_at": null
+    }
+    28 => {#6929
+      +"id": 32
+      +"email_address": "rd_dang@dor.gov.np"
+      +"office_id": 98
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_dang@dor.gov.np"
+      +"password": "$2y$10$Wo79BcVn9JMVjI6twoMOsuPDnVR/CNv9elsvxK43Ds7pE/XpZmgYK"
+      +"remember_token": "rJoacIfUgNdhukcvZSsPZJSgNeit4Dh2Ua7VXJLcg6V60FcNx4CfdfbgoqkK"
+      +"password_changed_on": "2024-10-29 05:16:49"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:40:07"
+      +"updated_at": "2024-10-29 05:16:49"
+      +"deleted_at": null
+    }
+    29 => {#6930
+      +"id": 33
+      +"email_address": "rd_nepalgunj@dor.gov.np"
+      +"office_id": 99
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_nepalgunj@dor.gov.np"
+      +"password": "$2y$10$.MT1MBVLMKLY0maMRZiawOPtxrs3Ta/7i6fE4vE0lY1vCb7UzLGDO"
+      +"remember_token": "jFCuwj4IiG7HZ3GR3qRhaodXg8ERUj9aP0I5V0mpaqqcmTMNzwVgMNXwMBED"
+      +"password_changed_on": "2025-08-03 06:55:32"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:43:20"
+      +"updated_at": "2025-08-03 06:55:32"
+      +"deleted_at": null
+    }
+    30 => {#6931
+      +"id": 34
+      +"email_address": "rd_surkhet@dor.gov.np"
+      +"office_id": 100
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_surkhet@dor.gov.np"
+      +"password": "$2y$10$QYfsojKtMmsuUwYL38KyG.vrzIyQUCMzsrgmf4uso36efKsqph.Y6"
+      +"remember_token": "BmwKFNqp1y301wmclldYTesVkFiKO7GeeibINYPhwlW3PwrZ72cQ2SaBJux4"
+      +"password_changed_on": "2026-06-04 08:34:03"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:45:14"
+      +"updated_at": "2026-06-04 08:34:03"
+      +"deleted_at": null
+    }
+    31 => {#6932
+      +"id": 35
+      +"email_address": "rd_khalanga@dor.gov.np"
+      +"office_id": 101
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_khalanga@dor.gov.np"
+      +"password": "$2y$10$/1Uv7YOWr02IvSNMaFx2luSRbHJfggVSn9y3xhU.IBO8zDBgcr2Su"
+      +"remember_token": "1Vq8VW6na4A98OSvQQdX5aJjaIGSQb1HHe7xXEzvQUVNcUbvY4yknwEsmyNu"
+      +"password_changed_on": "2021-12-31 12:56:10"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:47:18"
+      +"updated_at": "2022-02-15 12:34:44"
+      +"deleted_at": null
+    }
+    32 => {#6933
+      +"id": 36
+      +"email_address": "rd_chaurjahari@dor.gov.np"
+      +"office_id": 102
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_chaurjahari@dor.gov.np"
+      +"password": "$2y$10$yAO2aw8F4fUsVyQyS7RugOC2B6E6YQW8I5StotY8zH92EZjqUpuRy"
+      +"remember_token": "afb0Kl0OOZZW9cpiV2ooCd7pi6gbaBpyuydjEUCiw0vAPL7yw3lj9Fn59Kx3"
+      +"password_changed_on": "2025-04-18 10:10:26"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:50:03"
+      +"updated_at": "2025-04-18 10:10:26"
+      +"deleted_at": null
+    }
+    33 => {#6934
+      +"id": 37
+      +"email_address": "rd_mahendranagar@dor.gov.np"
+      +"office_id": 103
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_mahendranagar@dor.gov.np"
+      +"password": "$2y$10$ppcDA13WzoSUj6sWuOmrpeNzEx45W.OwK4g7mC3fjCAp8FVJDzPY."
+      +"remember_token": "nx9nSwnnmABLdrJepMc29OnBBoERBQcj3J3y8VCNlOpI0fWKg9QcloGTGTeS"
+      +"password_changed_on": "2026-04-28 06:52:49"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:52:08"
+      +"updated_at": "2026-04-28 06:52:49"
+      +"deleted_at": null
+    }
+    34 => {#6935
+      +"id": 38
+      +"email_address": "rd_doti@dor.gov.np"
+      +"office_id": 104
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_doti@dor.gov.np"
+      +"password": "$2y$10$3WHYpz5rSg2v9we1h2WRtOpMQxW/aVeke7uh0QVOcHDFrSJK4TuAG"
+      +"remember_token": "4r0SLcNC223DRwDuGJryQnkUTTSXetn26jFM8MTuXqvp7P12cqPMzuTu04Yq"
+      +"password_changed_on": "2026-04-07 11:35:01"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:53:39"
+      +"updated_at": "2026-04-07 11:35:01"
+      +"deleted_at": null
+    }
+    35 => {#6936
+      +"id": 39
+      +"email_address": "rd_sanphebagar@dor.gov.np"
+      +"office_id": 105
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_sanphebagar@dor.gov.np"
+      +"password": "$2y$10$l.zlfXqpzP4HMHGQJFmPxuoZ1MQZ2Qil1l2M0tUGz6RYSzz9piqia"
+      +"remember_token": "Zil5KvSIXOP83Daigi0tzIkNa41tTyCFkmvagaOAGDgPA7hsMPetumpDTlTn"
+      +"password_changed_on": "2024-01-23 12:17:41"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:55:23"
+      +"updated_at": "2024-01-23 12:17:41"
+      +"deleted_at": null
+    }
+    36 => {#6937
+      +"id": 40
+      +"email_address": "rd_baitadi@dor.gov.np"
+      +"office_id": 106
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "rd_baitadi@dor.gov.np"
+      +"password": "$2y$10$uW9ILSHkyrSOefjSCo7ORe4H3iHMCF9yviEGmMV4JnUvMRkUaUF0a"
+      +"remember_token": "CIX30UKJCMcFxzE9icNHUr6TW68iI1VqlXn8MQ267HJmUl6VPyieW9vLmQdz"
+      +"password_changed_on": "2026-09-25 18:20:18"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2015-10-09 09:56:48"
+      +"updated_at": "2026-09-25 18:20:18"
+      +"deleted_at": null
+    }
+    37 => {#6938
+      +"id": 41
+      +"email_address": "hed_itahari@dor.gov.np"
+      +"office_id": 113
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "hed_itahari@dor.gov.np"
+      +"password": "$2y$10$q.WpIGddPZslcKFNdAuz8ecN9TIo0GJJgeu/lw1eK9zfYxhRsKlJ2"
+      +"remember_token": "44gGfjLyKfZczRkauhP6fYaBNDGJPcL84A052c7DokWrJsc5AgffsZm4ZicU"
+      +"password_changed_on": "2025-04-24 09:40:19"
+      +"created_by": null
+      +"updated_by": 1
+      +"is_active": "1"
+      +"created_at": "2016-04-03 08:42:12"
+      +"updated_at": "2025-04-24 09:40:19"
+      +"deleted_at": null
+    }
+    38 => {#6939
+      +"id": 42
+      +"email_address": "hed_hetauda@dor.gov.np"
+      +"office_id": 114
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "hed_hetauda@dor.gov.np"
+      +"password": "$2y$10$cN1uEI55ffW6O2Gg5exRH.o1/rf9i8olpXfScWgCuypAy4yVAUs7K"
+      +"remember_token": "grbpo5YDY0yC8omIyvchMuH24TRVBpEWyzVMasBjp1OOIFn2ZlszDoJfjNfC"
+      +"password_changed_on": "2026-05-11 07:56:14"
+      +"created_by": null
+      +"updated_by": 1
+      +"is_active": "1"
+      +"created_at": "2016-04-03 08:49:02"
+      +"updated_at": "2026-05-11 07:56:14"
+      +"deleted_at": null
+    }
+    39 => {#6940
+      +"id": 43
+      +"email_address": "hed_kathmandu@dor.gov.np"
+      +"office_id": 115
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "hed_kathmandu@dor.gov.np"
+      +"password": "$2y$10$gcZydvAIQ/FhxWvlaupz4.iUf2MhhY0rvnTdtbGm2NNbFvhF.abbK"
+      +"remember_token": "0oIcPqzmPPcwErtBjDrujpROqAfGH3SHJVCLHi8AQyctQiTHUXTOrnwORlo3"
+      +"password_changed_on": "2026-12-08 15:04:45"
+      +"created_by": null
+      +"updated_by": 1
+      +"is_active": "1"
+      +"created_at": "2016-04-03 08:55:48"
+      +"updated_at": "2026-12-08 15:04:45"
+      +"deleted_at": null
+    }
+    40 => {#6941
+      +"id": 44
+      +"email_address": "hed_pokhara@dor.gov.np"
+      +"office_id": 116
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "hed_pokhara@dor.gov.np"
+      +"password": "$2y$10$kLPSaKhvSb3MGynf9tIoRuHfvx1x6vNB2M9CDHlRi.ghqzfMYwcw6"
+      +"remember_token": "3VEuwKIs14RVMWOH9ZRrOMaRihJbWW1MaMIzht3umUBCgREQCnJcYsJREsE5"
+      +"password_changed_on": "2023-06-08 07:37:14"
+      +"created_by": null
+      +"updated_by": 1
+      +"is_active": "1"
+      +"created_at": "2016-04-03 09:00:21"
+      +"updated_at": "2023-06-08 07:37:14"
+      +"deleted_at": null
+    }
+    41 => {#6942
+      +"id": 45
+      +"email_address": "hed_butwal@dor.gov.np"
+      +"office_id": 117
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "hed_butwal@dor.gov.np"
+      +"password": "$2y$10$4EPfyOv0J4VSnM8EmM0of.13IyUNtObj0QLYnTP02pTe1akp4kRZ2"
+      +"remember_token": "hCungSxBSBZaU0p9KaYRutFpKGxrJ9TaFkywC5XodRF3t441TDN4wbi5oMSu"
+      +"password_changed_on": "2023-04-27 10:51:36"
+      +"created_by": null
+      +"updated_by": 1
+      +"is_active": "1"
+      +"created_at": "2016-04-03 09:08:58"
+      +"updated_at": "2023-04-27 10:51:36"
+      +"deleted_at": null
+    }
+    42 => {#6943
+      +"id": 46
+      +"email_address": "hed_nepalgunj@dor.gov.np"
+      +"office_id": 118
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "hed_nepalgunj@dor.gov.np"
+      +"password": "$2y$10$2ffS2r.ftmqyXaK3DAwWBOrYmdv4zUY19.HYApNej5eOouXBe8k7y"
+      +"remember_token": "323ujG1RNDv1JHoFgMHjpBsAZVKaV0uZmt1QHLobRfvSYyzpy6QdDtZoQxMU"
+      +"password_changed_on": "2025-09-02 07:01:10"
+      +"created_by": null
+      +"updated_by": 88
+      +"is_active": "1"
+      +"created_at": "2016-04-03 09:14:38"
+      +"updated_at": "2025-09-02 07:01:10"
+      +"deleted_at": null
+    }
+    43 => {#6944
+      +"id": 47
+      +"email_address": "hed_godawari@dor.gov.np"
+      +"office_id": 119
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "hed_godawari@dor.gov.np"
+      +"password": "$2y$10$eaa8zqLg9T8Rqilpnw4x.eMkDbpltfgeA9.3wru3FP751o5s9fiQi"
+      +"remember_token": "iWUBQMyeQMhtf1HmxsCWkIedZZDaYIK5JJim2L8fGRhKsOKYpk3xQjNKzEwX"
+      +"password_changed_on": "2025-01-21 09:50:47"
+      +"created_by": null
+      +"updated_by": 1
+      +"is_active": "1"
+      +"created_at": "2016-04-03 09:21:35"
+      +"updated_at": "2025-01-21 09:50:47"
+      +"deleted_at": null
+    }
+    44 => {#6945
+      +"id": 48
+      +"email_address": "mo_phidim@dor.gov.np"
+      +"office_id": 120
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "mo_phidim@dor.gov.np"
+      +"password": "$2y$10$6sh4qDrBzQY51unqT/J1eOkofGbhAB7orOmz3JYhfqFSwQ7uZ5BRe"
+      +"remember_token": "EURO0AUAbMSfWj7dhu7xNQJmf90Rd4TWsGCiV723oC9pXDCUesh3dBjCMOwc"
+      +"password_changed_on": "2025-11-23 08:30:12"
+      +"created_by": null
+      +"updated_by": 1
+      +"is_active": "1"
+      +"created_at": "2016-04-03 09:47:46"
+      +"updated_at": "2025-11-23 08:30:12"
+      +"deleted_at": null
+    }
+    45 => {#6946
+      +"id": 49
+      +"email_address": "mo_birtamod@dor.gov.np"
+      +"office_id": 121
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "mo_birtamod@dor.gov.np"
+      +"password": "$2y$10$JX1artxrD2e4kn1rXDqdSuy4f2i8zo7kqAqvZkrfQheNSCDvl4xUG"
+      +"remember_token": "2jVQEeINzFr3dDywphm3lgzeJcbL14kMbTVUb7ql2dGi0Qvo7CiS1t1CPQt3"
+      +"password_changed_on": "2021-12-31 12:56:11"
+      +"created_by": null
+      +"updated_by": 1
+      +"is_active": "1"
+      +"created_at": "2016-04-03 09:52:33"
+      +"updated_at": "2021-12-31 12:56:11"
+      +"deleted_at": null
+    }
+    46 => {#6947
+      +"id": 50
+      +"email_address": "mo_lahan@dor.gov.np"
+      +"office_id": 122
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "mo_lahan@dor.gov.np"
+      +"password": "$2y$10$hcNsl21/byFXzOh10SE6duPC1Erx42SIoIQlRAUhfm6Nce8YkyD4S"
+      +"remember_token": "ZmrWhk9ve7Ma9yIiVLSyLpI6pwGdVzksAVqXR9G3Nj79OK38Iy2RIsXM21HY"
+      +"password_changed_on": "2025-05-25 09:58:45"
+      +"created_by": null
+      +"updated_by": 1
+      +"is_active": "1"
+      +"created_at": "2016-04-03 09:57:30"
+      +"updated_at": "2025-05-25 09:58:45"
+      +"deleted_at": null
+    }
+    47 => {#6948
+      +"id": 51
+      +"email_address": "mo_janakpur@dor.gov.np"
+      +"office_id": 123
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "mo_janakpur@dor.gov.np"
+      +"password": "$2y$10$soenm8OAPKpaKAOREZpr6.OxBM3fLR3vSARsh82I4dm/0SXjlGAfC"
+      +"remember_token": "vEnv3URbtxLpcGchuuAXPiYtMT6wF031XSeuwITE4SszmSvfrZ2fbdWqPfeH"
+      +"password_changed_on": "2021-12-31 12:56:12"
+      +"created_by": null
+      +"updated_by": 1
+      +"is_active": "1"
+      +"created_at": "2016-04-03 10:00:52"
+      +"updated_at": "2021-12-31 12:56:12"
+      +"deleted_at": null
+    }
+    48 => {#6949
+      +"id": 52
+      +"email_address": "mo_bharatpur@dor.gov.np"
+      +"office_id": 124
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "mo_bharatpur@dor.gov.np"
+      +"password": "$2y$10$0a9uTvuGM0IT8d.scfj5B.RudFaYiN.j/F9A.CMA8M23jvJf4KD9e"
+      +"remember_token": "qSqFXWw70KSl15CABvOE59JdEpjGUcLSeymX1nczVCpKTPHPLUVoL1u5dDfd"
+      +"password_changed_on": "2021-12-31 12:56:12"
+      +"created_by": null
+      +"updated_by": 1
+      +"is_active": "1"
+      +"created_at": "2016-04-03 10:03:38"
+      +"updated_at": "2021-12-31 12:56:12"
+      +"deleted_at": null
+    }
+    49 => {#6950
+      +"id": 53
+      +"email_address": "mo_lalitpur@dor.gov.np"
+      +"office_id": 125
+      +"project_id": null
+      +"user_type_id": 12
+      +"username": "mo_lalitpur@dor.gov.np"
+      +"password": "$2y$10$Sclxz0bUNbcJRERL6lqzjex2jtal2YatwoZpsbaqbp2QWDWnf/U7e"
+      +"remember_token": "TRXkvN1YGOi6S5oHHGlJaG7D8mlz95dwtfyYQ0Y00JpRdz0AyFLRGpnlaLHg"
+      +"password_changed_on": "2023-02-20 11:41:47"
+      +"created_by": null
+      +"updated_by": 1
+      +"is_active": "1"
+      +"created_at": "2016-04-03 10:05:01"
+      +"updated_at": "2023-02-20 11:41:47"
+      +"deleted_at": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
+===== ADMIN DASHBOARD METHOD =====
+288-            $feedback['type']    = 'success';
+289-            $feedback['message'] = 'Update Successfully.';
+290-            exit(json_encode($feedback));
+291-        }
+292-        $feedback['type']    = 'error';
+293-        $feedback['message'] = 'Such username doesnot exist in the database.';
+294-        exit(json_encode($feedback));
+295-
+296-    }
+297-
+298:    public function getHome()
+299-    {
+300-        $user = Auth::user();
+301-
+302-        // Also terminate any Project User session created before this restriction.
+303-        if ($user && (int) $user->user_type_id === 3) {
+304-            Auth::guard('web')->logout();
+305-            request()->session()->forget('log_id');
+306-
+307-            return Redirect::to('/admin/login');
+308-        }
+309-
+310-        // Only dedicated Role 18 goes directly to the Directory Dashboard.
+311-        // Appointed Role 12/13 retain their normal Admin Home.
+312-        $isDirectoryAdmin = $user
+313-            && (string) $user->is_active === '1'
+314-            && $user->deleted_at === null
+315-            && (int) $user->user_type_id === 18;
+316-
+317-        if ($isDirectoryAdmin) {
+318-            return Redirect::route('admin.contact-directory.dashboard');
+319-        }
+320-
+321-        $officeId = $user->office_id;
+322-
+323-        $staff_count = Staff::where('office_id', $officeId)
+324-            ->where('is_deleted', '0')->count();
+325-        $project_count = Project::where('office_id', $officeId)
+326-            ->where('is_deleted', '0')->count();
+327-        $content_count = Content::where('office_id', $officeId)
+328-            ->where('is_deleted', '0')->count();
+329-        $notice_count = Notice::where('office_id', $officeId)
+330-            ->where('is_deleted', '0')->count();
+331-        $circular_count = Circular::where(['is_deleted'=> '0','is_active'=>'1'])->count();
+332-
+333-        return view('home')
+334-            ->with('abs_site_url', $this->abs_site_url)
+335-            ->with('rel_site_url', $this->rel_site_url)
+336-            ->with('staff_count', $staff_count)
+337-            ->with('project_count', $project_count)
+338-            ->with('content_count', $content_count)
+339-            ->with('notice_count', $notice_count)
+340-            ->with('circular_count', $circular_count)
+341-            ->with('site_name', $this->site_name);
+342-    }
+343-}
 doradmin@dorweb:/var/www/dor$
