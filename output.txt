@@ -3,15 +3,18 @@ doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 echo "===== GIT STATUS ====="
 git status --short
 
-echo "===== FILE TRACKING STATUS ====="
-git ls-files -v -- resources/views/users/employee-register.blade.php app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php
+echo "===== EMPLOYEE ROUTES ====="
+php artisan route:list --path=employee
 
-echo "===== SUBMIT TRANSACTION ====="
-sed -n '750,835p' app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php
+echo "===== LOGIN / REGISTRATION ROUTES ====="
+php artisan route:list | grep -Ei 'employee|registration|account.access'
 
-echo "===== REDIRECT DESTINATION ====="
-curl --resolve dor.gov.np:443:127.0.0.1 -sSI \
-https://dor.gov.np/employee/register | grep -iE 'HTTP/|location:'
+echo "===== RELATED CONTROLLERS ====="
+ls app/Http/Controllers/Employee/
+
+echo "===== EMPLOYEE AUTH MODEL ====="
+grep -RniE 'employee_user_accounts|employee_registration_requests|employee_login|forgot.password|reset.password' \
+app/Http/Controllers/Employee routes/web.php
 ===== GIT STATUS =====
  M app/Console/Commands/AddModule.php
  M app/Console/Commands/BuildNoticeSearchIndex.php
@@ -3089,95 +3092,119 @@ https://dor.gov.np/employee/register | grep -iE 'HTTP/|location:'
 ?? "\340\245\246\340\245\247"
 ?? "\340\245\250\340\245\246\340\245\256\340\245\251"
 ?? "\340\245\251"
-===== FILE TRACKING STATUS =====
-===== SUBMIT TRANSACTION =====
-            mb_strtolower(trim($registrationDraft->email)) !== $email ||
-            trim($registrationDraft->mobile) !== $mobile
-        ) {
-            return back()->with(
-                'employee_registration_error',
-                'The saved registration details could not be verified. Please restart registration.'
-            );
-        }
+===== EMPLOYEE ROUTES =====
 
-        $claim = $this->resolveOfficeClaim([
-            'claimed_office_id' => $registrationDraft->claimed_office_id,
-            'claimed_branch_office_id' => $registrationDraft->claimed_branch_office_id,
-            'claimed_unit_id' => $registrationDraft->claimed_unit_id,
-        ]);
+  GET|HEAD  admin/contact-directory/employees admin.contact-directory.employees.index › Admin\EmployeeMasterContro…
+  POST      admin/contact-directory/employees admin.contact-directory.employees.store › Admin\EmployeeMasterContro…
+  GET|HEAD  admin/contact-directory/employees/check-id admin.contact-directory.employees.check-id › Admin\Employee…
+  GET|HEAD  admin/contact-directory/employees/create admin.contact-directory.employees.create › Admin\EmployeeMast…
+  PUT       admin/contact-directory/employees/{id} admin.contact-directory.employees.update › Admin\EmployeeMaster…
+  GET|HEAD  admin/contact-directory/employees/{id}/edit admin.contact-directory.employees.edit › Admin\EmployeeMas…
+  POST      employee/account/lookup ..... employee.account.lookup › Employee\EmployeeAccountAccessController@lookup
+  POST      employee/account/lookup-by-contact employee.account.lookup-by-contact › Employee\EmployeeAccountAccess…
+  POST      employee/account/request employee.account.request › Employee\EmployeeAccountAccessController@submitReq…
+  POST      employee/account/send-otp . employee.account.send-otp › Employee\EmployeeAccountSetupController@sendOtp
+  POST      employee/account/verify employee.account.verify › Employee\EmployeeAccountSetupController@verifyAndReg…
+  GET|HEAD  employee/dashboard .................... employee.dashboard › Employee\EmployeeDashboardController@index
+  POST      employee/login ................................ employee.login › Employee\EmployeeLoginController@login
+  POST      employee/logout ............................. employee.logout › Employee\EmployeeLoginController@logout
+  GET|HEAD  employee/register employee.registration.form › Employee\EmployeeRegistrationRequestController@showRegi…
+  POST      employee/registration/send-otp employee.registration.send-otp › Employee\EmployeeRegistrationRequestCo…
+  POST      employee/registration/submit employee.registration.submit › Employee\EmployeeRegistrationRequestContro…
+  POST      employee/registration/verify employee.registration.verify › Employee\EmployeeRegistrationRequestContro…
+  GET|HEAD  {subdomain}/employee/{id} ........................................... StaffController@getEmployeeDetail
 
-        $result = DB::transaction(function () use (
-            $registrationId,
-            $email,
-            $mobile,
-            $claim,
-            $request,
-            $employeeId
-        ) {
-            $registration = DB::table('employee_registration_requests')
-                ->where('id', $registrationId)
-                ->lockForUpdate()
-                ->first();
+                                                                                                Showing [19] routes
 
-            if (
-                !$registration ||
-                $registration->status !== 'email_verified_draft' ||
-                $registration->email_verified_at === null
-            ) {
-                return 'unavailable';
-            }
-
-            if (
-                mb_strtolower(trim($registration->email)) !== $email ||
-                trim($registration->mobile) !== $mobile
-            ) {
-                return 'lookup_changed';
-            }
-
-            $flags = [];
-
-            $emailExists = DB::table('employee_contacts')
-                ->where('contact_type', 'email')
-                ->whereNull('valid_to')
-                ->whereRaw('LOWER(TRIM(contact_value)) = ?', [$email])
-                ->exists();
-
-            if ($emailExists) {
-                $flags[] = 'EMAIL_MATCH_REQUIRES_MANUAL_VERIFICATION';
-            }
-
-            if (
-                $claim['routing_target'] === 'role18' &&
-                (int) $claim['claimed_office_id'] !== self::DOR_OFFICE_ID
-            ) {
-                return 'invalid_route';
-            }
-
-            if (
-                $claim['routing_target'] === 'office12' &&
-                (
-                    empty($claim['routed_office_id']) ||
-                    (int) $claim['routed_office_id'] !== (int) $claim['claimed_office_id']
-                )
-            ) {
-                return 'invalid_route';
-            }
-
-            DB::table('employee_registration_requests')
-                ->where('id', $registrationId)
-                ->update([
-                    'employee_id' => $employeeId,
-                    'status' => 'pending_review',
-                    'remarks' => $flags
-                        ? '[AUTO REVIEW FLAGS] ' . implode('; ', $flags)
-                        : null,
-                    'request_ip' => $request->ip(),
-                    'user_agent' => substr((string) $request->userAgent(), 0, 500),
-                    'updated_at' => now(),
-                ]);
-
-            return 'submitted';
-===== REDIRECT DESTINATION =====
-HTTP/1.1 302 Found
-Location: https://dor.gov.np/admin/login
+===== LOGIN / REGISTRATION ROUTES =====
+  GET|HEAD  admin/contact-directory/account-access-requests admin.contact-directory.account-access-requests.index …
+  POST      admin/contact-directory/account-access-requests/{id}/approve admin.contact-directory.account-access-re…
+  POST      admin/contact-directory/account-access-requests/{id}/reject admin.contact-directory.account-access-req…
+  GET|HEAD  admin/contact-directory/employees admin.contact-directory.employees.index › Admin\EmployeeMasterContro…
+  POST      admin/contact-directory/employees admin.contact-directory.employees.store › Admin\EmployeeMasterContro…
+  GET|HEAD  admin/contact-directory/employees/check-id admin.contact-directory.employees.check-id › Admin\Employee…
+  GET|HEAD  admin/contact-directory/employees/create admin.contact-directory.employees.create › Admin\EmployeeMast…
+  PUT       admin/contact-directory/employees/{id} admin.contact-directory.employees.update › Admin\EmployeeMaster…
+  GET|HEAD  admin/contact-directory/employees/{id}/edit admin.contact-directory.employees.edit › Admin\EmployeeMas…
+  POST      admin/contact-directory/pending-requests/registration/{id}/approve admin.contact-directory.pending-req…
+  POST      admin/contact-directory/pending-requests/registration/{id}/reject admin.contact-directory.pending-requ…
+  GET|HEAD  admin/contact-directory/registration-structure admin.contact-directory.registration-structure.index › …
+  POST      admin/contact-directory/registration-structure/branches/{id}/delete admin.contact-directory.registrati…
+  GET|HEAD  admin/contact-directory/registration-structure/branches/{id}/edit admin.contact-directory.registration…
+  POST      admin/contact-directory/registration-structure/branches/{id}/update admin.contact-directory.registrati…
+  POST      admin/contact-directory/registration-structure/units admin.contact-directory.registration-structure.un…
+  POST      admin/contact-directory/registration-structure/units/{id}/delete admin.contact-directory.registration-…
+  GET|HEAD  admin/contact-directory/registration-structure/units/{id}/edit admin.contact-directory.registration-st…
+  POST      admin/contact-directory/registration-structure/units/{id}/update admin.contact-directory.registration-…
+  GET|HEAD  admin/contact-directory/transfers admin.contact-directory.transfers.index › Admin\EmployeeTransferCont…
+  POST      admin/contact-directory/transfers admin.contact-directory.transfers.store › Admin\EmployeeTransferCont…
+  GET|HEAD  admin/contact-directory/transfers/create admin.contact-directory.transfers.create › Admin\EmployeeTran…
+  GET|HEAD  admin/legacy-staff-mapping-review admin.legacy-staff-mapping-review.index › Admin\EmployeeLegacyMappin…
+  POST      employee/account/lookup ..... employee.account.lookup › Employee\EmployeeAccountAccessController@lookup
+  POST      employee/account/lookup-by-contact employee.account.lookup-by-contact › Employee\EmployeeAccountAccess…
+  POST      employee/account/request employee.account.request › Employee\EmployeeAccountAccessController@submitReq…
+  POST      employee/account/send-otp . employee.account.send-otp › Employee\EmployeeAccountSetupController@sendOtp
+  POST      employee/account/verify employee.account.verify › Employee\EmployeeAccountSetupController@verifyAndReg…
+  GET|HEAD  employee/dashboard .................... employee.dashboard › Employee\EmployeeDashboardController@index
+  POST      employee/login ................................ employee.login › Employee\EmployeeLoginController@login
+  POST      employee/logout ............................. employee.logout › Employee\EmployeeLoginController@logout
+  GET|HEAD  employee/register employee.registration.form › Employee\EmployeeRegistrationRequestController@showRegi…
+  POST      employee/registration/send-otp employee.registration.send-otp › Employee\EmployeeRegistrationRequestCo…
+  POST      employee/registration/submit employee.registration.submit › Employee\EmployeeRegistrationRequestContro…
+  POST      employee/registration/verify employee.registration.verify › Employee\EmployeeRegistrationRequestContro…
+  GET|HEAD  {subdomain}/employee/{id} ........................................... StaffController@getEmployeeDetail
+===== RELATED CONTROLLERS =====
+EmployeeAccountAccessController.php
+EmployeeAccountSetupController.php
+EmployeeDashboardController.php
+EmployeeLoginController.php
+EmployeeRegistrationRequestController.php
+EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237
+EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612
+===== EMPLOYEE AUTH MODEL =====
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612:13            ? DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612:28                DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612:29                $registrationId = DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612:35                DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612:40            $registration = DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612:46            DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612:55            $registration = DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612:62            DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeLoginController.php:29:                'employee_login_error',
+app/Http/Controllers/Employee/EmployeeLoginController.php:36:                'employee_user_accounts as links',
+app/Http/Controllers/Employee/EmployeeLoginController.php:67:                'employee_login_error',
+app/Http/Controllers/Employee/EmployeeLoginController.php:83:                'employee_login_error',
+app/Http/Controllers/Employee/EmployeeLoginController.php:98:                'employee_login_error',
+app/Http/Controllers/Employee/EmployeeAccountAccessController.php:45:        $activeLink = DB::table('employee_user_accounts as links')
+app/Http/Controllers/Employee/EmployeeAccountAccessController.php:174:        $activeLink = DB::table('employee_user_accounts as links')
+app/Http/Controllers/Employee/EmployeeAccountAccessController.php:237:            $activeLinkExists = DB::table('employee_user_accounts')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php:255:            $registrationDraft = DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php:334:            ? DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php:485:                DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php:493:                $registrationId = DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php:556:                DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php:606:            $registration = DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php:670:            DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php:742:        $registrationDraft = DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php:773:            $registration = DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php:822:            DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeAccountSetupController.php:59:        $activeLinkExists = DB::table('employee_user_accounts')
+app/Http/Controllers/Employee/EmployeeAccountSetupController.php:208:            $activeLink = DB::table('employee_user_accounts')
+app/Http/Controllers/Employee/EmployeeAccountSetupController.php:380:                $activeLink = DB::table('employee_user_accounts')
+app/Http/Controllers/Employee/EmployeeAccountSetupController.php:567:                $linkId = DB::table('employee_user_accounts')->insertGetId([
+app/Http/Controllers/Employee/EmployeeAccountSetupController.php:588:                    'table_name' => 'employee_user_accounts',
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237:13            ? DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237:28                DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237:29                $registrationId = DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237:35                DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237:40            $registration = DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237:46            DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237:55            $registration = DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237:62            DB::table('employee_registration_requests')
+app/Http/Controllers/Employee/EmployeeDashboardController.php:15:        $employee = DB::table('employee_user_accounts as links')
+routes/web.php:85:Route::get('admin/forgot-password', array('as' => 'admin.password.request', 'uses' => 'Admin\PasswordResetOtpController@showForgotPassword'));
+routes/web.php:86:Route::get('admin/forgot-password/{officeSlug}', [
+routes/web.php:90:Route::post('admin/forgot-password', array('as' => 'admin.password.email', 'uses' => 'Admin\PasswordResetOtpController@sendOtp'))->middleware('throttle:5,1');
+routes/web.php:91:Route::get('admin/reset-password', array('as' => 'admin.password.reset', 'uses' => 'Admin\PasswordResetOtpController@showResetForm'));
+routes/web.php:92:Route::post('admin/reset-password', array('as' => 'admin.password.verify', 'uses' => 'Admin\PasswordResetOtpController@resetPassword'))->middleware('throttle:10,1');
 doradmin@dorweb:/var/www/dor$
