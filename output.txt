@@ -1,1318 +1,1535 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-echo "===== EMPLOYEE MASTER AUTHORIZATION ====="
-sed -n '1,210p' app/Http/Controllers/Admin/EmployeeMasterController.php
+echo "===== ACCOUNT SETUP: MASTER CREATION ====="
+grep -n -B25 -A145 "employeeMasterId\|DB::table('employees')->insert" \
+app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php
 
 echo
-echo "===== EMPLOYEE MASTER UPDATE METHOD ====="
-grep -n "function update\|function authorizeEmployeeMaster\|function assertCanManageEmployee\|function isOwnOfficeOnly" app/Http/Controllers/Admin/EmployeeMasterController.php
+echo "===== EMPLOYEE MASTER: AUTHORIZATION ====="
+grep -n -A65 -B15 "authorizeEmployeeMaster\|assertCanManageEmployee\|isOwnOfficeOnly" \
+app/Http/Controllers/Admin/EmployeeMasterController.php
 
 echo
-echo "===== EMPLOYEE MASTER UPDATE CODE ====="
-sed -n '440,760p' app/Http/Controllers/Admin/EmployeeMasterController.php
+echo "===== EMPLOYEE MASTER: UPDATE METHOD ====="
+grep -n -A220 "public function update" \
+app/Http/Controllers/Admin/EmployeeMasterController.php
 
 echo
-echo "===== REGISTRATION APPROVAL CONTROLLER ====="
-grep -n "function approveRegistration\|function rejectRegistration\|function reviewRegistration" app/Http/Controllers/Admin/PendingRequestsController.php
-sed -n '1,280p' app/Http/Controllers/Admin/PendingRequestsController.php
+echo "===== REGISTRATION MIGRATIONS ====="
+grep -Rni -A100 "create_employee_registration_requests_table\|employee_registration_requests" \
+database/migrations | head -240
 
 echo
-echo "===== ACCOUNT SETUP MASTER CREATION AND ACCOUNT LINK ====="
-grep -n "employees.*insert\|employee_details.*insert\|employee_office_assignments\|employee_contacts.*insert\|employee_user_accounts\|verifyAndRegister" app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php
-sed -n '220,560p' app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php
+echo "===== REGISTRATION AND EMPLOYEE ROUTES ====="
+grep -Rni -B5 -A12 "registration.approve\|employee.profile.complete\|EmployeeMasterController" \
+routes
 
 echo
-echo "===== REGISTRATION REQUEST TABLE MIGRATION ====="
-sed -n '1,240p' database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php
-
-echo
-echo "===== APPROVAL ROUTES AND MIDDLEWARE ====="
-grep -n -B5 -A12 "approveRegistration\|rejectRegistration" routes/web.php
-===== EMPLOYEE MASTER AUTHORIZATION =====
-<?php
-
-namespace App\Http\Controllers\Admin;
-
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
-
-class EmployeeMasterController extends Controller
-{
-    private function prepareEmployeePhoto(?string $token): ?string
-    {
-        if (!$token) {
-            return null;
-        }
-
-        $upload = app(\App\Services\PhotoStudio\PhotoStudioService::class)
-            ->getAcceptedUpload('employee', $token, (int) Auth::id());
-
-        $directory = public_path('uploads/employee_photos');
-
-        if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
-            throw new \RuntimeException('Unable to create employee photo directory.');
-        }
-
-        $filename = 'employee_' . bin2hex(random_bytes(16)) . '.jpg';
-        $destination = $directory . DIRECTORY_SEPARATOR . $filename;
-
-        if (!copy($upload->getRealPath(), $destination)) {
-            throw new \RuntimeException('Unable to save employee photo.');
-        }
-
-        return 'employee_photos/' . $filename;
-    }
-
-    private function discardEmployeePhoto(?string $path): void
-    {
-        if (!$path || !preg_match('/^employee_photos\\/employee_[a-f0-9]{32}\\.jpg$/', $path)) {
-            return;
-        }
-
-        $file = public_path('uploads/' . $path);
-
-        if (is_file($file)) {
-            @unlink($file);
-        }
-    }
-
-    private function completeEmployeePhoto(?string $token, ?string $newPath, ?string $oldPath = null): void
-    {
-        if ($token) {
-            try {
-                app(\App\Services\PhotoStudio\PhotoStudioService::class)
-                    ->completeAcceptedPreview('employee', $token, (int) Auth::id());
-            } catch (\Throwable $e) {
-                report($e);
-            }
-        }
-
-        if ($newPath && $oldPath && $newPath !== $oldPath) {
-            $this->discardEmployeePhoto($oldPath);
-        }
-    }
-
-    private function authorizeEmployeeMaster(): void
-    {
-        $user = Auth::user();
-
-        abort_unless(
-            $user && (string) $user->is_active === '1'
-            && $user->deleted_at === null,
-            403
-        );
-
-        $type = (int) $user->user_type_id;
-
-        abort_unless(
-            in_array($type, [12, 18], true),
-            403,
-            'You are not authorized to access Employee Master.'
-        );
-    }
-
-    private function isOwnOfficeOnly(): bool
-    {
-        $user = Auth::user();
-
-        return (int) $user->user_type_id === 12;
-    }
-
-    private function assertCanManageEmployee(int $id): object
-    {
-        $employee = DB::table('employees')
-            ->where('id', $id)
-            ->whereNull('deleted_at')
-            ->first();
-
-        abort_unless($employee, 404);
-
-        if ($this->isOwnOfficeOnly()) {
-            $allowed = DB::table('employee_office_assignments')
-                ->where('employee_master_id', $id)
-                ->where('office_id', Auth::user()->office_id)
-                ->where('is_primary', 1)
-                ->whereNull('valid_to')
-                ->exists();
-
-            abort_unless($allowed, 403);
-        }
-
-        return $employee;
-    }
-
-    private function formData(): array
-    {
-        $offices = DB::table('office as o')
-            ->join('office_detail as od', function ($join) {
-                $join->on('od.office_id', '=', 'o.id')
-                    ->where('od.language_id', 2);
-            })
-            ->where('o.is_active', '1')
-            ->where('o.is_deleted', '0')
-            ->whereNotNull('od.office_name')
-            ->orderBy('od.office_name')
-            ->select('o.id', 'od.office_name')
-            ->get();
-
-        if ($this->isOwnOfficeOnly()) {
-            $offices = $offices->where(
-                'id',
-                (int) Auth::user()->office_id
-            )->values();
-
-            abort_unless($offices->isNotEmpty(), 403,
-                'Your office is not available for Employee Master.');
-        }
-
-        $designations = DB::table('designation_masters')
-            ->where('is_active', 1)
-            ->orderBy('display_order')
-            ->orderBy('name_english')
-            ->get(['id', 'name_nepali', 'name_english']);
-
-        $statuses = DB::table('contact_status_masters')
-            ->where('is_active', 1)
-            ->orderBy('sort_order')
-            ->get(['id', 'status_name']);
-
-        return compact('offices', 'designations', 'statuses');
-    }
-
-    private function writeAudit(
-        int $employeeId,
-        string $action,
-        array $newValues,
-        ?array $oldValues = null
-    ): void {
-        DB::table('employee_audit_logs')->insert([
-            'employee_master_id' => $employeeId,
-            'user_id' => Auth::id(),
-            'action' => $action,
-            'table_name' => 'employees',
-            'record_id' => $employeeId,
-            'old_values' => $oldValues ? json_encode($oldValues) : null,
-            'new_values' => json_encode($newValues),
-            'ip_address' => request()->ip(),
-            'user_agent' => substr((string) request()->userAgent(), 0, 500),
-            'created_at' => now(),
-        ]);
-    }
-
-    private function syncEmployeeContact(
-        int $employeeId,
-        string $type,
-        ?string $value,
-        bool $isPrimary,
-        string $validFrom,
-        $now
-    ): void {
-        $old = DB::table('employee_contacts')
-            ->where('employee_master_id', $employeeId)
-            ->where('contact_type', $type)
-            ->whereNull('valid_to')
-            ->orderByDesc('id')
-            ->first();
-
-        $value = trim((string) ($value ?? ''));
-
-        if ($old && $old->contact_value === $value) {
-            return;
-        }
-
-        if ($old) {
-            DB::table('employee_contacts')
-                ->where('id', $old->id)
-                ->update([
-                    'valid_to' => now()->toDateString(),
-                    'updated_at' => $now,
-                ]);
-        }
-
-        if ($value === '') {
-            return;
-        }
-
-        DB::table('employee_contacts')->insert([
-            'employee_master_id' => $employeeId,
-            'contact_type' => $type,
-
-===== EMPLOYEE MASTER UPDATE METHOD =====
-67:    private function authorizeEmployeeMaster(): void
-86:    private function isOwnOfficeOnly(): bool
-93:    private function assertCanManageEmployee(int $id): object
-535:    public function update(Request $request, int $id)
-
-===== EMPLOYEE MASTER UPDATE CODE =====
-                'valid_from' => $validated['valid_from'],
-                'created_by' => Auth::id(),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-
-            $this->syncEmployeeContact(
-                $employeeId, 'mobile', $validated['contact_number'],
-                true, $validated['valid_from'], $now
-            );
-            $this->syncEmployeeContact(
-                $employeeId, 'alternative_mobile', $validated['alternative_mobile'] ?? null,
-                false, $validated['valid_from'], $now
-            );
-            $this->syncEmployeeContact(
-                $employeeId, 'email', $validated['email_address'],
-                false, $validated['valid_from'], $now
-            );
-
-            $this->writeAudit($employeeId, 'created', [
-                'employee_id' => $validated['employee_id'],
-                'office_id' => $validated['office_id'],
-                'designation_master_id' => $designationMaster->id,
-                'legacy_designation_id' => $legacyDesignationId,
-            ]);
-            });
-        } catch (\Throwable $e) {
-            $this->discardEmployeePhoto($newPhotoPath);
-            throw $e;
-        }
-
-        $this->completeEmployeePhoto($photoToken, $newPhotoPath);
-
-        return redirect()
-            ->route('admin.contact-directory.employees.index')
-            ->with('success', 'Employee added successfully.');
-    }
-
-    public function edit(int $id)
-    {
-        $this->authorizeEmployeeMaster();
-
-        $employee = $this->assertCanManageEmployee($id);
-
-        $employmentStatus = DB::table('employment_status_masters')
-            ->where('status_code', $employee->employment_status)
-            ->value('status_name') ?: 'Unknown';
-
-        $assignment = DB::table('employee_office_assignments')
-            ->where('employee_master_id', $id)
-            ->where('is_primary', 1)
-            ->whereNull('valid_to')
-            ->first();
-
-        abort_unless($assignment, 404, 'Active primary assignment not found.');
-
-        if (!$assignment->designation_master_id && $assignment->designation_id) {
-            $assignment->designation_master_id = DB::table('designation_master_legacy_mappings')
-                ->where('legacy_designation_id', $assignment->designation_id)
-                ->value('designation_master_id');
-        }
-
-        $details = DB::table('employee_details')
-            ->where('employee_master_id', $id)
-            ->get()
-            ->keyBy('language_id');
-
-        $contacts = DB::table('employee_contacts')
-            ->where('employee_master_id', $id)
-            ->whereNull('valid_to')
-            ->orderByDesc('id')
-            ->get()
-            ->unique('contact_type')
-            ->keyBy('contact_type');
-
-        return view(
-            'contact_directory.admin.employees.form',
-            array_merge($this->formData(), [
-                'employee' => $employee,
-                'employmentStatus' => $employmentStatus,
-                'assignment' => $assignment,
-                'nameNepali' => $details->get(1)->full_name ?? '',
-                'nameEnglish' => $details->get(2)->full_name ?? '',
-                'bioNepali' => $details->get(1)->bio ?? '',
-                'bioEnglish' => $details->get(2)->bio ?? '',
-                'mobileNumber' => $contacts->get('mobile')->contact_value ?? '',
-                'alternativeMobile' => $contacts->get('alternative_mobile')->contact_value ?? '',
-                'emailAddress' => $contacts->get('email')->contact_value ?? '',
-                'pageTitle' => 'Edit Employee',
-                'formAction' => route('admin.contact-directory.employees.update', $id),
-                'isEdit' => true,
-            ])
-        );
-    }
-
-    public function update(Request $request, int $id)
-    {
-        $this->authorizeEmployeeMaster();
-
-        $employee = $this->assertCanManageEmployee($id);
-
-        $oldAssignment = DB::table('employee_office_assignments')
-            ->where('employee_master_id', $id)
-            ->where('is_primary', 1)
-            ->whereNull('valid_to')
-            ->first();
-
-        abort_unless($oldAssignment, 404);
-
-        $validated = $request->validate([
-            'employee_id' => [
-                'required', 'string', 'max:100',
-                Rule::unique('employees', 'employee_id')->ignore($id),
-            ],
-            'name_nepali' => ['required', 'string', 'max:255'],
-            'name_english' => ['required', 'string', 'max:255'],
-            'bio_nepali' => ['nullable', 'string', 'max:10000'],
-            'bio_english' => ['nullable', 'string', 'max:10000'],
-            'office_id' => [
-                'required',
-                Rule::exists('office', 'id')
-                    ->where('is_active', '1')
-                    ->where('is_deleted', '0'),
-            ],
-            'designation_master_id' => [
-                'required', 'integer',
-                Rule::exists('designation_masters', 'id')->where('is_active', 1),
-            ],
-            'valid_from' => ['required', 'date'],
-            'contact_status_master_id' => [
-                'required',
-                Rule::exists('contact_status_masters', 'id')
-                    ->where('is_active', 1),
-            ],
-            'contact_number' => ['required', 'regex:/^9[0-9]{9}$/'],
-            'alternative_mobile' => [
-                'nullable', 'regex:/^9[0-9]{9}$/',
-                'different:contact_number',
-            ],
-            'email_address' => ['required', 'email:rfc', 'max:255'],
-            'photo_studio_token' => ['nullable', 'regex:/^[a-f0-9]{48}$/'],
-        ]);
-
-        if ($this->isOwnOfficeOnly()) {
-            $validated['office_id'] = (int) Auth::user()->office_id;
-        }
-
-        if ((int) $validated['office_id'] !== (int) $oldAssignment->office_id) {
-            return back()->withInput()->withErrors([
-                'office_id' => 'Office cannot be changed from Employee Edit. Submit a Transfer Request instead.',
-            ]);
-        }
-
-        $designationMaster = DB::table('designation_masters')
-            ->where('id', $validated['designation_master_id'])
-            ->where('is_active', 1)
-            ->first();
-
-        abort_unless($designationMaster, 422, 'Invalid designation.');
-
-        $legacyDesignationId = DB::table('designation_master_legacy_mappings')
-            ->where('designation_master_id', $designationMaster->id)
-            ->value('legacy_designation_id');
-
-        $oldMasterId = $oldAssignment->designation_master_id;
-        if (!$oldMasterId && $oldAssignment->designation_id) {
-            $oldMasterId = DB::table('designation_master_legacy_mappings')
-                ->where('legacy_designation_id', $oldAssignment->designation_id)
-                ->value('designation_master_id');
-        }
-
-        $assignmentChanged =
-            (int) $oldAssignment->office_id !== (int) $validated['office_id']
-            || (int) $oldMasterId !== (int) $validated['designation_master_id']
-            || $oldAssignment->valid_from !== $validated['valid_from'];
-
-        if ($assignmentChanged && $validated['valid_from'] <= $oldAssignment->valid_from) {
-            return back()->withInput()->withErrors([
-                'valid_from' =>
-                    'Assignment change date must be later than the current assignment start date.',
-            ]);
-        }
-
-        $photoToken = $validated['photo_studio_token'] ?? null;
-        $newPhotoPath = $this->prepareEmployeePhoto($photoToken);
-
-        try {
-            DB::transaction(function () use (
-            $id, $employee, $oldAssignment, $validated, $newPhotoPath,
-            $designationMaster, $legacyDesignationId, $assignmentChanged
-        ) {
-            $now = now();
-
-            $oldValues = [
-                'employee_id' => $employee->employee_id,
-                'contact_status_master_id' => $employee->contact_status_master_id,
-                'office_id' => $oldAssignment->office_id,
-                'designation_id' => $oldAssignment->designation_id,
-                'designation_master_id' => $oldAssignment->designation_master_id,
-            ];
-
-            DB::table('employees')->where('id', $id)->update([
-                'employee_id' => trim($validated['employee_id']),
-                'photo_path' => $newPhotoPath ?: $employee->photo_path,
-                'contact_status_master_id' => $validated['contact_status_master_id'],
-                'updated_at' => $now,
-            ]);
-
-            foreach ([
-                1 => ['name_nepali', 'bio_nepali'],
-                2 => ['name_english', 'bio_english'],
-            ] as $languageId => [$nameField, $bioField]) {
-                DB::table('employee_details')->updateOrInsert(
-                    [
-                        'employee_master_id' => $id,
-                        'language_id' => $languageId,
-                    ],
-                    [
-                        'full_name' => trim($validated[$nameField]),
-                        'bio' => $validated[$bioField] ?? null,
-                        'updated_at' => $now,
-                        'created_at' => $now,
-                    ]
-                );
-            }
-
-            if ($assignmentChanged) {
-                $endDate = date(
-                    'Y-m-d',
-                    strtotime($validated['valid_from'] . ' -1 day')
-                );
-
-                DB::table('employee_office_assignments')
-                    ->where('id', $oldAssignment->id)
-                    ->update([
-                        'valid_to' => $endDate,
-                        'updated_at' => $now,
-                    ]);
-
-                DB::table('employee_office_assignments')->insert([
-                    'employee_master_id' => $id,
-                    'office_id' => $validated['office_id'],
-                    'designation' => $designationMaster->name_english,
-                    'designation_id' => $legacyDesignationId,
-                    'designation_master_id' => $designationMaster->id,
-                    'assignment_type' => 'primary',
-                    'is_primary' => 1,
-                    'valid_from' => $validated['valid_from'],
-                    'created_by' => Auth::id(),
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-            }
-
-            $this->syncEmployeeContact(
-                $id, 'mobile', $validated['contact_number'],
-                true, now()->toDateString(), $now
-            );
-            $this->syncEmployeeContact(
-                $id, 'alternative_mobile', $validated['alternative_mobile'] ?? null,
-                false, now()->toDateString(), $now
-            );
-            $this->syncEmployeeContact(
-                $id, 'email', $validated['email_address'],
-                false, now()->toDateString(), $now
-            );
-
-            $this->writeAudit($id, 'updated', [
-                'employee_id' => $validated['employee_id'],
-                'office_id' => $validated['office_id'],
-                'designation_master_id' => $designationMaster->id,
-                'legacy_designation_id' => $legacyDesignationId,
-                'assignment_changed' => $assignmentChanged,
-            ], $oldValues);
-            });
-        } catch (\Throwable $e) {
-            $this->discardEmployeePhoto($newPhotoPath);
-            throw $e;
-        }
-
-        $this->completeEmployeePhoto($photoToken, $newPhotoPath, $employee->photo_path);
-
-        return redirect()
-            ->route('admin.contact-directory.employees.index')
-            ->with('success', 'Employee updated successfully.');
-    }
-}
-
-===== REGISTRATION APPROVAL CONTROLLER =====
-270:    private function reviewRegistration(Request $request, int $id, string $decision)
-338:    public function approveRegistration(Request $request, $id)
-343:    public function rejectRegistration(Request $request, $id)
-<?php
-
-namespace App\Http\Controllers\Admin;
-
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-
-class PendingRequestsController extends Controller
-{
-    public function index(Request $request)
-    {
-        $user = Auth::user();
-
-        abort_unless(
-            $user
-            && (string) $user->is_active === '1'
-            && $user->deleted_at === null
-            && in_array((int) $user->user_type_id, [12, 18], true),
-            403
-        );
-
-        $roleId = (int) $user->user_type_id;
-        $isRole18 = $roleId === 18;
-
-        $allowedTabs = [
-            'registration',
-            'transfers',
-            'employment-status',
-            'account-access',
-        ];
-
-        $activeTab = trim((string) $request->input('tab', 'registration'));
-
-        if (!in_array($activeTab, $allowedTabs, true)) {
-            $activeTab = 'registration';
-        }
-
-        $statusOptions = ['pending', 'approved', 'rejected', 'executed'];
-
-        $employmentStatus = trim((string) $request->input('employment_status', ''));
-        $transferStatus = trim((string) $request->input('transfer_status', ''));
-        $accountAccessStatus = trim((string) $request->input('account_access_status', ''));
-
-        if (!in_array($employmentStatus, $statusOptions, true)) {
-            $employmentStatus = '';
-        }
-
-        if (!in_array($transferStatus, $statusOptions, true)) {
-            $transferStatus = '';
-        }
-
-        if (!in_array($accountAccessStatus, ['pending', 'approved', 'rejected'], true)) {
-            $accountAccessStatus = '';
-        }
-
-        // Employment Status: Role 12 sees own office; Role 18 sees all.
-        $employmentQuery = DB::table('employee_employment_status_requests as r')
-            ->join('employees as e', 'e.id', '=', 'r.employee_master_id')
-            ->leftJoin('employee_details as en', function ($join) {
-                $join->on('en.employee_master_id', '=', 'e.id')
-                    ->where('en.language_id', 2);
-            })
-            ->leftJoin('employee_details as ne', function ($join) {
-                $join->on('ne.employee_master_id', '=', 'e.id')
-                    ->where('ne.language_id', 1);
-            })
-            ->leftJoin('office_detail as od', function ($join) {
-                $join->on('od.office_id', '=', 'r.office_id')
-                    ->where('od.language_id', 2);
-            })
-            ->leftJoin('users as requester', 'requester.id', '=', 'r.requested_by')
-            ->leftJoin('users as reviewer', 'reviewer.id', '=', 'r.reviewed_by')
-            ->whereNull('e.deleted_at')
-            ->select([
-                'r.*',
-                'e.employee_id',
-                'en.full_name as name_english',
-                'ne.full_name as name_nepali',
-                'od.office_name',
-                'requester.username as requester_name',
-                'reviewer.username as reviewer_name',
-            ]);
-
-        if ($roleId === 12) {
-            $employmentQuery->where('r.office_id', (int) $user->office_id);
-        }
-
-        if ($employmentStatus !== '') {
-            $employmentQuery->where('r.status', $employmentStatus);
-        }
-
-        $employmentRequests = $employmentQuery
-            ->orderByDesc('r.created_at')
-            ->paginate(20, ['*'], 'employment_page')
-            ->appends($request->except('employment_page', 'transfer_page'));
-
-        // Transfers: each role sees only its own review queue.
-        // Role 18 does not see individual requests already resolved by Role 12.
-        $resolvedByRole12Count = 0;
-
-        if ($roleId === 18) {
-            $resolvedByRole12Count = DB::table('employee_transfer_review_steps')
-                ->where('review_stage', 'role18')
-                ->where('status', 'closed_by_role12')
-                ->count();
-        }
-
-        $transferQuery = DB::table('employee_transfer_requests as tr')
-            ->join('employees as e', 'e.id', '=', 'tr.employee_master_id')
-            ->leftJoin('employee_details as en', function ($join) {
-                $join->on('en.employee_master_id', '=', 'e.id')
-                    ->where('en.language_id', 2);
-            })
-            ->leftJoin('employee_details as ne', function ($join) {
-                $join->on('ne.employee_master_id', '=', 'e.id')
-                    ->where('ne.language_id', 1);
-            })
-            ->leftJoin('office_detail as src', function ($join) {
-                $join->on('src.office_id', '=', 'tr.from_office_id')
-                    ->where('src.language_id', 2);
-            })
-            ->leftJoin('office_detail as dst', function ($join) {
-                $join->on('dst.office_id', '=', 'tr.to_office_id')
-                    ->where('dst.language_id', 2);
-            })
-            ->leftJoin('users as requester', 'requester.id', '=', 'tr.requested_by')
-            ->leftJoin('employee_transfer_review_steps as r12', function ($join) {
-                $join->on('r12.transfer_request_id', '=', 'tr.id')
-                    ->where('r12.review_stage', 'role12')
-                    ->where('r12.review_round', 1);
-            })
-            ->leftJoin('employee_transfer_review_steps as r18', function ($join) {
-                $join->on('r18.transfer_request_id', '=', 'tr.id')
-                    ->where('r18.review_stage', 'role18')
-                    ->where('r18.review_round', 1);
-            })
-            ->whereNull('e.deleted_at')
-            ->select([
-                'tr.*',
-                'e.employee_id',
-                'en.full_name as name_english',
-                'ne.full_name as name_nepali',
-                'src.office_name as from_office_name',
-                'dst.office_name as to_office_name',
-                'requester.username as requester_name',
-                'r12.status as role12_review_status',
-                'r18.status as role18_review_status',
-            ]);
-
-        if ($roleId === 12) {
-            $transferQuery->where('tr.from_office_id', (int) $user->office_id);
-        } else {
-            $transferQuery->where(function ($query) {
-                $query->whereNull('r18.status')
-                    ->orWhere('r18.status', '<>', 'closed_by_role12');
-            });
-        }
-
-        if ($transferStatus !== '') {
-            $transferQuery->where('tr.status', $transferStatus);
-        }
-
-        $transfers = $transferQuery
-            ->orderByDesc('tr.created_at')
-            ->paginate(20, ['*'], 'transfer_page')
-            ->appends($request->except('employment_page', 'transfer_page'));
-
-        // Preliminary registrations: preserve existing routing rules.
-        $registrationQuery = DB::table('employee_registration_requests')
-            ->select([
-                'id',
-                'full_name',
-                'employee_id',
-                'email',
-                'mobile',
-                'alternative_email',
-                'alternative_mobile',
-                'designation',
-                'claimed_office_id',
-                'claimed_branch_office_id',
-                'claimed_unit_id',
-                'claimed_dor_section',
-                'claimed_office_name_snapshot',
-                'claimed_branch_name_snapshot',
-                'claimed_unit_name_snapshot',
-                'email_verified_at',
-                'status',
-                'created_at',
-            ])
-            ->where('status', 'pending_review');
-
-        if ($roleId === 12) {
-            $registrationQuery
-                ->where('routing_target', 'office12')
-                ->where('routed_office_id', (int) $user->office_id);
-        }
-
-        $registrationRequests = $registrationQuery
-            ->orderByDesc('created_at')
-            ->paginate(20, ['*'], 'registration_page')
-            ->appends(['tab' => 'registration']);
-
-        // Account Access: Role 12 sees own office; Role 18 sees all.
-        $accountAccessQuery = DB::table('employee_account_access_requests as r')
-            ->join('employees as e', 'e.id', '=', 'r.employee_master_id')
-            ->leftJoin('employee_details as en', function ($join) {
-                $join->on('en.employee_master_id', '=', 'e.id')
-                    ->where('en.language_id', 2);
-            })
-            ->leftJoin('employee_details as ne', function ($join) {
-                $join->on('ne.employee_master_id', '=', 'e.id')
-                    ->where('ne.language_id', 1);
-            })
-            ->leftJoin('employee_office_assignments as a', function ($join) {
-                $join->on('a.employee_master_id', '=', 'e.id')
-                    ->where('a.is_primary', 1)
-                    ->whereNull('a.valid_to');
-            })
-            ->leftJoin('office_detail as od', function ($join) {
-                $join->on('od.office_id', '=', 'a.office_id')
-                    ->where('od.language_id', 2);
-            })
-            ->leftJoin('users as reviewer', 'reviewer.id', '=', 'r.reviewed_by')
-            ->whereNull('e.deleted_at')
-            ->select([
-                'r.*',
-                'e.employee_id',
-                'en.full_name as name_english',
-                'ne.full_name as name_nepali',
-                'a.office_id',
-                'od.office_name',
-                'reviewer.username as reviewer_name',
-            ]);
-
-        if ($roleId === 12) {
-            $accountAccessQuery->where('a.office_id', (int) $user->office_id);
-        }
-
-        if ($accountAccessStatus !== '') {
-            $accountAccessQuery->where('r.status', $accountAccessStatus);
-        }
-
-        $accountAccessRequests = $accountAccessQuery
-            ->orderByDesc('r.created_at')
-            ->paginate(20, ['*'], 'account_access_page')
-            ->appends($request->except('account_access_page'));
-
-        return view('contact_directory.admin.pending_requests.index', compact(
-            'employmentRequests',
-            'transfers',
-            'employmentStatus',
-            'transferStatus',
-            'registrationRequests',
-            'accountAccessRequests',
-            'accountAccessStatus',
-            'activeTab',
-            'isRole18',
-            'roleId',
-            'resolvedByRole12Count'
-        ));
-    }
-
-    /**
-     * Final review of a preliminary employee registration.
-     * Either Role 12 (own office) or Role 18 (global) may decide once.
-     * Approval does not create an employee or verify the claimed Employee ID.
-     */
-    private function reviewRegistration(Request $request, int $id, string $decision)
-    {
-        $user = Auth::user();
-
-        abort_unless(
-            $user
-            && (string) $user->is_active === '1'
-            && $user->deleted_at === null
-            && in_array((int) $user->user_type_id, [12, 18], true),
-            403
-        );
-
-===== ACCOUNT SETUP MASTER CREATION AND ACCOUNT LINK =====
-255:    public function verifyAndRegister(Request $request)
-402:                if (DB::table('employee_user_accounts')
-403:                    ->join('employees', 'employees.id', '=', 'employee_user_accounts.employee_master_id')
-404:                    ->whereNull('employee_user_accounts.unlinked_at')
+echo "===== RELEVANT DATABASE COLUMNS ====="
+php artisan tinker --execute='foreach (["employees","employee_details","employee_office_assignments","employee_contacts","employee_registration_requests","employee_audit_logs"] as $t) { echo "\n".$t.": "; dump(Schema::hasTable($t) ? Schema::getColumnListing($t) : "TABLE NOT FOUND"); }'
+===== ACCOUNT SETUP: MASTER CREATION =====
+397-                    ->where('email_normalized', $email)
+398-                    ->exists()) {
+399-                    return 'email_exists';
+400-                }
+401-
+402-                if (DB::table('employee_user_accounts')
+403-                    ->join('employees', 'employees.id', '=', 'employee_user_accounts.employee_master_id')
+404-                    ->whereNull('employee_user_accounts.unlinked_at')
+405-                    ->whereRaw('LOWER(TRIM(employees.employee_id)) = ?', [mb_strtolower($employeeId)])
+406-                    ->exists()) {
+407-                    return 'already_linked';
+408-                }
+409-
+410-                $roleAvailable = DB::table('usertype')
+411-                    ->where('id', 19)
+412-                    ->where('is_active', 1)
+413-                    ->where('is_deleted', 0)
+414-                    ->exists();
+415-
+416-                if (!$roleAvailable) {
+417-                    return 'role_unavailable';
+418-                }
+419-
+420-                $now = now();
+421-
 422:                $employeeMasterId = DB::table('employees')->insertGetId([
-431:                    DB::table('employee_details')->insert([
-497:                    DB::table('employee_contacts')->insert(array_merge($contact, [
-516:                $linkId = DB::table('employee_user_accounts')->insertGetId([
-538:                    'table_name' => 'employee_user_accounts',
-                'recipient_domain' => $recipientDomain,
-                'exception' => get_class($exception),
-            ]);
-
-            $sent = false;
-        }
-
-        if (!$sent) {
-            DB::table('employee_registration_account_otps')
-                ->where('registration_request_id', $registrationId)
-                ->whereNull('used_at')
-                ->update([
-                    'used_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-            return back()->with(
-                'employee_account_error',
-                'OTP email could not be sent. Please try again later.'
-            );
-        }
-
-        $request->session()->put('employee_registration_account_otp_pending', true);
-
-        return back()->with(
-            'employee_account_otp_sent',
-            'An account setup OTP has been sent to your registered verified email. It is valid for 5 minutes.'
-        );
-    }
-
-
-    /**
-     * Verify registration account OTP and create a preliminary
-     * Employee Master record and Employee login atomically.
-     */
-    public function verifyAndRegister(Request $request)
-    {
-        $validated = $request->validate([
-            'otp' => ['required', 'digits:6'],
-            'password' => ['required', 'string', 'min:8', 'max:100', 'confirmed'],
-        ]);
-
-        $registrationId = (int) $request->session()->get(
-            'employee_registration_account_request_id',
-            0
-        );
-
-        if (
-            $registrationId < 1 ||
-            $request->session()->get('employee_lookup_state') !== 'registration_approved' ||
-            !$request->session()->get('employee_registration_account_otp_pending')
-        ) {
-            return back()->with(
-                'employee_account_error',
-                'Please verify your Employee ID again and request a new account setup OTP.'
-            );
-        }
-
-        try {
-            $result = DB::transaction(function () use (
-                $registrationId,
-                $validated,
-                $request
-            ) {
-                $registration = DB::table('employee_registration_requests')
-                    ->where('id', $registrationId)
-                    ->where('status', 'approved')
-                    ->whereNotNull('email_verified_at')
-                    ->lockForUpdate()
-                    ->first();
-
-                if (!$registration) {
-                    return 'registration_unavailable';
-                }
-
-                $employeeId = trim((string) $registration->employee_id);
-                $email = mb_strtolower(trim((string) $registration->email));
-                $mobile = trim((string) $registration->mobile);
-                $fullName = trim((string) $registration->full_name);
-
-                if (
-                    $employeeId === '' ||
-                    mb_strlen($employeeId) > 100 ||
-                    $email === '' ||
-                    filter_var($email, FILTER_VALIDATE_EMAIL) === false ||
-                    mb_strlen($email) > 100 ||
-                    $mobile === '' ||
-                    mb_strlen($mobile) > 20 ||
-                    $fullName === ''
-                ) {
-                    return 'registration_data_invalid';
-                }
-
-                $otpRecord = DB::table('employee_registration_account_otps')
-                    ->where('registration_request_id', $registrationId)
-                    ->whereNull('used_at')
-                    ->orderByDesc('id')
-                    ->lockForUpdate()
-                    ->first();
-
-                if (!$otpRecord || (int) $otpRecord->attempts >= 5) {
-                    return 'otp_unavailable';
-                }
-
-                if (
-                    mb_strtolower(trim((string) $otpRecord->email_sent_to)) !== $email
-                ) {
-                    DB::table('employee_registration_account_otps')
-                        ->where('id', $otpRecord->id)
-                        ->update([
-                            'used_at' => now(),
-                            'updated_at' => now(),
-                        ]);
-
-                    return 'email_changed';
-                }
-
-                if (now()->greaterThanOrEqualTo($otpRecord->expires_at)) {
-                    DB::table('employee_registration_account_otps')
-                        ->where('id', $otpRecord->id)
-                        ->update([
-                            'used_at' => now(),
-                            'updated_at' => now(),
-                        ]);
-
-                    return 'otp_expired';
-                }
-
-                if (!Hash::check($validated['otp'], $otpRecord->otp_hash)) {
-                    $attempts = (int) $otpRecord->attempts + 1;
-
-                    DB::table('employee_registration_account_otps')
-                        ->where('id', $otpRecord->id)
-                        ->update([
-                            'attempts' => $attempts,
-                            'used_at' => $attempts >= 5 ? now() : null,
-                            'updated_at' => now(),
-                        ]);
-
-                    return $attempts >= 5 ? 'otp_unavailable' : 'otp_invalid';
-                }
-
-                $duplicateEmployee = DB::table('employees')
-                    ->whereRaw('LOWER(TRIM(employee_id)) = ?', [mb_strtolower($employeeId)])
-                    ->whereNull('deleted_at')
-                    ->exists();
-
-                if ($duplicateEmployee) {
-                    return 'employee_id_exists';
-                }
-
-                $duplicateRegistration = DB::table('employee_registration_requests')
-                    ->where('id', '<>', $registrationId)
-                    ->whereNotIn('status', ['rejected'])
-                    ->whereNotNull('employee_id')
-                    ->whereRaw('LOWER(TRIM(employee_id)) = ?', [mb_strtolower($employeeId)])
-                    ->exists();
-
-                if ($duplicateRegistration) {
-                    return 'employee_id_reserved';
-                }
-
-                if (DB::table('users')
-                    ->whereRaw('LOWER(TRIM(username)) = ?', [mb_strtolower($employeeId)])
-                    ->exists()) {
-                    return 'username_exists';
-                }
-
-                if (DB::table('users')
-                    ->whereNull('deleted_at')
-                    ->whereNotNull('email_address')
-                    ->whereRaw('LOWER(TRIM(email_address)) = ?', [$email])
-                    ->exists()) {
-                    return 'email_exists';
-                }
-
-                if (DB::table('employee_account_email_reservations')
-                    ->where('email_normalized', $email)
-                    ->exists()) {
-                    return 'email_exists';
-                }
-
-                if (DB::table('employee_user_accounts')
-                    ->join('employees', 'employees.id', '=', 'employee_user_accounts.employee_master_id')
-                    ->whereNull('employee_user_accounts.unlinked_at')
-                    ->whereRaw('LOWER(TRIM(employees.employee_id)) = ?', [mb_strtolower($employeeId)])
-                    ->exists()) {
-                    return 'already_linked';
-                }
-
-                $roleAvailable = DB::table('usertype')
-                    ->where('id', 19)
-                    ->where('is_active', 1)
-                    ->where('is_deleted', 0)
-                    ->exists();
-
-                if (!$roleAvailable) {
-                    return 'role_unavailable';
-                }
-
-                $now = now();
-
-                $employeeMasterId = DB::table('employees')->insertGetId([
-                    'employee_id' => $employeeId,
-                    'employment_status' => 'unknown',
-                    'is_verified' => 0,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-
-                foreach ([1, 2] as $languageId) {
-                    DB::table('employee_details')->insert([
-                        'employee_master_id' => $employeeMasterId,
-                        'language_id' => $languageId,
-                        'full_name' => $fullName,
-                        'address' => null,
-                        'bio' => null,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ]);
-                }
-
-                $userId = DB::table('users')->insertGetId([
-                    'username' => $employeeId,
-                    'email_address' => $email,
-                    'password' => Hash::make($validated['password']),
-                    'office_id' => null,
-                    'project_id' => null,
-                    'user_type_id' => 19,
-                    'is_active' => '1',
-                    'created_by' => null,
-                    'updated_by' => null,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-
-                $contacts = [
-                    [
-                        'contact_type' => 'email',
-                        'contact_value' => $email,
-                        'is_primary' => 1,
-                        'is_verified' => 1,
-                        'verified_at' => $now,
-                    ],
-                    [
-                        'contact_type' => 'mobile',
-                        'contact_value' => $mobile,
-                        'is_primary' => 0,
-                        'is_verified' => 0,
-                        'verified_at' => null,
-                    ],
-                ];
-
-                $alternativeEmail = mb_strtolower(trim((string) $registration->alternative_email));
-                $alternativeMobile = trim((string) $registration->alternative_mobile);
-
-                if ($alternativeEmail !== '' && filter_var($alternativeEmail, FILTER_VALIDATE_EMAIL)) {
-                    $contacts[] = [
-                        'contact_type' => 'email',
-                        'contact_value' => $alternativeEmail,
-                        'is_primary' => 0,
-                        'is_verified' => 0,
-                        'verified_at' => null,
-                    ];
-                }
-
-                if ($alternativeMobile !== '') {
-                    $contacts[] = [
-                        'contact_type' => 'alternative_mobile',
-                        'contact_value' => $alternativeMobile,
-                        'is_primary' => 0,
-                        'is_verified' => 0,
-                        'verified_at' => null,
-                    ];
-                }
-
-                foreach ($contacts as $contact) {
-                    DB::table('employee_contacts')->insert(array_merge($contact, [
-                        'employee_master_id' => $employeeMasterId,
-                        'verified_by' => null,
-                        'is_public' => 0,
-                        'valid_from' => $now->toDateString(),
-                        'valid_to' => null,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ]));
-                }
-
-                DB::table('employee_account_email_reservations')->insert([
-                    'employee_master_id' => $employeeMasterId,
-                    'user_id' => $userId,
-                    'email_normalized' => $email,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-
-                $linkId = DB::table('employee_user_accounts')->insertGetId([
-                    'employee_master_id' => $employeeMasterId,
-                    'user_id' => $userId,
-                    'is_primary' => 1,
-                    'linked_at' => $now,
-                    'linked_by' => $userId,
-                    'unlinked_at' => null,
-                    'unlinked_by' => null,
-                ]);
-
-                DB::table('employee_registration_account_otps')
-                    ->where('id', $otpRecord->id)
-                    ->update([
-                        'used_at' => $now,
-                        'verified_at' => $now,
-                        'updated_at' => $now,
-                    ]);
-
-                DB::table('employee_audit_logs')->insert([
-                    'employee_master_id' => $employeeMasterId,
-                    'user_id' => $userId,
-                    'action' => 'account_registered',
-                    'table_name' => 'employee_user_accounts',
-                    'record_id' => $linkId,
-                    'new_values' => json_encode([
-                        'employee_id' => $employeeId,
-                        'user_id' => $userId,
-                        'username' => $employeeId,
-                        'user_type_id' => 19,
-                        'link_id' => $linkId,
-                        'is_primary' => 1,
-                        'is_verified' => 0,
-                        'employment_status' => 'unknown',
-                    ]),
-                    'change_reason' => 'Approved employee self-registration and verified account setup OTP.',
-                    'ip_address' => $request->ip(),
-                    'user_agent' => substr((string) $request->userAgent(), 0, 500),
-                    'created_at' => $now,
-                ]);
-
-                return [
-                    'status' => 'created',
-                    'user_id' => $userId,
-                    'employee_master_id' => $employeeMasterId,
-                ];
-
-===== REGISTRATION REQUEST TABLE MIGRATION =====
-<?php
-
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-
-return new class extends Migration
-{
-    public function up(): void
-    {
-        Schema::create('employee_registration_requests', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-
-            // Applicant details
-            $table->string('full_name', 255);
-            $table->string('employee_id', 100)->nullable();
-            $table->string('email', 254);
-            $table->string('mobile', 20);
-            $table->string('alternative_email', 254)->nullable();
-            $table->string('alternative_mobile', 20)->nullable();
-            $table->string('designation', 255)->nullable();
-
-            // Applicant-selected office: claim only, not verified assignment
-            $table->unsignedBigInteger('claimed_office_id')->nullable();
-
-            // Office confirmed and assigned by authorized administrator
-            $table->unsignedBigInteger('routed_office_id')->nullable();
-            $table->integer('routed_by')->nullable();
-            $table->timestamp('routed_at')->nullable();
-
-            // Email ownership verification
-            $table->timestamp('email_verified_at')->nullable();
-
-            // Request workflow
-            $table->string('status', 40)->default('pending_email_verification');
-
-            // Office-level verification (Role 12)
-            $table->integer('office_reviewed_by')->nullable();
-            $table->timestamp('office_reviewed_at')->nullable();
-            $table->text('office_remarks')->nullable();
-
-            // Central review (Role 18 / Role 2)
-            $table->integer('reviewed_by')->nullable();
-            $table->timestamp('reviewed_at')->nullable();
-            $table->text('remarks')->nullable();
-
-            $table->string('request_ip', 45)->nullable();
-            $table->string('user_agent', 500)->nullable();
-
-            $table->timestamps();
-
-            $table->foreign('claimed_office_id', 'emp_reg_claimed_office_fk')
-                ->references('id')->on('office')->restrictOnDelete();
-
-            $table->foreign('routed_office_id', 'emp_reg_routed_office_fk')
-                ->references('id')->on('office')->restrictOnDelete();
-
-            $table->foreign('routed_by', 'emp_reg_routed_by_fk')
-                ->references('id')->on('users')->nullOnDelete();
-
-            $table->foreign('office_reviewed_by', 'emp_reg_office_reviewer_fk')
-                ->references('id')->on('users')->nullOnDelete();
-
-            $table->foreign('reviewed_by', 'emp_reg_reviewer_fk')
-                ->references('id')->on('users')->nullOnDelete();
-
-            $table->index(['status', 'created_at'], 'emp_reg_status_date_idx');
-            $table->index(['claimed_office_id', 'status'], 'emp_reg_claimed_status_idx');
-            $table->index(['routed_office_id', 'status'], 'emp_reg_routed_status_idx');
-            $table->index('employee_id', 'emp_reg_employee_id_idx');
-            $table->index('email', 'emp_reg_email_idx');
-        });
-
-        Schema::create('employee_registration_request_otps', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-
-            $table->foreignId('registration_request_id')
-                ->constrained(
-                    'employee_registration_requests',
-                    'id',
-                    'emp_reg_otp_request_fk'
-                )
-                ->cascadeOnDelete();
-
-            $table->string('email_sent_to', 254);
-            $table->string('otp_hash', 255);
-            $table->timestamp('expires_at');
-            $table->unsignedTinyInteger('attempts')->default(0);
-            $table->timestamp('used_at')->nullable();
-            $table->timestamp('verified_at')->nullable();
-
-            $table->string('request_ip', 45)->nullable();
-
-            $table->timestamps();
-
-            $table->index(
-                ['registration_request_id', 'created_at'],
-                'emp_reg_otp_request_date_idx'
-            );
-
-            $table->index('expires_at', 'emp_reg_otp_expiry_idx');
-        });
-    }
-
-    public function down(): void
-    {
-        Schema::dropIfExists('employee_registration_request_otps');
-        Schema::dropIfExists('employee_registration_requests');
-    }
-};
-
-===== APPROVAL ROUTES AND MIDDLEWARE =====
-241-        'uses' => 'Admin\\PendingRequestsController@index'
-242-    ]);
-243-
-244-    Route::post('contact-directory/pending-requests/registration/{id}/approve', [
-245-        'as' => 'admin.contact-directory.pending-requests.registration.approve',
-246:        'uses' => 'Admin\\PendingRequestsController@approveRegistration'
-247-    ]);
-248-    Route::post('contact-directory/pending-requests/registration/{id}/reject', [
-249-        'as' => 'admin.contact-directory.pending-requests.registration.reject',
-250:        'uses' => 'Admin\\PendingRequestsController@rejectRegistration'
-251-    ]);
+423-                    'employee_id' => $employeeId,
+424-                    'employment_status' => 'unknown',
+425-                    'is_verified' => 0,
+426-                    'created_at' => $now,
+427-                    'updated_at' => $now,
+428-                ]);
+429-
+430-                foreach ([1, 2] as $languageId) {
+431-                    DB::table('employee_details')->insert([
+432:                        'employee_master_id' => $employeeMasterId,
+433-                        'language_id' => $languageId,
+434-                        'full_name' => $fullName,
+435-                        'address' => null,
+436-                        'bio' => null,
+437-                        'created_at' => $now,
+438-                        'updated_at' => $now,
+439-                    ]);
+440-                }
+441-
+442-                $userId = DB::table('users')->insertGetId([
+443-                    'username' => $employeeId,
+444-                    'email_address' => $email,
+445-                    'password' => Hash::make($validated['password']),
+446-                    'office_id' => null,
+447-                    'project_id' => null,
+448-                    'user_type_id' => 19,
+449-                    'is_active' => '1',
+450-                    'created_by' => null,
+451-                    'updated_by' => null,
+452-                    'created_at' => $now,
+453-                    'updated_at' => $now,
+454-                ]);
+455-
+456-                $contacts = [
+457-                    [
+458-                        'contact_type' => 'email',
+459-                        'contact_value' => $email,
+460-                        'is_primary' => 1,
+461-                        'is_verified' => 1,
+462-                        'verified_at' => $now,
+463-                    ],
+464-                    [
+465-                        'contact_type' => 'mobile',
+466-                        'contact_value' => $mobile,
+467-                        'is_primary' => 0,
+468-                        'is_verified' => 0,
+469-                        'verified_at' => null,
+470-                    ],
+471-                ];
+472-
+473-                $alternativeEmail = mb_strtolower(trim((string) $registration->alternative_email));
+474-                $alternativeMobile = trim((string) $registration->alternative_mobile);
+475-
+476-                if ($alternativeEmail !== '' && filter_var($alternativeEmail, FILTER_VALIDATE_EMAIL)) {
+477-                    $contacts[] = [
+478-                        'contact_type' => 'email',
+479-                        'contact_value' => $alternativeEmail,
+480-                        'is_primary' => 0,
+481-                        'is_verified' => 0,
+482-                        'verified_at' => null,
+483-                    ];
+484-                }
+485-
+486-                if ($alternativeMobile !== '') {
+487-                    $contacts[] = [
+488-                        'contact_type' => 'alternative_mobile',
+489-                        'contact_value' => $alternativeMobile,
+490-                        'is_primary' => 0,
+491-                        'is_verified' => 0,
+492-                        'verified_at' => null,
+493-                    ];
+494-                }
+495-
+496-                foreach ($contacts as $contact) {
+497-                    DB::table('employee_contacts')->insert(array_merge($contact, [
+498:                        'employee_master_id' => $employeeMasterId,
+499-                        'verified_by' => null,
+500-                        'is_public' => 0,
+501-                        'valid_from' => $now->toDateString(),
+502-                        'valid_to' => null,
+503-                        'created_at' => $now,
+504-                        'updated_at' => $now,
+505-                    ]));
+506-                }
+507-
+508-                DB::table('employee_account_email_reservations')->insert([
+509:                    'employee_master_id' => $employeeMasterId,
+510-                    'user_id' => $userId,
+511-                    'email_normalized' => $email,
+512-                    'created_at' => $now,
+513-                    'updated_at' => $now,
+514-                ]);
+515-
+516-                $linkId = DB::table('employee_user_accounts')->insertGetId([
+517:                    'employee_master_id' => $employeeMasterId,
+518-                    'user_id' => $userId,
+519-                    'is_primary' => 1,
+520-                    'linked_at' => $now,
+521-                    'linked_by' => $userId,
+522-                    'unlinked_at' => null,
+523-                    'unlinked_by' => null,
+524-                ]);
+525-
+526-                DB::table('employee_registration_account_otps')
+527-                    ->where('id', $otpRecord->id)
+528-                    ->update([
+529-                        'used_at' => $now,
+530-                        'verified_at' => $now,
+531-                        'updated_at' => $now,
+532-                    ]);
+533-
+534-                DB::table('employee_audit_logs')->insert([
+535:                    'employee_master_id' => $employeeMasterId,
+536-                    'user_id' => $userId,
+537-                    'action' => 'account_registered',
+538-                    'table_name' => 'employee_user_accounts',
+539-                    'record_id' => $linkId,
+540-                    'new_values' => json_encode([
+541-                        'employee_id' => $employeeId,
+542-                        'user_id' => $userId,
+543-                        'username' => $employeeId,
+544-                        'user_type_id' => 19,
+545-                        'link_id' => $linkId,
+546-                        'is_primary' => 1,
+547-                        'is_verified' => 0,
+548-                        'employment_status' => 'unknown',
+549-                    ]),
+550-                    'change_reason' => 'Approved employee self-registration and verified account setup OTP.',
+551-                    'ip_address' => $request->ip(),
+552-                    'user_agent' => substr((string) $request->userAgent(), 0, 500),
+553-                    'created_at' => $now,
+554-                ]);
+555-
+556-                return [
+557-                    'status' => 'created',
+558-                    'user_id' => $userId,
+559:                    'employee_master_id' => $employeeMasterId,
+560-                ];
+561-            });
+562-        } catch (\Illuminate\Database\QueryException $exception) {
+563-            Log::error('Employee registration account database failure.', [
+564-                'registration_request_id' => $registrationId,
+565-                'exception' => get_class($exception),
+566-            ]);
+567-
+568-            return back()->with(
+569-                'employee_account_error',
+570-                'Account बनाउन सकिएन। कृपया कार्यालयमा सम्पर्क गर्नुहोस्।'
+571-            );
+572-        } catch (\Throwable $exception) {
+573-            Log::error('Employee registration account creation failed.', [
+574-                'registration_request_id' => $registrationId,
+575-                'exception' => get_class($exception),
+576-            ]);
+577-
+578-            return back()->with(
+579-                'employee_account_error',
+580-                'Account बनाउन सकिएन। कृपया कार्यालयमा सम्पर्क गर्नुहोस्।'
+581-            );
+582-        }
+583-
+584-        if (is_array($result) && ($result['status'] ?? null) === 'created') {
+585-            $authenticated = Auth::guard('employee')->loginUsingId((int) $result['user_id']);
+586-
+587-            if (!$authenticated) {
+588-                Auth::guard('employee')->logout();
+589-
+590-                return back()->with(
+591-                    'employee_account_error',
+592-                    'Account बनेको छ तर login सुरु गर्न सकिएन। कार्यालयमा सम्पर्क गर्नुहोस्।'
+593-                );
+594-            }
+595-
+596-            $request->session()->regenerate();
+597-
+598-            $loginUser = Auth::guard('employee')->user();
+599-
+600-            $loginLog = IpMapping::create([
+601-                'user_id' => $loginUser->id,
+602-                'user_type_id' => $loginUser->user_type_id,
+603-                'office_id' => $loginUser->office_id,
+604-                'username' => $loginUser->username,
+605-                'ip_address' => $request->ip(),
+606-                'login_ts' => now(),
+607-                'agent' => substr((string) $request->userAgent(), 0, 1000),
+608-            ]);
+609-
+610-            $request->session()->put('employee_log_id', $loginLog->id);
+611-
+612-            $request->session()->forget([
+613-                'employee_registration_account_request_id',
+614-                'employee_lookup_state',
+615-                'employee_lookup_valid',
+616-                'employee_registration_account_otp_pending',
+617-            ]);
+618-
+619-            return redirect()->route('employee.profile.complete');
+620-        }
+621-
+622-        $messages = [
+623-            'registration_unavailable' => 'Approved registration वा verified email उपलब्ध छैन।',
+624-            'registration_data_invalid' => 'Registration विवरण अपूरो वा अमान्य छ। कार्यालयमा सम्पर्क गर्नुहोस्।',
+625-            'otp_invalid' => 'OTP मिलेन। कृपया पुनः जाँच गर्नुहोस्।',
+626-            'otp_expired' => 'OTP को समय सकियो। पुनः OTP पठाउनुहोस्।',
+627-            'otp_unavailable' => 'OTP उपलब्ध छैन वा प्रयास सीमा सकिएको छ।',
+628-            'email_changed' => 'Verified registration email र OTP email मेल खाएनन्। नयाँ OTP अनुरोध गर्नुहोस्।',
+629-            'employee_id_exists' => 'यो Employee ID पहिले नै Employee Master मा छ। कार्यालयमा सम्पर्क गर्नुहोस्।',
+630-            'employee_id_reserved' => 'यो Employee ID अर्को Registration मा प्रयोग भएको छ। कार्यालयमा सम्पर्क गर्नुहोस्।',
+631-            'username_exists' => 'यो Employee ID बाट username पहिले नै प्रयोग भएको छ।',
+632-            'email_exists' => 'यो email पहिले नै अर्को account मा प्रयोग भएको वा reserve भएको छ।',
+633-            'already_linked' => 'यो Employee ID पहिले नै अर्को account सँग जोडिएको छ।',
+634-            'role_unavailable' => 'Employee account role उपलब्ध छैन।',
+635-        ];
+636-
+637-        return back()->with(
+638-            'employee_account_error',
+639-            $messages[$result] ?? 'Account registration अघि बढ्न सकेन।'
+640-        );
+641-    }
+642-
+643-}
+
+===== EMPLOYEE MASTER: AUTHORIZATION =====
+52-    {
+53-        if ($token) {
+54-            try {
+55-                app(\App\Services\PhotoStudio\PhotoStudioService::class)
+56-                    ->completeAcceptedPreview('employee', $token, (int) Auth::id());
+57-            } catch (\Throwable $e) {
+58-                report($e);
+59-            }
+60-        }
+61-
+62-        if ($newPath && $oldPath && $newPath !== $oldPath) {
+63-            $this->discardEmployeePhoto($oldPath);
+64-        }
+65-    }
+66-
+67:    private function authorizeEmployeeMaster(): void
+68-    {
+69-        $user = Auth::user();
+70-
+71-        abort_unless(
+72-            $user && (string) $user->is_active === '1'
+73-            && $user->deleted_at === null,
+74-            403
+75-        );
+76-
+77-        $type = (int) $user->user_type_id;
+78-
+79-        abort_unless(
+80-            in_array($type, [12, 18], true),
+81-            403,
+82-            'You are not authorized to access Employee Master.'
+83-        );
+84-    }
+85-
+86:    private function isOwnOfficeOnly(): bool
+87-    {
+88-        $user = Auth::user();
+89-
+90-        return (int) $user->user_type_id === 12;
+91-    }
+92-
+93:    private function assertCanManageEmployee(int $id): object
+94-    {
+95-        $employee = DB::table('employees')
+96-            ->where('id', $id)
+97-            ->whereNull('deleted_at')
+98-            ->first();
+99-
+100-        abort_unless($employee, 404);
+101-
+102:        if ($this->isOwnOfficeOnly()) {
+103-            $allowed = DB::table('employee_office_assignments')
+104-                ->where('employee_master_id', $id)
+105-                ->where('office_id', Auth::user()->office_id)
+106-                ->where('is_primary', 1)
+107-                ->whereNull('valid_to')
+108-                ->exists();
+109-
+110-            abort_unless($allowed, 403);
+111-        }
+112-
+113-        return $employee;
+114-    }
+115-
+116-    private function formData(): array
+117-    {
+118-        $offices = DB::table('office as o')
+119-            ->join('office_detail as od', function ($join) {
+120-                $join->on('od.office_id', '=', 'o.id')
+121-                    ->where('od.language_id', 2);
+122-            })
+123-            ->where('o.is_active', '1')
+124-            ->where('o.is_deleted', '0')
+125-            ->whereNotNull('od.office_name')
+126-            ->orderBy('od.office_name')
+127-            ->select('o.id', 'od.office_name')
+128-            ->get();
+129-
+130:        if ($this->isOwnOfficeOnly()) {
+131-            $offices = $offices->where(
+132-                'id',
+133-                (int) Auth::user()->office_id
+134-            )->values();
+135-
+136-            abort_unless($offices->isNotEmpty(), 403,
+137-                'Your office is not available for Employee Master.');
+138-        }
+139-
+140-        $designations = DB::table('designation_masters')
+141-            ->where('is_active', 1)
+142-            ->orderBy('display_order')
+143-            ->orderBy('name_english')
+144-            ->get(['id', 'name_nepali', 'name_english']);
+145-
+146-        $statuses = DB::table('contact_status_masters')
+147-            ->where('is_active', 1)
+148-            ->orderBy('sort_order')
+149-            ->get(['id', 'status_name']);
+150-
+151-        return compact('offices', 'designations', 'statuses');
+152-    }
+153-
+154-    private function writeAudit(
+155-        int $employeeId,
+156-        string $action,
+157-        array $newValues,
+158-        ?array $oldValues = null
+159-    ): void {
+160-        DB::table('employee_audit_logs')->insert([
+161-            'employee_master_id' => $employeeId,
+162-            'user_id' => Auth::id(),
+163-            'action' => $action,
+164-            'table_name' => 'employees',
+165-            'record_id' => $employeeId,
+166-            'old_values' => $oldValues ? json_encode($oldValues) : null,
+167-            'new_values' => json_encode($newValues),
+168-            'ip_address' => request()->ip(),
+169-            'user_agent' => substr((string) request()->userAgent(), 0, 500),
+170-            'created_at' => now(),
+171-        ]);
+172-    }
+173-
+174-    private function syncEmployeeContact(
+175-        int $employeeId,
+176-        string $type,
+177-        ?string $value,
+178-        bool $isPrimary,
+179-        string $validFrom,
+180-        $now
+181-    ): void {
+182-        $old = DB::table('employee_contacts')
+183-            ->where('employee_master_id', $employeeId)
+184-            ->where('contact_type', $type)
+185-            ->whereNull('valid_to')
+186-            ->orderByDesc('id')
+187-            ->first();
+188-
+189-        $value = trim((string) ($value ?? ''));
+190-
+191-        if ($old && $old->contact_value === $value) {
+192-            return;
+193-        }
+194-
+195-        if ($old) {
+--
+208-        DB::table('employee_contacts')->insert([
+209-            'employee_master_id' => $employeeId,
+210-            'contact_type' => $type,
+211-            'contact_value' => $value,
+212-            'is_primary' => $isPrimary ? 1 : 0,
+213-            'is_verified' => 0,
+214-            'is_public' => 0,
+215-            'valid_from' => $validFrom,
+216-            'created_at' => $now,
+217-            'updated_at' => $now,
+218-        ]);
+219-    }
+220-
+221-    public function checkEmployeeId(Request $request)
+222-    {
+223:        $this->authorizeEmployeeMaster();
+224-
+225-        $validated = $request->validate([
+226-            'employee_id' => ['required', 'string', 'max:100'],
+227-            'exclude_id' => ['nullable', 'integer'],
+228-        ]);
+229-
+230-        $query = DB::table('employees')
+231-            ->where('employee_id', trim($validated['employee_id']))
+232-            ->whereNull('deleted_at');
+233-
+234-        if (!empty($validated['exclude_id'])) {
+235:            $this->assertCanManageEmployee((int) $validated['exclude_id']);
+236-            $query->where('id', '<>', (int) $validated['exclude_id']);
+237-        }
+238-
+239-        $exists = $query->exists();
+240-
+241-        return response()->json([
+242-            'available' => !$exists,
+243-            'message' => $exists
+244-                ? 'यो Employee ID पहिले नै प्रयोग भएको छ।'
+245-                : 'Employee ID उपलब्ध छ।',
+246-        ]);
+247-    }
+248-
+249-    public function index(Request $request)
+250-    {
+251:        $this->authorizeEmployeeMaster();
 252-
-253-    // Employee Account Access Requests - Role 12 own office, Role 18 global
-254-    Route::get('contact-directory/account-access-requests', [
-255-        'as' => 'admin.contact-directory.account-access-requests.index',
-256-        'uses' => 'Admin\\EmployeeAccountAccessReviewController@index'
-257-    ]);
-258-    Route::post('contact-directory/account-access-requests/{id}/approve', [
-259-        'as' => 'admin.contact-directory.account-access-requests.approve',
-260-        'uses' => 'Admin\\EmployeeAccountAccessReviewController@approve'
-261-    ]);
-262-    Route::post('contact-directory/account-access-requests/{id}/reject', [
+253-        $user = Auth::user();
+254-        $type = (int) $user->user_type_id;
+255-
+256-        $query = DB::table('employees as e')
+257-            ->leftJoin('employee_office_assignments as a', function ($join) {
+258-                $join->on('a.employee_master_id', '=', 'e.id')
+259-                    ->where('a.is_primary', 1)
+260-                    ->whereNull('a.valid_to');
+261-            })
+262-            ->leftJoin('employee_details as en', function ($join) {
+263-                $join->on('en.employee_master_id', '=', 'e.id')
+264-                    ->where('en.language_id', 2);
+265-            })
+266-            ->leftJoin('employee_details as ne', function ($join) {
+267-                $join->on('ne.employee_master_id', '=', 'e.id')
+268-                    ->where('ne.language_id', 1);
+269-            })
+270-            ->leftJoin('office_detail as od', function ($join) {
+271-                $join->on('od.office_id', '=', 'a.office_id')
+272-                    ->where('od.language_id', 2);
+273-            })
+274-            ->leftJoin('designation_masters as d', 'd.id', '=', 'a.designation_master_id')
+275-            ->leftJoin('contact_status_masters as sm', 'sm.id', '=', 'e.contact_status_master_id')
+276-            ->leftJoin('employment_status_masters as esm', 'esm.status_code', '=', 'e.employment_status')
+277-            ->whereNull('e.deleted_at')
+278-            ->select([
+279-                'e.id',
+280-                'e.employee_id',
+281-                'en.full_name as name_english',
+282-                'ne.full_name as name_nepali',
+283-                'a.office_id',
+284-                'a.designation',
+285-                DB::raw('COALESCE(d.name_english, a.designation) as designation_name'),
+286-                'od.office_name',
+287-                'e.employment_status',
+288-                'esm.status_name as employment_status_name',
+289-                'sm.status_name',
+290-            ]);
+291-
+292:        if ($this->isOwnOfficeOnly()) {
+293-            $query->where('a.office_id', $user->office_id);
+294-        }
+295-
+296-        $search = trim((string) $request->input('search', ''));
+297-
+298-        if ($search !== '') {
+299-            $query->where(function ($where) use ($search) {
+300-                $where->where('e.employee_id', 'like', "%{$search}%")
+301-                    ->orWhere('en.full_name', 'like', "%{$search}%")
+302-                    ->orWhere('ne.full_name', 'like', "%{$search}%")
+303-                    ->orWhere('a.designation', 'like', "%{$search}%")
+304-                    ->orWhere('d.heading', 'like', "%{$search}%")
+305-                    ->orWhere('od.office_name', 'like', "%{$search}%");
+306-            });
+307-        }
+308-
+309-        $employees = $query
+310-            ->orderBy('en.full_name')
+311-            ->orderBy('ne.full_name')
+312-            ->paginate(20)
+313-            ->appends($request->except('page'));
+314-
+315-        return view('contact_directory.admin.employees.index', compact(
+316-            'employees',
+317-            'search'
+318-        ));
+319-    }
+320-
+321-    public function create()
+322-    {
+323:        $this->authorizeEmployeeMaster();
+324-
+325-        return view(
+326-            'contact_directory.admin.employees.form',
+327-            array_merge($this->formData(), [
+328-                'employee' => null,
+329-                'assignment' => null,
+330-                'nameNepali' => '',
+331-                'nameEnglish' => '',
+332-                'bioNepali' => '',
+333-                'bioEnglish' => '',
+334-                'mobileNumber' => '',
+335-                'alternativeMobile' => '',
+336-                'emailAddress' => '',
+337-                'pageTitle' => 'Add Employee',
+338-                'formAction' => route('admin.contact-directory.employees.store'),
+339-                'isEdit' => false,
+340-            ])
+341-        );
+342-    }
+343-
+344-    public function store(Request $request)
+345-    {
+346:        $this->authorizeEmployeeMaster();
+347-
+348-        $validated = $request->validate([
+349-            'employee_id' => [
+350-                'required', 'string', 'max:100',
+351-                Rule::unique('employees', 'employee_id'),
+352-            ],
+353-            'name_nepali' => ['required', 'string', 'max:255'],
+354-            'name_english' => ['required', 'string', 'max:255'],
+355-            'bio_nepali' => ['nullable', 'string', 'max:10000'],
+356-            'bio_english' => ['nullable', 'string', 'max:10000'],
+357-            'office_id' => [
+358-                'required',
+359-                Rule::exists('office', 'id')
+360-                    ->where('is_active', '1')
+361-                    ->where('is_deleted', '0'),
+362-            ],
+363-            'designation_master_id' => [
+364-                'required', 'integer',
+365-                Rule::exists('designation_masters', 'id')->where('is_active', 1),
+366-            ],
+367-            'valid_from' => ['required', 'date'],
+368-            'contact_status_master_id' => [
+369-                'required',
+370-                Rule::exists('contact_status_masters', 'id')
+371-                    ->where('is_active', 1),
+372-            ],
+373-            'contact_number' => ['required', 'regex:/^9[0-9]{9}$/'],
+374-            'alternative_mobile' => [
+375-                'nullable', 'regex:/^9[0-9]{9}$/',
+376-                'different:contact_number',
+377-            ],
+378-            'email_address' => ['required', 'email:rfc', 'max:255'],
+379-            'photo_studio_token' => ['nullable', 'regex:/^[a-f0-9]{48}$/'],
+380-        ]);
+381-
+382:        if ($this->isOwnOfficeOnly()) {
+383-            $validated['office_id'] = (int) Auth::user()->office_id;
+384-        }
+385-
+386-        $designationMaster = DB::table('designation_masters')
+387-            ->where('id', $validated['designation_master_id'])
+388-            ->where('is_active', 1)
+389-            ->first();
+390-
+391-        abort_unless($designationMaster, 422, 'Invalid designation.');
+392-
+393-        $legacyDesignationId = DB::table('designation_master_legacy_mappings')
+394-            ->where('designation_master_id', $designationMaster->id)
+395-            ->value('legacy_designation_id');
+396-
+397-        $photoToken = $validated['photo_studio_token'] ?? null;
+398-        $newPhotoPath = $this->prepareEmployeePhoto($photoToken);
+399-
+400-        try {
+401-            DB::transaction(function () use ($validated, $designationMaster, $legacyDesignationId, $newPhotoPath) {
+402-            $now = now();
+403-
+404-            $employeeId = DB::table('employees')->insertGetId([
+405-                'employee_id' => trim($validated['employee_id']),
+406-                'photo_path' => $newPhotoPath,
+407-                'contact_status_master_id' => $validated['contact_status_master_id'],
+408-                'is_verified' => 0,
+409-                'created_at' => $now,
+410-                'updated_at' => $now,
+411-            ]);
+412-
+413-            DB::table('employee_details')->insert([
+414-                [
+415-                    'employee_master_id' => $employeeId,
+416-                    'language_id' => 1,
+417-                    'full_name' => trim($validated['name_nepali']),
+418-                    'bio' => $validated['bio_nepali'] ?? null,
+419-                    'created_at' => $now,
+420-                    'updated_at' => $now,
+421-                ],
+422-                [
+423-                    'employee_master_id' => $employeeId,
+424-                    'language_id' => 2,
+425-                    'full_name' => trim($validated['name_english']),
+426-                    'bio' => $validated['bio_english'] ?? null,
+427-                    'created_at' => $now,
+428-                    'updated_at' => $now,
+429-                ],
+430-            ]);
+431-
+432-            DB::table('employee_office_assignments')->insert([
+433-                'employee_master_id' => $employeeId,
+434-                'office_id' => $validated['office_id'],
+435-                'designation' => $designationMaster->name_english,
+436-                'designation_id' => $legacyDesignationId,
+437-                'designation_master_id' => $designationMaster->id,
+438-                'assignment_type' => 'primary',
+439-                'is_primary' => 1,
+440-                'valid_from' => $validated['valid_from'],
+441-                'created_by' => Auth::id(),
+442-                'created_at' => $now,
+443-                'updated_at' => $now,
+444-            ]);
+445-
+446-            $this->syncEmployeeContact(
+447-                $employeeId, 'mobile', $validated['contact_number'],
+--
+465-            });
+466-        } catch (\Throwable $e) {
+467-            $this->discardEmployeePhoto($newPhotoPath);
+468-            throw $e;
+469-        }
+470-
+471-        $this->completeEmployeePhoto($photoToken, $newPhotoPath);
+472-
+473-        return redirect()
+474-            ->route('admin.contact-directory.employees.index')
+475-            ->with('success', 'Employee added successfully.');
+476-    }
+477-
+478-    public function edit(int $id)
+479-    {
+480:        $this->authorizeEmployeeMaster();
+481-
+482:        $employee = $this->assertCanManageEmployee($id);
+483-
+484-        $employmentStatus = DB::table('employment_status_masters')
+485-            ->where('status_code', $employee->employment_status)
+486-            ->value('status_name') ?: 'Unknown';
+487-
+488-        $assignment = DB::table('employee_office_assignments')
+489-            ->where('employee_master_id', $id)
+490-            ->where('is_primary', 1)
+491-            ->whereNull('valid_to')
+492-            ->first();
+493-
+494-        abort_unless($assignment, 404, 'Active primary assignment not found.');
+495-
+496-        if (!$assignment->designation_master_id && $assignment->designation_id) {
+497-            $assignment->designation_master_id = DB::table('designation_master_legacy_mappings')
+498-                ->where('legacy_designation_id', $assignment->designation_id)
+499-                ->value('designation_master_id');
+500-        }
+501-
+502-        $details = DB::table('employee_details')
+503-            ->where('employee_master_id', $id)
+504-            ->get()
+505-            ->keyBy('language_id');
+506-
+507-        $contacts = DB::table('employee_contacts')
+508-            ->where('employee_master_id', $id)
+509-            ->whereNull('valid_to')
+510-            ->orderByDesc('id')
+511-            ->get()
+512-            ->unique('contact_type')
+513-            ->keyBy('contact_type');
+514-
+515-        return view(
+516-            'contact_directory.admin.employees.form',
+517-            array_merge($this->formData(), [
+518-                'employee' => $employee,
+519-                'employmentStatus' => $employmentStatus,
+520-                'assignment' => $assignment,
+521-                'nameNepali' => $details->get(1)->full_name ?? '',
+522-                'nameEnglish' => $details->get(2)->full_name ?? '',
+523-                'bioNepali' => $details->get(1)->bio ?? '',
+524-                'bioEnglish' => $details->get(2)->bio ?? '',
+525-                'mobileNumber' => $contacts->get('mobile')->contact_value ?? '',
+526-                'alternativeMobile' => $contacts->get('alternative_mobile')->contact_value ?? '',
+527-                'emailAddress' => $contacts->get('email')->contact_value ?? '',
+528-                'pageTitle' => 'Edit Employee',
+529-                'formAction' => route('admin.contact-directory.employees.update', $id),
+530-                'isEdit' => true,
+531-            ])
+532-        );
+533-    }
+534-
+535-    public function update(Request $request, int $id)
+536-    {
+537:        $this->authorizeEmployeeMaster();
+538-
+539:        $employee = $this->assertCanManageEmployee($id);
+540-
+541-        $oldAssignment = DB::table('employee_office_assignments')
+542-            ->where('employee_master_id', $id)
+543-            ->where('is_primary', 1)
+544-            ->whereNull('valid_to')
+545-            ->first();
+546-
+547-        abort_unless($oldAssignment, 404);
+548-
+549-        $validated = $request->validate([
+550-            'employee_id' => [
+551-                'required', 'string', 'max:100',
+552-                Rule::unique('employees', 'employee_id')->ignore($id),
+553-            ],
+554-            'name_nepali' => ['required', 'string', 'max:255'],
+555-            'name_english' => ['required', 'string', 'max:255'],
+556-            'bio_nepali' => ['nullable', 'string', 'max:10000'],
+557-            'bio_english' => ['nullable', 'string', 'max:10000'],
+558-            'office_id' => [
+559-                'required',
+560-                Rule::exists('office', 'id')
+561-                    ->where('is_active', '1')
+562-                    ->where('is_deleted', '0'),
+563-            ],
+564-            'designation_master_id' => [
+565-                'required', 'integer',
+566-                Rule::exists('designation_masters', 'id')->where('is_active', 1),
+567-            ],
+568-            'valid_from' => ['required', 'date'],
+569-            'contact_status_master_id' => [
+570-                'required',
+571-                Rule::exists('contact_status_masters', 'id')
+572-                    ->where('is_active', 1),
+573-            ],
+574-            'contact_number' => ['required', 'regex:/^9[0-9]{9}$/'],
+575-            'alternative_mobile' => [
+576-                'nullable', 'regex:/^9[0-9]{9}$/',
+577-                'different:contact_number',
+578-            ],
+579-            'email_address' => ['required', 'email:rfc', 'max:255'],
+580-            'photo_studio_token' => ['nullable', 'regex:/^[a-f0-9]{48}$/'],
+581-        ]);
+582-
+583:        if ($this->isOwnOfficeOnly()) {
+584-            $validated['office_id'] = (int) Auth::user()->office_id;
+585-        }
+586-
+587-        if ((int) $validated['office_id'] !== (int) $oldAssignment->office_id) {
+588-            return back()->withInput()->withErrors([
+589-                'office_id' => 'Office cannot be changed from Employee Edit. Submit a Transfer Request instead.',
+590-            ]);
+591-        }
+592-
+593-        $designationMaster = DB::table('designation_masters')
+594-            ->where('id', $validated['designation_master_id'])
+595-            ->where('is_active', 1)
+596-            ->first();
+597-
+598-        abort_unless($designationMaster, 422, 'Invalid designation.');
+599-
+600-        $legacyDesignationId = DB::table('designation_master_legacy_mappings')
+601-            ->where('designation_master_id', $designationMaster->id)
+602-            ->value('legacy_designation_id');
+603-
+604-        $oldMasterId = $oldAssignment->designation_master_id;
+605-        if (!$oldMasterId && $oldAssignment->designation_id) {
+606-            $oldMasterId = DB::table('designation_master_legacy_mappings')
+607-                ->where('legacy_designation_id', $oldAssignment->designation_id)
+608-                ->value('designation_master_id');
+609-        }
+610-
+611-        $assignmentChanged =
+612-            (int) $oldAssignment->office_id !== (int) $validated['office_id']
+613-            || (int) $oldMasterId !== (int) $validated['designation_master_id']
+614-            || $oldAssignment->valid_from !== $validated['valid_from'];
+615-
+616-        if ($assignmentChanged && $validated['valid_from'] <= $oldAssignment->valid_from) {
+617-            return back()->withInput()->withErrors([
+618-                'valid_from' =>
+619-                    'Assignment change date must be later than the current assignment start date.',
+620-            ]);
+621-        }
+622-
+623-        $photoToken = $validated['photo_studio_token'] ?? null;
+624-        $newPhotoPath = $this->prepareEmployeePhoto($photoToken);
+625-
+626-        try {
+627-            DB::transaction(function () use (
+628-            $id, $employee, $oldAssignment, $validated, $newPhotoPath,
+629-            $designationMaster, $legacyDesignationId, $assignmentChanged
+630-        ) {
+631-            $now = now();
+632-
+633-            $oldValues = [
+634-                'employee_id' => $employee->employee_id,
+635-                'contact_status_master_id' => $employee->contact_status_master_id,
+636-                'office_id' => $oldAssignment->office_id,
+637-                'designation_id' => $oldAssignment->designation_id,
+638-                'designation_master_id' => $oldAssignment->designation_master_id,
+639-            ];
+640-
+641-            DB::table('employees')->where('id', $id)->update([
+642-                'employee_id' => trim($validated['employee_id']),
+643-                'photo_path' => $newPhotoPath ?: $employee->photo_path,
+644-                'contact_status_master_id' => $validated['contact_status_master_id'],
+645-                'updated_at' => $now,
+646-            ]);
+647-
+648-            foreach ([
+
+===== EMPLOYEE MASTER: UPDATE METHOD =====
+535:    public function update(Request $request, int $id)
+536-    {
+537-        $this->authorizeEmployeeMaster();
+538-
+539-        $employee = $this->assertCanManageEmployee($id);
+540-
+541-        $oldAssignment = DB::table('employee_office_assignments')
+542-            ->where('employee_master_id', $id)
+543-            ->where('is_primary', 1)
+544-            ->whereNull('valid_to')
+545-            ->first();
+546-
+547-        abort_unless($oldAssignment, 404);
+548-
+549-        $validated = $request->validate([
+550-            'employee_id' => [
+551-                'required', 'string', 'max:100',
+552-                Rule::unique('employees', 'employee_id')->ignore($id),
+553-            ],
+554-            'name_nepali' => ['required', 'string', 'max:255'],
+555-            'name_english' => ['required', 'string', 'max:255'],
+556-            'bio_nepali' => ['nullable', 'string', 'max:10000'],
+557-            'bio_english' => ['nullable', 'string', 'max:10000'],
+558-            'office_id' => [
+559-                'required',
+560-                Rule::exists('office', 'id')
+561-                    ->where('is_active', '1')
+562-                    ->where('is_deleted', '0'),
+563-            ],
+564-            'designation_master_id' => [
+565-                'required', 'integer',
+566-                Rule::exists('designation_masters', 'id')->where('is_active', 1),
+567-            ],
+568-            'valid_from' => ['required', 'date'],
+569-            'contact_status_master_id' => [
+570-                'required',
+571-                Rule::exists('contact_status_masters', 'id')
+572-                    ->where('is_active', 1),
+573-            ],
+574-            'contact_number' => ['required', 'regex:/^9[0-9]{9}$/'],
+575-            'alternative_mobile' => [
+576-                'nullable', 'regex:/^9[0-9]{9}$/',
+577-                'different:contact_number',
+578-            ],
+579-            'email_address' => ['required', 'email:rfc', 'max:255'],
+580-            'photo_studio_token' => ['nullable', 'regex:/^[a-f0-9]{48}$/'],
+581-        ]);
+582-
+583-        if ($this->isOwnOfficeOnly()) {
+584-            $validated['office_id'] = (int) Auth::user()->office_id;
+585-        }
+586-
+587-        if ((int) $validated['office_id'] !== (int) $oldAssignment->office_id) {
+588-            return back()->withInput()->withErrors([
+589-                'office_id' => 'Office cannot be changed from Employee Edit. Submit a Transfer Request instead.',
+590-            ]);
+591-        }
+592-
+593-        $designationMaster = DB::table('designation_masters')
+594-            ->where('id', $validated['designation_master_id'])
+595-            ->where('is_active', 1)
+596-            ->first();
+597-
+598-        abort_unless($designationMaster, 422, 'Invalid designation.');
+599-
+600-        $legacyDesignationId = DB::table('designation_master_legacy_mappings')
+601-            ->where('designation_master_id', $designationMaster->id)
+602-            ->value('legacy_designation_id');
+603-
+604-        $oldMasterId = $oldAssignment->designation_master_id;
+605-        if (!$oldMasterId && $oldAssignment->designation_id) {
+606-            $oldMasterId = DB::table('designation_master_legacy_mappings')
+607-                ->where('legacy_designation_id', $oldAssignment->designation_id)
+608-                ->value('designation_master_id');
+609-        }
+610-
+611-        $assignmentChanged =
+612-            (int) $oldAssignment->office_id !== (int) $validated['office_id']
+613-            || (int) $oldMasterId !== (int) $validated['designation_master_id']
+614-            || $oldAssignment->valid_from !== $validated['valid_from'];
+615-
+616-        if ($assignmentChanged && $validated['valid_from'] <= $oldAssignment->valid_from) {
+617-            return back()->withInput()->withErrors([
+618-                'valid_from' =>
+619-                    'Assignment change date must be later than the current assignment start date.',
+620-            ]);
+621-        }
+622-
+623-        $photoToken = $validated['photo_studio_token'] ?? null;
+624-        $newPhotoPath = $this->prepareEmployeePhoto($photoToken);
+625-
+626-        try {
+627-            DB::transaction(function () use (
+628-            $id, $employee, $oldAssignment, $validated, $newPhotoPath,
+629-            $designationMaster, $legacyDesignationId, $assignmentChanged
+630-        ) {
+631-            $now = now();
+632-
+633-            $oldValues = [
+634-                'employee_id' => $employee->employee_id,
+635-                'contact_status_master_id' => $employee->contact_status_master_id,
+636-                'office_id' => $oldAssignment->office_id,
+637-                'designation_id' => $oldAssignment->designation_id,
+638-                'designation_master_id' => $oldAssignment->designation_master_id,
+639-            ];
+640-
+641-            DB::table('employees')->where('id', $id)->update([
+642-                'employee_id' => trim($validated['employee_id']),
+643-                'photo_path' => $newPhotoPath ?: $employee->photo_path,
+644-                'contact_status_master_id' => $validated['contact_status_master_id'],
+645-                'updated_at' => $now,
+646-            ]);
+647-
+648-            foreach ([
+649-                1 => ['name_nepali', 'bio_nepali'],
+650-                2 => ['name_english', 'bio_english'],
+651-            ] as $languageId => [$nameField, $bioField]) {
+652-                DB::table('employee_details')->updateOrInsert(
+653-                    [
+654-                        'employee_master_id' => $id,
+655-                        'language_id' => $languageId,
+656-                    ],
+657-                    [
+658-                        'full_name' => trim($validated[$nameField]),
+659-                        'bio' => $validated[$bioField] ?? null,
+660-                        'updated_at' => $now,
+661-                        'created_at' => $now,
+662-                    ]
+663-                );
+664-            }
+665-
+666-            if ($assignmentChanged) {
+667-                $endDate = date(
+668-                    'Y-m-d',
+669-                    strtotime($validated['valid_from'] . ' -1 day')
+670-                );
+671-
+672-                DB::table('employee_office_assignments')
+673-                    ->where('id', $oldAssignment->id)
+674-                    ->update([
+675-                        'valid_to' => $endDate,
+676-                        'updated_at' => $now,
+677-                    ]);
+678-
+679-                DB::table('employee_office_assignments')->insert([
+680-                    'employee_master_id' => $id,
+681-                    'office_id' => $validated['office_id'],
+682-                    'designation' => $designationMaster->name_english,
+683-                    'designation_id' => $legacyDesignationId,
+684-                    'designation_master_id' => $designationMaster->id,
+685-                    'assignment_type' => 'primary',
+686-                    'is_primary' => 1,
+687-                    'valid_from' => $validated['valid_from'],
+688-                    'created_by' => Auth::id(),
+689-                    'created_at' => $now,
+690-                    'updated_at' => $now,
+691-                ]);
+692-            }
+693-
+694-            $this->syncEmployeeContact(
+695-                $id, 'mobile', $validated['contact_number'],
+696-                true, now()->toDateString(), $now
+697-            );
+698-            $this->syncEmployeeContact(
+699-                $id, 'alternative_mobile', $validated['alternative_mobile'] ?? null,
+700-                false, now()->toDateString(), $now
+701-            );
+702-            $this->syncEmployeeContact(
+703-                $id, 'email', $validated['email_address'],
+704-                false, now()->toDateString(), $now
+705-            );
+706-
+707-            $this->writeAudit($id, 'updated', [
+708-                'employee_id' => $validated['employee_id'],
+709-                'office_id' => $validated['office_id'],
+710-                'designation_master_id' => $designationMaster->id,
+711-                'legacy_designation_id' => $legacyDesignationId,
+712-                'assignment_changed' => $assignmentChanged,
+713-            ], $oldValues);
+714-            });
+715-        } catch (\Throwable $e) {
+716-            $this->discardEmployeePhoto($newPhotoPath);
+717-            throw $e;
+718-        }
+719-
+720-        $this->completeEmployeePhoto($photoToken, $newPhotoPath, $employee->photo_path);
+721-
+722-        return redirect()
+723-            ->route('admin.contact-directory.employees.index')
+724-            ->with('success', 'Employee updated successfully.');
+725-    }
+726-}
+
+===== REGISTRATION MIGRATIONS =====
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php:11:        Schema::create('employee_registration_requests', function (Blueprint $table) {
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-12-            $table->engine = 'InnoDB';
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-13-            $table->charset = 'utf8mb4';
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-14-            $table->collation = 'utf8mb4_unicode_ci';
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-15-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-16-            $table->id();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-17-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-18-            // Applicant details
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-19-            $table->string('full_name', 255);
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-20-            $table->string('employee_id', 100)->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-21-            $table->string('email', 254);
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-22-            $table->string('mobile', 20);
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-23-            $table->string('alternative_email', 254)->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-24-            $table->string('alternative_mobile', 20)->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-25-            $table->string('designation', 255)->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-26-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-27-            // Applicant-selected office: claim only, not verified assignment
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-28-            $table->unsignedBigInteger('claimed_office_id')->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-29-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-30-            // Office confirmed and assigned by authorized administrator
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-31-            $table->unsignedBigInteger('routed_office_id')->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-32-            $table->integer('routed_by')->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-33-            $table->timestamp('routed_at')->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-34-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-35-            // Email ownership verification
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-36-            $table->timestamp('email_verified_at')->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-37-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-38-            // Request workflow
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-39-            $table->string('status', 40)->default('pending_email_verification');
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-40-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-41-            // Office-level verification (Role 12)
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-42-            $table->integer('office_reviewed_by')->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-43-            $table->timestamp('office_reviewed_at')->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-44-            $table->text('office_remarks')->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-45-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-46-            // Central review (Role 18 / Role 2)
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-47-            $table->integer('reviewed_by')->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-48-            $table->timestamp('reviewed_at')->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-49-            $table->text('remarks')->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-50-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-51-            $table->string('request_ip', 45)->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-52-            $table->string('user_agent', 500)->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-53-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-54-            $table->timestamps();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-55-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-56-            $table->foreign('claimed_office_id', 'emp_reg_claimed_office_fk')
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-57-                ->references('id')->on('office')->restrictOnDelete();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-58-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-59-            $table->foreign('routed_office_id', 'emp_reg_routed_office_fk')
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-60-                ->references('id')->on('office')->restrictOnDelete();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-61-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-62-            $table->foreign('routed_by', 'emp_reg_routed_by_fk')
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-63-                ->references('id')->on('users')->nullOnDelete();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-64-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-65-            $table->foreign('office_reviewed_by', 'emp_reg_office_reviewer_fk')
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-66-                ->references('id')->on('users')->nullOnDelete();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-67-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-68-            $table->foreign('reviewed_by', 'emp_reg_reviewer_fk')
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-69-                ->references('id')->on('users')->nullOnDelete();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-70-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-71-            $table->index(['status', 'created_at'], 'emp_reg_status_date_idx');
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-72-            $table->index(['claimed_office_id', 'status'], 'emp_reg_claimed_status_idx');
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-73-            $table->index(['routed_office_id', 'status'], 'emp_reg_routed_status_idx');
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-74-            $table->index('employee_id', 'emp_reg_employee_id_idx');
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-75-            $table->index('email', 'emp_reg_email_idx');
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-76-        });
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-77-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-78-        Schema::create('employee_registration_request_otps', function (Blueprint $table) {
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-79-            $table->engine = 'InnoDB';
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-80-            $table->charset = 'utf8mb4';
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-81-            $table->collation = 'utf8mb4_unicode_ci';
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-82-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-83-            $table->id();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-84-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-85-            $table->foreignId('registration_request_id')
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-86-                ->constrained(
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php:87:                    'employee_registration_requests',
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-88-                    'id',
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-89-                    'emp_reg_otp_request_fk'
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-90-                )
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-91-                ->cascadeOnDelete();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-92-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-93-            $table->string('email_sent_to', 254);
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-94-            $table->string('otp_hash', 255);
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-95-            $table->timestamp('expires_at');
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-96-            $table->unsignedTinyInteger('attempts')->default(0);
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-97-            $table->timestamp('used_at')->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-98-            $table->timestamp('verified_at')->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-99-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-100-            $table->string('request_ip', 45)->nullable();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-101-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-102-            $table->timestamps();
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-103-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-104-            $table->index(
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-105-                ['registration_request_id', 'created_at'],
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-106-                'emp_reg_otp_request_date_idx'
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-107-            );
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-108-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-109-            $table->index('expires_at', 'emp_reg_otp_expiry_idx');
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-110-        });
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-111-    }
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-112-
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-113-    public function down(): void
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-114-    {
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-115-        Schema::dropIfExists('employee_registration_request_otps');
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php:116:        Schema::dropIfExists('employee_registration_requests');
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-117-    }
+database/migrations/2026_12_12_173158_create_employee_registration_requests_table.php-118-};
+--
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php:56:        Schema::table('employee_registration_requests', function (Blueprint $table) {
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-57-            $table->unsignedBigInteger('claimed_branch_office_id')->nullable()
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-58-                ->after('claimed_office_id');
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-59-
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-60-            $table->foreign('claimed_branch_office_id', 'reg_req_claim_branch_fk')
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-61-                ->references('id')->on('office')->restrictOnDelete();
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-62-
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-63-            $table->unsignedBigInteger('claimed_unit_id')->nullable()
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-64-                ->after('claimed_branch_office_id');
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-65-
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-66-            $table->foreign('claimed_unit_id', 'reg_req_claim_unit_fk')
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-67-                ->references('id')->on('employee_registration_units')
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-68-                ->nullOnDelete();
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-69-
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-70-            $table->string('claimed_dor_section', 30)->nullable();
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-71-            $table->string('claimed_office_name_snapshot', 255)->nullable();
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-72-            $table->string('claimed_branch_name_snapshot', 255)->nullable();
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-73-            $table->string('claimed_unit_name_snapshot', 255)->nullable();
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-74-            $table->string('routing_target', 30)->nullable();
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-75-
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-76-            $table->index(['routing_target', 'status'], 'reg_request_routing_status_idx');
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-77-        });
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-78-    }
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-79-
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-80-    public function down(): void
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-81-    {
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php:82:        Schema::table('employee_registration_requests', function (Blueprint $table) {
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-83-            $table->dropIndex('reg_request_routing_status_idx');
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-84-            $table->dropForeign('reg_req_claim_unit_fk');
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-85-            $table->dropForeign('reg_req_claim_branch_fk');
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-86-
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-87-            $table->dropColumn([
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-88-                'claimed_branch_office_id',
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-89-                'claimed_unit_id',
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-90-                'claimed_dor_section',
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-91-                'claimed_office_name_snapshot',
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-92-                'claimed_branch_name_snapshot',
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-93-                'claimed_unit_name_snapshot',
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-94-                'routing_target',
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-95-            ]);
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-96-        });
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-97-
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-98-        Schema::dropIfExists('employee_registration_unit_histories');
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-99-        Schema::dropIfExists('employee_registration_units');
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-100-    }
+database/migrations/2026_12_12_180857_create_employee_registration_units_table.php-101-};
+--
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php:20:                    'employee_registration_requests',
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-21-                    'id',
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-22-                    'emp_reg_account_otp_request_fk'
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-23-                )
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-24-                ->cascadeOnDelete();
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-25-
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-26-            $table->string('email_sent_to', 254);
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-27-            $table->string('otp_hash', 255);
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-28-            $table->timestamp('expires_at');
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-29-            $table->unsignedTinyInteger('attempts')->default(0);
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-30-            $table->timestamp('used_at')->nullable();
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-31-            $table->timestamp('verified_at')->nullable();
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-32-            $table->string('request_ip', 45)->nullable();
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-33-
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-34-            $table->timestamps();
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-35-
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-36-            $table->index(
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-37-                ['registration_request_id', 'created_at'],
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-38-                'emp_reg_account_otp_request_date_idx'
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-39-            );
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-40-
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-41-            $table->index('expires_at', 'emp_reg_account_otp_expiry_idx');
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-42-        });
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-43-    }
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-44-
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-45-    public function down(): void
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-46-    {
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-47-        Schema::dropIfExists('employee_registration_account_otps');
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-48-    }
+database/migrations/2026_12_15_190500_create_employee_registration_account_otps_table.php-49-};
+
+===== REGISTRATION AND EMPLOYEE ROUTES =====
+routes/web.php.backup_employee_master_20261208_100033-27-    ]);
+routes/web.php.backup_employee_master_20261208_100033-28-
+routes/web.php.backup_employee_master_20261208_100033-29-    // Employee Master - separate from legacy Staff Directory
+routes/web.php.backup_employee_master_20261208_100033-30-    Route::get('contact-directory/employees', [
+routes/web.php.backup_employee_master_20261208_100033-31-        'as' => 'admin.contact-directory.employees.index',
+routes/web.php.backup_employee_master_20261208_100033:32:        'uses' => 'Admin\\EmployeeMasterController@index'
+routes/web.php.backup_employee_master_20261208_100033-33-    ]);
+routes/web.php.backup_employee_master_20261208_100033-34-    // Global website appearance settings (Super Admin only)
+routes/web.php.backup_employee_master_20261208_100033-35-    Route::get('website-theme', array(
+routes/web.php.backup_employee_master_20261208_100033-36-        'as' => 'admin.website-theme.index',
+routes/web.php.backup_employee_master_20261208_100033-37-        'uses' => 'Admin\WebsiteThemeSettingController@index'
+routes/web.php.backup_employee_master_20261208_100033-38-    ));
+routes/web.php.backup_employee_master_20261208_100033-39-    Route::post('website-theme', array(
+routes/web.php.backup_employee_master_20261208_100033-40-        'as' => 'admin.website-theme.update',
+routes/web.php.backup_employee_master_20261208_100033-41-        'uses' => 'Admin\WebsiteThemeSettingController@update'
+routes/web.php.backup_employee_master_20261208_100033-42-    ));
+routes/web.php.backup_employee_master_20261208_100033-43-    Route::post('website-theme/footer', array(
+routes/web.php.backup_employee_master_20261208_100033-44-        'as' => 'admin.website-theme.footer',
+--
+routes/web.php-102-Route::group([
+routes/web.php-103-    'middleware' => ['auth:employee', 'employee.profile.setup'],
+routes/web.php-104-    'prefix' => 'employee/profile',
+routes/web.php-105-], function () {
+routes/web.php-106-    Route::get('complete', [
+routes/web.php:107:        'as' => 'employee.profile.complete',
+routes/web.php-108-        'uses' => 'Employee\\EmployeeProfileCompletionController@show',
+routes/web.php-109-    ]);
+routes/web.php-110-
+routes/web.php-111-    Route::post('complete', [
+routes/web.php:112:        'as' => 'employee.profile.complete.update',
+routes/web.php-113-        'uses' => 'Employee\\EmployeeProfileCompletionController@update',
+routes/web.php-114-    ]);
+routes/web.php-115-
+routes/web.php-116-    Route::post('photo-studio/preview', [
+routes/web.php-117-        'as' => 'employee.profile.photo.create',
+routes/web.php-118-        'uses' => 'Employee\\EmployeePhotoStudioController@createPreview',
+routes/web.php-119-    ]);
+routes/web.php-120-
+routes/web.php-121-    Route::get('photo-studio/preview/{token}', [
+routes/web.php-122-        'as' => 'employee.profile.photo.preview',
+routes/web.php-123-        'uses' => 'Employee\\EmployeePhotoStudioController@showPreview',
+routes/web.php-124-    ])->where('token', '[a-f0-9]{48}');
+--
+routes/web.php-211-    ]);
+routes/web.php-212-
+routes/web.php-213-    // Employee Master - separate from legacy Staff Directory
+routes/web.php-214-    Route::get('contact-directory/employees', [
+routes/web.php-215-        'as' => 'admin.contact-directory.employees.index',
+routes/web.php:216:        'uses' => 'Admin\\EmployeeMasterController@index'
+routes/web.php-217-    ]);
+routes/web.php-218-    Route::get('contact-directory/employees/check-id', [
+routes/web.php-219-        'as' => 'admin.contact-directory.employees.check-id',
+routes/web.php:220:        'uses' => 'Admin\\EmployeeMasterController@checkEmployeeId'
+routes/web.php-221-    ]);
+routes/web.php-222-    Route::get('contact-directory/employees/create', [
+routes/web.php-223-        'as' => 'admin.contact-directory.employees.create',
+routes/web.php:224:        'uses' => 'Admin\\EmployeeMasterController@create'
+routes/web.php-225-    ]);
+routes/web.php-226-    Route::post('contact-directory/employees', [
+routes/web.php-227-        'as' => 'admin.contact-directory.employees.store',
+routes/web.php:228:        'uses' => 'Admin\\EmployeeMasterController@store'
+routes/web.php-229-    ]);
+routes/web.php-230-    Route::get('contact-directory/employees/{id}/edit', [
+routes/web.php-231-        'as' => 'admin.contact-directory.employees.edit',
+routes/web.php:232:        'uses' => 'Admin\\EmployeeMasterController@edit'
+routes/web.php-233-    ]);
+routes/web.php-234-    Route::put('contact-directory/employees/{id}', [
+routes/web.php-235-        'as' => 'admin.contact-directory.employees.update',
+routes/web.php:236:        'uses' => 'Admin\\EmployeeMasterController@update'
+routes/web.php-237-    ]);
+routes/web.php-238-    // Role 18 - Combined Pending Requests
+routes/web.php-239-    Route::get('contact-directory/pending-requests', [
+routes/web.php-240-        'as' => 'admin.contact-directory.pending-requests.index',
+routes/web.php-241-        'uses' => 'Admin\\PendingRequestsController@index'
+routes/web.php-242-    ]);
+routes/web.php-243-
+routes/web.php-244-    Route::post('contact-directory/pending-requests/registration/{id}/approve', [
+routes/web.php:245:        'as' => 'admin.contact-directory.pending-requests.registration.approve',
+routes/web.php-246-        'uses' => 'Admin\\PendingRequestsController@approveRegistration'
+routes/web.php-247-    ]);
+routes/web.php-248-    Route::post('contact-directory/pending-requests/registration/{id}/reject', [
+routes/web.php-249-        'as' => 'admin.contact-directory.pending-requests.registration.reject',
+routes/web.php-250-        'uses' => 'Admin\\PendingRequestsController@rejectRegistration'
+routes/web.php-251-    ]);
+routes/web.php-252-
+routes/web.php-253-    // Employee Account Access Requests - Role 12 own office, Role 18 global
+routes/web.php-254-    Route::get('contact-directory/account-access-requests', [
+routes/web.php-255-        'as' => 'admin.contact-directory.account-access-requests.index',
+routes/web.php-256-        'uses' => 'Admin\\EmployeeAccountAccessReviewController@index'
+routes/web.php-257-    ]);
+--
+routes/web.php.backup_mapping_review_20261205_185546-27-    ]);
+routes/web.php.backup_mapping_review_20261205_185546-28-
+routes/web.php.backup_mapping_review_20261205_185546-29-    // Employee Master - separate from legacy Staff Directory
+routes/web.php.backup_mapping_review_20261205_185546-30-    Route::get('contact-directory/employees', [
+routes/web.php.backup_mapping_review_20261205_185546-31-        'as' => 'admin.contact-directory.employees.index',
+routes/web.php.backup_mapping_review_20261205_185546:32:        'uses' => 'Admin\\EmployeeMasterController@index'
+routes/web.php.backup_mapping_review_20261205_185546-33-    ]);
+routes/web.php.backup_mapping_review_20261205_185546-34-    // Global website appearance settings (Super Admin only)
+routes/web.php.backup_mapping_review_20261205_185546-35-    Route::get('website-theme', array(
+routes/web.php.backup_mapping_review_20261205_185546-36-        'as' => 'admin.website-theme.index',
+routes/web.php.backup_mapping_review_20261205_185546-37-        'uses' => 'Admin\WebsiteThemeSettingController@index'
+routes/web.php.backup_mapping_review_20261205_185546-38-    ));
+routes/web.php.backup_mapping_review_20261205_185546-39-    Route::post('website-theme', array(
+routes/web.php.backup_mapping_review_20261205_185546-40-        'as' => 'admin.website-theme.update',
+routes/web.php.backup_mapping_review_20261205_185546-41-        'uses' => 'Admin\WebsiteThemeSettingController@update'
+routes/web.php.backup_mapping_review_20261205_185546-42-    ));
+routes/web.php.backup_mapping_review_20261205_185546-43-    Route::post('website-theme/footer', array(
+routes/web.php.backup_mapping_review_20261205_185546-44-        'as' => 'admin.website-theme.footer',
+--
+routes/web.php.backup_hierarchy_20261205_185846-27-    ]);
+routes/web.php.backup_hierarchy_20261205_185846-28-
+routes/web.php.backup_hierarchy_20261205_185846-29-    // Employee Master - separate from legacy Staff Directory
+routes/web.php.backup_hierarchy_20261205_185846-30-    Route::get('contact-directory/employees', [
+routes/web.php.backup_hierarchy_20261205_185846-31-        'as' => 'admin.contact-directory.employees.index',
+routes/web.php.backup_hierarchy_20261205_185846:32:        'uses' => 'Admin\\EmployeeMasterController@index'
+routes/web.php.backup_hierarchy_20261205_185846-33-    ]);
+routes/web.php.backup_hierarchy_20261205_185846-34-    // Global website appearance settings (Super Admin only)
+routes/web.php.backup_hierarchy_20261205_185846-35-    Route::get('website-theme', array(
+routes/web.php.backup_hierarchy_20261205_185846-36-        'as' => 'admin.website-theme.index',
+routes/web.php.backup_hierarchy_20261205_185846-37-        'uses' => 'Admin\WebsiteThemeSettingController@index'
+routes/web.php.backup_hierarchy_20261205_185846-38-    ));
+routes/web.php.backup_hierarchy_20261205_185846-39-    Route::post('website-theme', array(
+routes/web.php.backup_hierarchy_20261205_185846-40-        'as' => 'admin.website-theme.update',
+routes/web.php.backup_hierarchy_20261205_185846-41-        'uses' => 'Admin\WebsiteThemeSettingController@update'
+routes/web.php.backup_hierarchy_20261205_185846-42-    ));
+routes/web.php.backup_hierarchy_20261205_185846-43-    Route::post('website-theme/footer', array(
+routes/web.php.backup_hierarchy_20261205_185846-44-        'as' => 'admin.website-theme.footer',
+--
+routes/web.php.backup_office_edit_20261205_184922-27-    ]);
+routes/web.php.backup_office_edit_20261205_184922-28-
+routes/web.php.backup_office_edit_20261205_184922-29-    // Employee Master - separate from legacy Staff Directory
+routes/web.php.backup_office_edit_20261205_184922-30-    Route::get('contact-directory/employees', [
+routes/web.php.backup_office_edit_20261205_184922-31-        'as' => 'admin.contact-directory.employees.index',
+routes/web.php.backup_office_edit_20261205_184922:32:        'uses' => 'Admin\\EmployeeMasterController@index'
+routes/web.php.backup_office_edit_20261205_184922-33-    ]);
+routes/web.php.backup_office_edit_20261205_184922-34-    // Global website appearance settings (Super Admin only)
+routes/web.php.backup_office_edit_20261205_184922-35-    Route::get('website-theme', array(
+routes/web.php.backup_office_edit_20261205_184922-36-        'as' => 'admin.website-theme.index',
+routes/web.php.backup_office_edit_20261205_184922-37-        'uses' => 'Admin\WebsiteThemeSettingController@index'
+routes/web.php.backup_office_edit_20261205_184922-38-    ));
+routes/web.php.backup_office_edit_20261205_184922-39-    Route::post('website-theme', array(
+routes/web.php.backup_office_edit_20261205_184922-40-        'as' => 'admin.website-theme.update',
+routes/web.php.backup_office_edit_20261205_184922-41-        'uses' => 'Admin\WebsiteThemeSettingController@update'
+routes/web.php.backup_office_edit_20261205_184922-42-    ));
+routes/web.php.backup_office_edit_20261205_184922-43-    Route::post('website-theme/footer', array(
+routes/web.php.backup_office_edit_20261205_184922-44-        'as' => 'admin.website-theme.footer',
+--
+routes/web.php.backup_office_master_20261205_182506-27-    ]);
+routes/web.php.backup_office_master_20261205_182506-28-
+routes/web.php.backup_office_master_20261205_182506-29-    // Employee Master - separate from legacy Staff Directory
+routes/web.php.backup_office_master_20261205_182506-30-    Route::get('contact-directory/employees', [
+routes/web.php.backup_office_master_20261205_182506-31-        'as' => 'admin.contact-directory.employees.index',
+routes/web.php.backup_office_master_20261205_182506:32:        'uses' => 'Admin\\EmployeeMasterController@index'
+routes/web.php.backup_office_master_20261205_182506-33-    ]);
+routes/web.php.backup_office_master_20261205_182506-34-    // Global website appearance settings (Super Admin only)
+routes/web.php.backup_office_master_20261205_182506-35-    Route::get('website-theme', array(
+routes/web.php.backup_office_master_20261205_182506-36-        'as' => 'admin.website-theme.index',
+routes/web.php.backup_office_master_20261205_182506-37-        'uses' => 'Admin\WebsiteThemeSettingController@index'
+routes/web.php.backup_office_master_20261205_182506-38-    ));
+routes/web.php.backup_office_master_20261205_182506-39-    Route::post('website-theme', array(
+routes/web.php.backup_office_master_20261205_182506-40-        'as' => 'admin.website-theme.update',
+routes/web.php.backup_office_master_20261205_182506-41-        'uses' => 'Admin\WebsiteThemeSettingController@update'
+routes/web.php.backup_office_master_20261205_182506-42-    ));
+routes/web.php.backup_office_master_20261205_182506-43-    Route::post('website-theme/footer', array(
+routes/web.php.backup_office_master_20261205_182506-44-        'as' => 'admin.website-theme.footer',
+--
+routes/web.php.backup_type_20261205_185012-27-    ]);
+routes/web.php.backup_type_20261205_185012-28-
+routes/web.php.backup_type_20261205_185012-29-    // Employee Master - separate from legacy Staff Directory
+routes/web.php.backup_type_20261205_185012-30-    Route::get('contact-directory/employees', [
+routes/web.php.backup_type_20261205_185012-31-        'as' => 'admin.contact-directory.employees.index',
+routes/web.php.backup_type_20261205_185012:32:        'uses' => 'Admin\\EmployeeMasterController@index'
+routes/web.php.backup_type_20261205_185012-33-    ]);
+routes/web.php.backup_type_20261205_185012-34-    // Global website appearance settings (Super Admin only)
+routes/web.php.backup_type_20261205_185012-35-    Route::get('website-theme', array(
+routes/web.php.backup_type_20261205_185012-36-        'as' => 'admin.website-theme.index',
+routes/web.php.backup_type_20261205_185012-37-        'uses' => 'Admin\WebsiteThemeSettingController@index'
+routes/web.php.backup_type_20261205_185012-38-    ));
+routes/web.php.backup_type_20261205_185012-39-    Route::post('website-theme', array(
+routes/web.php.backup_type_20261205_185012-40-        'as' => 'admin.website-theme.update',
+routes/web.php.backup_type_20261205_185012-41-        'uses' => 'Admin\WebsiteThemeSettingController@update'
+routes/web.php.backup_type_20261205_185012-42-    ));
+routes/web.php.backup_type_20261205_185012-43-    Route::post('website-theme/footer', array(
+routes/web.php.backup_type_20261205_185012-44-        'as' => 'admin.website-theme.footer',
+
+===== RELEVANT DATABASE COLUMNS =====
+
+employees: array:13 [
+  0 => "id"
+  1 => "employee_id"
+  2 => "photo_path"
+  3 => "date_of_birth"
+  4 => "employment_status"
+  5 => "contact_status_master_id"
+  6 => "retirement_date"
+  7 => "is_verified"
+  8 => "verified_by"
+  9 => "verified_at"
+  10 => "created_at"
+  11 => "updated_at"
+  12 => "deleted_at"
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
+
+employee_details: array:8 [
+  0 => "id"
+  1 => "employee_master_id"
+  2 => "language_id"
+  3 => "full_name"
+  4 => "address"
+  5 => "bio"
+  6 => "created_at"
+  7 => "updated_at"
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
+
+employee_office_assignments: array:18 [
+  0 => "id"
+  1 => "employee_master_id"
+  2 => "office_id"
+  3 => "designation"
+  4 => "designation_id"
+  5 => "designation_master_id"
+  6 => "assignment_type"
+  7 => "is_primary"
+  8 => "valid_from"
+  9 => "valid_to"
+  10 => "source_reference"
+  11 => "source_transfer_request_id"
+  12 => "remarks"
+  13 => "created_by"
+  14 => "verified_by"
+  15 => "created_at"
+  16 => "updated_at"
+  17 => "active_primary_employee_id"
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
+
+employee_contacts: array:13 [
+  0 => "id"
+  1 => "employee_master_id"
+  2 => "contact_type"
+  3 => "contact_value"
+  4 => "is_primary"
+  5 => "is_verified"
+  6 => "verified_at"
+  7 => "verified_by"
+  8 => "is_public"
+  9 => "valid_from"
+  10 => "valid_to"
+  11 => "created_at"
+  12 => "updated_at"
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
+
+employee_registration_requests: array:31 [
+  0 => "id"
+  1 => "full_name"
+  2 => "employee_id"
+  3 => "email"
+  4 => "mobile"
+  5 => "alternative_email"
+  6 => "alternative_mobile"
+  7 => "designation"
+  8 => "claimed_office_id"
+  9 => "claimed_branch_office_id"
+  10 => "claimed_unit_id"
+  11 => "routed_office_id"
+  12 => "routed_by"
+  13 => "routed_at"
+  14 => "email_verified_at"
+  15 => "status"
+  16 => "office_reviewed_by"
+  17 => "office_reviewed_at"
+  18 => "office_remarks"
+  19 => "reviewed_by"
+  20 => "reviewed_at"
+  21 => "remarks"
+  22 => "request_ip"
+  23 => "user_agent"
+  24 => "created_at"
+  25 => "updated_at"
+  26 => "claimed_dor_section"
+  27 => "claimed_office_name_snapshot"
+  28 => "claimed_branch_name_snapshot"
+  29 => "claimed_unit_name_snapshot"
+  30 => "routing_target"
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
+
+employee_audit_logs: array:12 [
+  0 => "id"
+  1 => "employee_master_id"
+  2 => "user_id"
+  3 => "action"
+  4 => "table_name"
+  5 => "record_id"
+  6 => "old_values"
+  7 => "new_values"
+  8 => "change_reason"
+  9 => "ip_address"
+  10 => "user_agent"
+  11 => "created_at"
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
+
 doradmin@dorweb:/var/www/dor$
