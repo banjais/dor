@@ -1,391 +1,617 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-echo "===== APPROVAL CONTROLLER ====="
-sed -n '1,370p' app/Http/Controllers/Admin/PendingRequestsController.php
+echo "===== REGISTRATION VIEW ====="
+sed -n '1,420p' resources/views/users/employee-register.blade.php
 
 echo
-echo "===== REGISTRATION CONTROLLER: SHOW + OTP ====="
-sed -n '160,590p' app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php
+echo "===== REGISTRATION CONTROLLER TOP + SHOW ====="
+sed -n '1,285p' app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php
 
 echo
-echo "===== REGISTRATION CONTROLLER: VERIFY + SUBMIT ====="
-sed -n '590,930p' app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php
+echo "===== LOGIN VIEW EMPLOYEE STATES / FORMS ====="
+grep -nE 'registration_approved|employee_lookup_state|employee_lookup_valid|employee_login|employee-access|employee-password|remember|employee_registration' \
+resources/views/users/login.blade.php
 
 echo
-echo "===== ACCOUNT ACCESS LOOKUP ====="
-sed -n '1,125p' app/Http/Controllers/Employee/EmployeeAccountAccessController.php
+echo "===== EMPLOYEE ROUTES ====="
+sed -n '1,115p' routes/web.php
 
 echo
-echo "===== EMPLOYEE LOGIN ====="
-sed -n '1,180p' app/Http/Controllers/Employee/EmployeeLoginController.php
+echo "===== MAIL HELPER SIGNATURE + IMPLEMENTATION ====="
+grep -Rni -A100 -B10 'function sendEmail' app
 
 echo
-echo "===== EMPLOYEE MASTER MIGRATION ====="
-sed -n '1,300p' database/migrations/2026_12_01_231856_create_employee_master_tables.php
+echo "===== ROLE 19 AND USER COLUMN CONSTRAINTS ====="
+php artisan tinker --execute='
+echo "ROLE 19:\n";
+var_export(\Illuminate\Support\Facades\DB::table("user_types")->where("id",19)->first());
+echo "\nUSERS INDEXES:\n";
+print_r(\Illuminate\Support\Facades\DB::select("SHOW INDEX FROM pndc_users"));
+echo "\nDESIGNATION MAPPING SAMPLE:\n";
+print_r(\Illuminate\Support\Facades\DB::table("designation_master_legacy_mappings")->limit(5)->get()->toArray());
+'
+===== REGISTRATION VIEW =====
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Employee Registration | Department of Roads</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
 
-echo
-echo "===== EMPLOYEE MASTER REPAIR / EXTENSION MIGRATIONS ====="
-for f in \
-database/migrations/2026_12_02_230000_repair_employee_master_partial_schema.php \
-database/migrations/2026_12_04_183903_extend_contact_directory_employee_master.php \
-database/migrations/2026_12_12_160500_create_employee_account_email_reservations_table.php
-do
-    if [ -f "$f" ]; then
-        echo "--- $f ---"
-        sed -n '1,260p' "$f"
-    fi
-done
-===== APPROVAL CONTROLLER =====
+    <link href="/assets/css_2021/bootstrap.min.css" rel="stylesheet">
+    <link href="/assets/css_2021/fontawesome-all.min.css" rel="stylesheet">
+
+    <style>
+        :root {
+            --theme-page-bg: {{ $websiteTheme['page_background'] ?? '#F7F9FC' }};
+            --theme-card-bg: {{ $websiteTheme['card_background'] ?? '#FFFFFF' }};
+            --theme-header-bg: {{ $websiteTheme['header_background'] ?? '#173B63' }};
+            --theme-nav-bg: {{ $websiteTheme['nav_background'] ?? '#1769AA' }};
+            --theme-accent: {{ $websiteTheme['accent_color'] ?? '#245B86' }};
+            --theme-text: {{ $websiteTheme['text_color'] ?? '#263746' }};
+            --theme-border: {{ $websiteTheme['border_color'] ?? '#DCE4EC' }};
+            --theme-footer-bg: {{ $websiteTheme['footer_background'] ?? '#102638' }};
+            --theme-footer-text: {{ $websiteTheme['footer_text_color'] ?? '#FFFFFF' }};
+            --theme-footer-hover: {{ $websiteTheme['footer_hover_color'] ?? '#65C7F2' }};
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--theme-page-bg);
+            color: var(--theme-text);
+            font-family: 'Open Sans', Arial, sans-serif;
+            font-size: 14px;
+        }
+
+        .register-header {
+            background: var(--theme-header-bg);
+            color: #fff;
+            padding: 17px 0;
+            box-shadow: 0 3px 10px rgba(0,0,0,.12);
+        }
+
+        .register-brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .register-brand img.logo {
+            width: 58px;
+            height: auto;
+        }
+
+        .register-brand img.flag {
+            width: 27px;
+            height: auto;
+            margin-left: 5px;
+        }
+
+        .brand-text {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.55;
+            color: #fff;
+        }
+
+        .brand-text strong,
+        .brand-text small,
+        .brand-text span {
+            color: #fff;
+        }
+
+        .brand-text strong { font-size: 17px; }
+        .brand-text small { font-size: 12px; }
+        .brand-text span { font-size: 15px; font-weight: 700; }
+
+        .header-caption {
+            text-align: right;
+            font-size: 16px;
+            font-weight: 600;
+            margin: 0;
+            color: #fff;
+        }
+
+        .register-main {
+            min-height: calc(100vh - 145px);
+            padding: 35px 15px 45px;
+        }
+
+        .register-card {
+            width: 100%;
+            max-width: 760px;
+            margin: 0 auto;
+            background: var(--theme-card-bg);
+            border: 1px solid var(--theme-border);
+            border-radius: 12px;
+            box-shadow: 0 8px 28px rgba(24,48,72,.09);
+            overflow: visible;
+        }
+
+        .card-heading {
+            padding: 23px 28px 18px;
+            border-bottom: 1px solid var(--theme-border);
+        }
+
+        .card-heading h1 {
+            font-size: 22px;
+            font-weight: 700;
+            margin: 0 0 7px;
+            color: var(--theme-text);
+        }
+
+        .card-heading p {
+            margin: 0;
+            color: #657789;
+            line-height: 1.6;
+        }
+
+        .progress-steps {
+            display: flex;
+            gap: 8px;
+            margin-top: 20px;
+        }
+
+        .progress-step {
+            flex: 1;
+            padding: 9px 6px;
+            text-align: center;
+            border-radius: 6px;
+            background: var(--theme-page-bg);
+            border: 1px solid var(--theme-border);
+            color: var(--theme-text);
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .progress-step.active {
+            background: var(--theme-nav-bg);
+            border-color: var(--theme-nav-bg);
+            color: #fff;
+        }
+
+        .progress-step.completed {
+            background: #e8f4ed;
+            border-color: #a9d5ba;
+            color: #176b3a;
+        }
+
+        .progress-step span {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 21px;
+            height: 21px;
+            margin-right: 4px;
+            border-radius: 50%;
+            background: rgba(120,130,140,.15);
+            font-weight: 700;
+        }
+
+        .progress-step.active span,
+        .progress-step.completed span {
+            background: rgba(255,255,255,.25);
+        }
+
+        .verification-note {
+            margin: -10px 0 20px;
+            padding: 10px 12px;
+            border-left: 3px solid var(--theme-nav-bg);
+            background: var(--theme-page-bg);
+            color: #596b7c;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .card-body { padding: 25px 28px 28px; }
+
+        .contact-verification {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 23px;
+        }
+
+        .verified-item {
+            background: var(--theme-page-bg);
+            border: 1px solid var(--theme-border);
+            border-radius: 7px;
+            padding: 12px 14px;
+            min-width: 0;
+        }
+
+        .verified-label {
+            display: block;
+            color: #68798A;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: .4px;
+            margin-bottom: 5px;
+        }
+
+        .verified-value {
+            display: block;
+            color: var(--theme-text);
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        .verified-status {
+            color: #18794E;
+            font-size: 11px;
+            font-weight: 700;
+            margin-left: 5px;
+        }
+
+        .form-group { margin-bottom: 19px; }
+
+        .form-group label {
+            display: block;
+            font-weight: 700;
+            margin-bottom: 7px;
+            color: var(--theme-text);
+        }
+
+        .form-control,
+        .search-control {
+            width: 100%;
+            min-height: 44px;
+            border: 1px solid var(--theme-border);
+            border-radius: 6px;
+            background: #fff;
+            color: var(--theme-text);
+            padding: 10px 12px;
+            font-size: 14px;
+            box-shadow: none;
+        }
+
+        .form-control:focus,
+        .search-control:focus {
+            border-color: var(--theme-nav-bg);
+            outline: 0;
+            box-shadow: 0 0 0 3px rgba(23,105,170,.12);
+        }
+
+        .field-hint {
+            display: block;
+            margin-top: 5px;
+            color: #718096;
+            font-size: 12px;
+        }
+
+        .search-picker { position: relative; }
+
+        .search-results {
+            display: none;
+            position: absolute;
+            z-index: 1000;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            max-height: 230px;
+            overflow-y: auto;
+            background: #fff;
+            border: 1px solid var(--theme-border);
+            border-radius: 7px;
+            box-shadow: 0 8px 20px rgba(0,0,0,.13);
+        }
+
+        .search-results.open { display: block; }
+
+        .search-option {
+            display: block;
+            width: 100%;
+            padding: 10px 12px;
+            border: 0;
+            border-bottom: 1px solid #edf1f5;
+            background: #fff;
+            color: var(--theme-text);
+            text-align: left;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .search-option:hover,
+        .search-option:focus {
+            background: var(--theme-page-bg);
+            outline: none;
+        }
+
+        .search-empty {
+            padding: 12px;
+            color: #718096;
+            font-size: 13px;
+        }
+
+        .btn-register {
+            min-height: 46px;
+            border: 0;
+            border-radius: 6px;
+            background: var(--theme-accent);
+            color: #fff;
+            font-weight: 700;
+            padding: 11px 18px;
+        }
+
+        .btn-register:hover,
+        .btn-register:focus {
+            background: var(--theme-nav-bg);
+            color: #fff;
+        }
+
+        .btn-verify {
+            background: var(--theme-nav-bg);
+            color: #fff;
+        }
+
+        .back-login {
+            display: inline-block;
+            margin-top: 20px;
+            color: var(--theme-accent);
+            font-weight: 600;
+        }
+
+        .back-login:hover { color: var(--theme-nav-bg); }
+
+        .register-footer {
+            background: var(--theme-footer-bg);
+            color: var(--theme-footer-text);
+            padding: 17px 10px;
+            text-align: center;
+            font-size: 13px;
+        }
+
+        .register-footer a { color: var(--theme-footer-hover); }
+
+        @media (max-width: 600px) {
+            .register-header { padding: 13px 0; }
+            .register-brand img.logo { width: 45px; }
+            .brand-text strong { font-size: 14px; }
+            .brand-text small { font-size: 10px; }
+            .brand-text span { font-size: 13px; }
+            .header-caption { text-align: left; margin-top: 12px; font-size: 13px; }
+            .register-main { padding: 20px 10px 30px; }
+            .card-heading { padding: 19px 17px 15px; }
+            .card-heading h1 { font-size: 19px; }
+            .card-body { padding: 20px 17px; }
+            .contact-verification { grid-template-columns: 1fr; }
+            .progress-step { font-size: 10px; padding: 8px 3px; }
+        }
+
+/* Unified Main Office identity header */
+.register-header {
+    background: var(--theme-header-bg);
+    padding: 17px 0;
+}
+.register-brand {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 12px;
+}
+.register-brand img.logo.dor-government-emblem {
+    display: block;
+    width: 76px;
+    height: auto;
+    object-fit: contain;
+    background: transparent;
+}
+.brand-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.3;
+}
+.brand-text strong { font-size: 11px; line-height: 1.35; }
+.brand-text small { font-size: 14px; line-height: 1.4; }
+.brand-text span { font-size: 20px; line-height: 1.25; font-weight: 700; }
+@media (max-width: 991.98px) {
+    .register-brand img.logo.dor-government-emblem { width: 66px; }
+    .brand-text strong { font-size: 10px; }
+    .brand-text small { font-size: 13px; }
+    .brand-text span { font-size: 18px; }
+}
+@media (max-width: 600px) {
+    .register-header { padding: 13px 0; }
+    .register-brand img.logo.dor-government-emblem { width: 58px; }
+    .brand-text strong { font-size: 9px; }
+    .brand-text small { font-size: 12px; }
+    .brand-text span { font-size: 16px; }
+}
+
+</style>
+</head>
+
+<body>
+<header class="register-header">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-7">
+                <div class="register-brand">
+                    <a href="/" aria-label="Department of Roads Home">
+                        <img class="logo dor-government-emblem" src="/assets/pwa/government-emblem.png" alt="Government Emblem">
+                    </a>
+                    <div class="brand-text">
+                        <strong>नेपाल सरकार</strong>
+                        <small>पूर्वाधार विकास मन्त्रालय</small>
+                        <span>सडक विभाग</span>
+                    </div>
+                    <img class="flag" src="/assets/img/nepal-flag.gif" alt="Nepal Flag">
+                </div>
+            </div>
+            <div class="col-md-5">
+                <p class="header-caption">Centralized Web Login Portal</p>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="register-main">
+    <section class="register-card">
+        <div class="card-heading">
+            <h1>Employee Preliminary Registration</h1>
+
+===== REGISTRATION CONTROLLER TOP + SHOW =====
 <?php
 
-namespace App\Http\Controllers\Admin;
+namespace App\Http\Controllers\Employee;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
-class PendingRequestsController extends Controller
+class EmployeeRegistrationRequestController extends Controller
 {
-    public function index(Request $request)
-    {
-        $user = Auth::user();
+    private const OTP_EXPIRY_MINUTES = 5;
+    private const MAX_SENDS = 3;
+    private const SEND_WINDOW_MINUTES = 10;
+    private const MAX_ATTEMPTS = 5;
 
-        abort_unless(
-            $user
-            && (string) $user->is_active === '1'
-            && $user->deleted_at === null
-            && in_array((int) $user->user_type_id, [12, 18], true),
-            403
-        );
-
-        $roleId = (int) $user->user_type_id;
-        $isRole18 = $roleId === 18;
-
-        $allowedTabs = [
-            'registration',
-            'transfers',
-            'employment-status',
-            'account-access',
-        ];
-
-        $activeTab = trim((string) $request->input('tab', 'registration'));
-
-        if (!in_array($activeTab, $allowedTabs, true)) {
-            $activeTab = 'registration';
-        }
-
-        $statusOptions = ['pending', 'approved', 'rejected', 'executed'];
-
-        $employmentStatus = trim((string) $request->input('employment_status', ''));
-        $transferStatus = trim((string) $request->input('transfer_status', ''));
-        $accountAccessStatus = trim((string) $request->input('account_access_status', ''));
-
-        if (!in_array($employmentStatus, $statusOptions, true)) {
-            $employmentStatus = '';
-        }
-
-        if (!in_array($transferStatus, $statusOptions, true)) {
-            $transferStatus = '';
-        }
-
-        if (!in_array($accountAccessStatus, ['pending', 'approved', 'rejected'], true)) {
-            $accountAccessStatus = '';
-        }
-
-        // Employment Status: Role 12 sees own office; Role 18 sees all.
-        $employmentQuery = DB::table('employee_employment_status_requests as r')
-            ->join('employees as e', 'e.id', '=', 'r.employee_master_id')
-            ->leftJoin('employee_details as en', function ($join) {
-                $join->on('en.employee_master_id', '=', 'e.id')
-                    ->where('en.language_id', 2);
-            })
-            ->leftJoin('employee_details as ne', function ($join) {
-                $join->on('ne.employee_master_id', '=', 'e.id')
-                    ->where('ne.language_id', 1);
-            })
-            ->leftJoin('office_detail as od', function ($join) {
-                $join->on('od.office_id', '=', 'r.office_id')
-                    ->where('od.language_id', 2);
-            })
-            ->leftJoin('users as requester', 'requester.id', '=', 'r.requested_by')
-            ->leftJoin('users as reviewer', 'reviewer.id', '=', 'r.reviewed_by')
-            ->whereNull('e.deleted_at')
-            ->select([
-                'r.*',
-                'e.employee_id',
-                'en.full_name as name_english',
-                'ne.full_name as name_nepali',
-                'od.office_name',
-                'requester.username as requester_name',
-                'reviewer.username as reviewer_name',
-            ]);
-
-        if ($roleId === 12) {
-            $employmentQuery->where('r.office_id', (int) $user->office_id);
-        }
-
-        if ($employmentStatus !== '') {
-            $employmentQuery->where('r.status', $employmentStatus);
-        }
-
-        $employmentRequests = $employmentQuery
-            ->orderByDesc('r.created_at')
-            ->paginate(20, ['*'], 'employment_page')
-            ->appends($request->except('employment_page', 'transfer_page'));
-
-        // Transfers: each role sees only its own review queue.
-        // Role 18 does not see individual requests already resolved by Role 12.
-        $resolvedByRole12Count = 0;
-
-        if ($roleId === 18) {
-            $resolvedByRole12Count = DB::table('employee_transfer_review_steps')
-                ->where('review_stage', 'role18')
-                ->where('status', 'closed_by_role12')
-                ->count();
-        }
-
-        $transferQuery = DB::table('employee_transfer_requests as tr')
-            ->join('employees as e', 'e.id', '=', 'tr.employee_master_id')
-            ->leftJoin('employee_details as en', function ($join) {
-                $join->on('en.employee_master_id', '=', 'e.id')
-                    ->where('en.language_id', 2);
-            })
-            ->leftJoin('employee_details as ne', function ($join) {
-                $join->on('ne.employee_master_id', '=', 'e.id')
-                    ->where('ne.language_id', 1);
-            })
-            ->leftJoin('office_detail as src', function ($join) {
-                $join->on('src.office_id', '=', 'tr.from_office_id')
-                    ->where('src.language_id', 2);
-            })
-            ->leftJoin('office_detail as dst', function ($join) {
-                $join->on('dst.office_id', '=', 'tr.to_office_id')
-                    ->where('dst.language_id', 2);
-            })
-            ->leftJoin('users as requester', 'requester.id', '=', 'tr.requested_by')
-            ->leftJoin('employee_transfer_review_steps as r12', function ($join) {
-                $join->on('r12.transfer_request_id', '=', 'tr.id')
-                    ->where('r12.review_stage', 'role12')
-                    ->where('r12.review_round', 1);
-            })
-            ->leftJoin('employee_transfer_review_steps as r18', function ($join) {
-                $join->on('r18.transfer_request_id', '=', 'tr.id')
-                    ->where('r18.review_stage', 'role18')
-                    ->where('r18.review_round', 1);
-            })
-            ->whereNull('e.deleted_at')
-            ->select([
-                'tr.*',
-                'e.employee_id',
-                'en.full_name as name_english',
-                'ne.full_name as name_nepali',
-                'src.office_name as from_office_name',
-                'dst.office_name as to_office_name',
-                'requester.username as requester_name',
-                'r12.status as role12_review_status',
-                'r18.status as role18_review_status',
-            ]);
-
-        if ($roleId === 12) {
-            $transferQuery->where('tr.from_office_id', (int) $user->office_id);
-        } else {
-            $transferQuery->where(function ($query) {
-                $query->whereNull('r18.status')
-                    ->orWhere('r18.status', '<>', 'closed_by_role12');
-            });
-        }
-
-        if ($transferStatus !== '') {
-            $transferQuery->where('tr.status', $transferStatus);
-        }
-
-        $transfers = $transferQuery
-            ->orderByDesc('tr.created_at')
-            ->paginate(20, ['*'], 'transfer_page')
-            ->appends($request->except('employment_page', 'transfer_page'));
-
-        // Preliminary registrations: preserve existing routing rules.
-        $registrationQuery = DB::table('employee_registration_requests')
-            ->select([
-                'id',
-                'full_name',
-                'employee_id',
-                'email',
-                'mobile',
-                'alternative_email',
-                'alternative_mobile',
-                'designation',
-                'claimed_office_id',
-                'claimed_branch_office_id',
-                'claimed_unit_id',
-                'claimed_dor_section',
-                'claimed_office_name_snapshot',
-                'claimed_branch_name_snapshot',
-                'claimed_unit_name_snapshot',
-                'email_verified_at',
-                'status',
-                'created_at',
-            ])
-            ->where('status', 'pending_review');
-
-        if ($roleId === 12) {
-            $registrationQuery
-                ->where('routing_target', 'office12')
-                ->where('routed_office_id', (int) $user->office_id);
-        }
-
-        $registrationRequests = $registrationQuery
-            ->orderByDesc('created_at')
-            ->paginate(20, ['*'], 'registration_page')
-            ->appends(['tab' => 'registration']);
-
-        // Account Access: Role 12 sees own office; Role 18 sees all.
-        $accountAccessQuery = DB::table('employee_account_access_requests as r')
-            ->join('employees as e', 'e.id', '=', 'r.employee_master_id')
-            ->leftJoin('employee_details as en', function ($join) {
-                $join->on('en.employee_master_id', '=', 'e.id')
-                    ->where('en.language_id', 2);
-            })
-            ->leftJoin('employee_details as ne', function ($join) {
-                $join->on('ne.employee_master_id', '=', 'e.id')
-                    ->where('ne.language_id', 1);
-            })
-            ->leftJoin('employee_office_assignments as a', function ($join) {
-                $join->on('a.employee_master_id', '=', 'e.id')
-                    ->where('a.is_primary', 1)
-                    ->whereNull('a.valid_to');
-            })
-            ->leftJoin('office_detail as od', function ($join) {
-                $join->on('od.office_id', '=', 'a.office_id')
-                    ->where('od.language_id', 2);
-            })
-            ->leftJoin('users as reviewer', 'reviewer.id', '=', 'r.reviewed_by')
-            ->whereNull('e.deleted_at')
-            ->select([
-                'r.*',
-                'e.employee_id',
-                'en.full_name as name_english',
-                'ne.full_name as name_nepali',
-                'a.office_id',
-                'od.office_name',
-                'reviewer.username as reviewer_name',
-            ]);
-
-        if ($roleId === 12) {
-            $accountAccessQuery->where('a.office_id', (int) $user->office_id);
-        }
-
-        if ($accountAccessStatus !== '') {
-            $accountAccessQuery->where('r.status', $accountAccessStatus);
-        }
-
-        $accountAccessRequests = $accountAccessQuery
-            ->orderByDesc('r.created_at')
-            ->paginate(20, ['*'], 'account_access_page')
-            ->appends($request->except('account_access_page'));
-
-        return view('contact_directory.admin.pending_requests.index', compact(
-            'employmentRequests',
-            'transfers',
-            'employmentStatus',
-            'transferStatus',
-            'registrationRequests',
-            'accountAccessRequests',
-            'accountAccessStatus',
-            'activeTab',
-            'isRole18',
-            'roleId',
-            'resolvedByRole12Count'
-        ));
-    }
+    private const DOR_OFFICE_ID = 4;
 
     /**
-     * Final review of a preliminary employee registration.
-     * Either Role 12 (own office) or Role 18 (global) may decide once.
-     * Approval does not create an employee or verify the claimed Employee ID.
+     * Validate the applicant's selected office and resolve
+     * trusted office/branch/unit names and routing information.
      */
-    private function reviewRegistration(Request $request, int $id, string $decision)
+    private function resolveOfficeClaim(array $data): array
     {
-        $user = Auth::user();
+        $officeId = (int) ($data['claimed_office_id'] ?? 0);
+        $branchId = (int) ($data['claimed_branch_office_id'] ?? 0);
+        $unitId = (int) ($data['claimed_unit_id'] ?? 0);
 
-        abort_unless(
-            $user
-            && (string) $user->is_active === '1'
-            && $user->deleted_at === null
-            && in_array((int) $user->user_type_id, [12, 18], true),
-            403
-        );
+        $getOffice = function (int $id) {
+            return DB::table('office as o')
+                ->join('office_detail as d', function ($join) {
+                    $join->on('d.office_id', '=', 'o.id')
+                        ->where('d.language_id', 2);
+                })
+                ->where('o.id', $id)
+                ->where('o.is_active', '1')
+                ->where('o.is_deleted', '0')
+                ->first(['o.id', 'd.office_name']);
+        };
 
-        $validated = $request->validate([
-            'remarks' => $decision === 'rejected'
-                ? ['required', 'string', 'max:2000']
-                : ['nullable', 'string', 'max:2000'],
-        ]);
-
-        $remarks = isset($validated['remarks'])
-            ? trim($validated['remarks'])
-            : '';
-
-        $reviewed = DB::transaction(function () use ($id, $user, $decision, $remarks) {
-            $query = DB::table('employee_registration_requests')
-                ->where('id', $id);
-
-            // Role 12 is restricted to requests routed to their own office.
-            if ((int) $user->user_type_id === 12) {
-                $query->where('routing_target', 'office12')
-                    ->where('routed_office_id', (int) $user->office_id);
+        if ($branchId || $unitId) {
+            if ($officeId !== self::DOR_OFFICE_ID) {
+                throw ValidationException::withMessages([
+                    'claimed_office_id' => 'Please select a valid Department of Roads Branch or Unit.',
+                ]);
             }
 
-            $registration = $query->lockForUpdate()->first();
-
-            abort_unless($registration, 404);
-
-            // First decision is final.
-            if ($registration->status !== 'pending_review') {
-                return false;
+            $department = $getOffice(self::DOR_OFFICE_ID);
+            if (!$department) {
+                throw ValidationException::withMessages([
+                    'claimed_office_id' => 'Department of Roads is currently unavailable.',
+                ]);
             }
 
-            return DB::table('employee_registration_requests')
-                ->where('id', $id)
-                ->where('status', 'pending_review')
-                ->update([
-                    'status' => $decision,
-                    'reviewed_by' => (int) $user->id,
-                    'reviewed_at' => now(),
-                    'remarks' => $remarks !== '' ? $remarks : null,
-                    'updated_at' => now(),
-                ]) === 1;
-        });
+            $branch = null;
+            $unit = null;
 
-        if (!$reviewed) {
-            return redirect()
-                ->route('admin.contact-directory.pending-requests.index', ['tab' => 'registration'])
-                ->with('error', 'यो Registration Request पहिले नै निर्णय भइसकेको छ।');
+            if ($unitId) {
+                $unit = DB::table('employee_registration_units')
+                    ->where('id', $unitId)
+                    ->where('is_active', 1)
+                    ->whereNull('deleted_at')
+                    ->first();
+
+                if (!$unit) {
+                    throw ValidationException::withMessages([
+                        'claimed_unit_id' => 'Please select an active Unit.',
+                    ]);
+                }
+
+                if ($unit->parent_type === 'department') {
+                    if ((int) $unit->parent_office_id !== self::DOR_OFFICE_ID || $branchId) {
+                        throw ValidationException::withMessages([
+                            'claimed_unit_id' => 'The selected Unit does not belong to this Department.',
+                        ]);
+                    }
+                } elseif (in_array($unit->parent_type, ['branch', 'standalone'], true)) {
+                    $validParent = DB::table('employee_registration_branches')
+                        ->where('office_id', $unit->parent_office_id)
+                        ->where('entry_type', $unit->parent_type)
+                        ->where('is_active', 1)
+                        ->whereNull('deleted_at')
+                        ->exists();
+
+                    if ((int) $unit->parent_office_id !== $branchId || !$validParent) {
+                        throw ValidationException::withMessages([
+                            'claimed_unit_id' => 'The selected Unit or its parent is no longer active.',
+                        ]);
+                    }
+
+                    $branch = $getOffice($branchId);
+                    if (!$branch) {
+                        throw ValidationException::withMessages([
+                            'claimed_branch_office_id' => 'The parent office is unavailable.',
+                        ]);
+                    }
+                } else {
+                    throw ValidationException::withMessages([
+                        'claimed_unit_id' => 'The selected Unit has an invalid parent.',
+                    ]);
+                }
+            } elseif ($branchId) {
+                $config = DB::table('employee_registration_branches')
+                    ->where('office_id', $branchId)
+                    ->whereIn('entry_type', ['branch', 'standalone'])
+                    ->where('is_active', 1)
+                    ->whereNull('deleted_at')
+                    ->exists();
+
+                $branch = $config ? $getOffice($branchId) : null;
+                if (!$branch) {
+                    throw ValidationException::withMessages([
+                        'claimed_branch_office_id' => 'Please select an active Branch or Standalone Office.',
+                    ]);
+                }
+            }
+
+            return [
+                'claimed_office_id' => self::DOR_OFFICE_ID,
+                'claimed_branch_office_id' => $branch ? $branchId : null,
+                'claimed_unit_id' => $unitId ?: null,
+                'claimed_dor_section' => null,
+                'claimed_office_name_snapshot' => $department->office_name,
+                'claimed_branch_name_snapshot' => $branch->office_name ?? null,
+                'claimed_unit_name_snapshot' => $unit->unit_name ?? null,
+                'routing_target' => 'role18',
+                'routed_office_id' => null,
+            ];
         }
 
-        $message = $decision === 'approved'
-            ? 'Registration Request स्वीकृत भयो। Employee ID अझै verify भएको छैन।'
-            : 'Registration Request अस्वीकृत भयो।';
+        if ($officeId === self::DOR_OFFICE_ID) {
+            throw ValidationException::withMessages([
+                'claimed_office_id' => 'Please select a Branch or Unit under Department of Roads.',
+            ]);
+        }
 
-        return redirect()
-            ->route('admin.contact-directory.pending-requests.index', ['tab' => 'registration'])
-            ->with('success', $message);
-    }
+        $isConfiguredDorOffice = DB::table('employee_registration_branches')
+            ->where('office_id', $officeId)
+            ->whereIn('entry_type', ['branch', 'standalone'])
+            ->where('is_active', 1)
+            ->whereNull('deleted_at')
+            ->exists();
 
-    public function approveRegistration(Request $request, $id)
-    {
-        return $this->reviewRegistration($request, (int) $id, 'approved');
-    }
+        if ($isConfiguredDorOffice) {
+            throw ValidationException::withMessages([
+                'claimed_office_id' => 'Please select this Branch or Office from the Department of Roads results.',
+            ]);
+        }
 
-    public function rejectRegistration(Request $request, $id)
-    {
-        return $this->reviewRegistration($request, (int) $id, 'rejected');
-    }
+        $office = $getOffice($officeId);
+        if (!$office) {
+            throw ValidationException::withMessages([
+                'claimed_office_id' => 'Please select an active office.',
+            ]);
+        }
 
-}
-
-===== REGISTRATION CONTROLLER: SHOW + OTP =====
         return [
             'claimed_office_id' => $officeId,
             'claimed_branch_office_id' => null,
@@ -512,1642 +738,711 @@ class PendingRequestsController extends Controller
     }
 
     public function sendOtp(Request $request)
-    {
-        $validated = $request->validate([
-            'full_name' => ['required', 'string', 'max:255'],
-            'employee_id' => ['required', 'string', 'max:100'],
-            'designation_id' => ['required', 'integer'],
-            'claimed_office_id' => ['required', 'integer'],
-            'claimed_branch_office_id' => ['nullable', 'integer'],
-            'claimed_unit_id' => ['nullable', 'integer'],
-        ]);
 
-        $email = mb_strtolower(trim((string) $request->session()->get(
-            'employee_registration_lookup_email',
-            ''
-        )));
-        $mobile = trim((string) $request->session()->get(
-            'employee_registration_lookup_mobile',
-            ''
-        ));
-
-        if (
-            filter_var($email, FILTER_VALIDATE_EMAIL) === false ||
-            !preg_match('/^9[0-9]{9}$/', $mobile) ||
-            $request->session()->get('employee_lookup_state') !== 'contact_not_found'
-        ) {
-            return redirect()->route('employee.portal.login')
-                ->with('employee_registration_error', 'Please repeat the email and mobile lookup.');
-        }
-
-        $designation = DB::table('designation_masters')
-            ->where('id', (int) $validated['designation_id'])
-            ->where('is_active', 1)
-            ->first(['id', 'name_english']);
-
-        if (!$designation) {
-            throw ValidationException::withMessages([
-                'designation_id' => 'Please select an active designation.',
-            ]);
-        }
-
-        $claim = $this->resolveOfficeClaim($validated);
-        $now = now();
-
-        $existingId = (int) $request->session()->get(
-            'employee_registration_request_id',
-            0
-        );
-
-        $existing = $existingId > 0
-            ? DB::table('employee_registration_requests')
-                ->where('id', $existingId)
-                ->first()
-            : null;
-
-        if (
-            $existing &&
-            (
-                !in_array($existing->status, [
-                    'pending_email_verification',
-                    'email_verified_draft',
-                ], true) ||
-                mb_strtolower(trim($existing->email)) !== $email ||
-                trim($existing->mobile) !== $mobile
-            )
-        ) {
-            $existing = null;
-            $existingId = 0;
-        }
-
-        if ($this->employeeIdAlreadyUsed(
-            trim($validated['employee_id']),
-            $existingId
-        )) {
-            return back()->with(
-                'employee_registration_error',
-                'यो Employee ID पहिले नै Employee Master वा अर्को Registration मा प्रयोग भएको छ। कृपया आधिकारिक Employee ID जाँच गर्नुहोस्।'
-            )->withInput();
-        }
-
-        if (
-            $existing &&
-            $existing->status === 'email_verified_draft' &&
-            $existing->email_verified_at !== null
-        ) {
-            $request->session()->put('employee_registration_email_verified', true);
-
-            return back()->with(
-                'employee_registration_verified',
-                'Email already verified. Please submit your registration.'
-            )->withInput();
-        }
-
-        $isTestMode = (bool) config('general.email.is_test_mode');
-        $deliveryEmail = $email;
-        $senderEmailOverride = null;
-
-        if ($isTestMode) {
-            $testRecipient = trim((string) config('general.email.test_email_to'));
-            $testSender = trim((string) config('general.email.test_email_from'));
-
-            if (
-                filter_var($testRecipient, FILTER_VALIDATE_EMAIL) === false ||
-                filter_var($testSender, FILTER_VALIDATE_EMAIL) === false
-            ) {
-                Log::warning('Employee registration OTP blocked: incomplete test email configuration.');
-
-                return back()->with(
-                    'employee_registration_error',
-                    'Email test configuration is incomplete.'
-                )->withInput();
-            }
-
-            $deliveryEmail = $testRecipient;
-            $senderEmailOverride = $testSender;
-        }
-
-        $cacheKey = 'employee_registration_otp_send_' . hash(
-            'sha256',
-            $email . '|' . $request->ip()
-        );
-
-        Cache::add(
-            $cacheKey,
-            0,
-            now()->addMinutes(self::SEND_WINDOW_MINUTES)
-        );
-
-        $sendCount = Cache::increment($cacheKey);
-
-        if ($sendCount > self::MAX_SENDS) {
-            Cache::decrement($cacheKey);
-
-            return back()->with(
-                'employee_registration_error',
-                'OTP send limit reached. Please try again after 10 minutes.'
-            )->withInput();
-        }
-
-        $recipientDomain = strtolower(
-            substr(strrchr($deliveryEmail, '@') ?: '', 1)
-        );
-
-        $mailer = null;
-
-        if ($recipientDomain === 'gmail.com') {
-            $mailer = 'gmail';
-            $senderEmailOverride = config('mail.mailers.gmail.username');
-            $gmailPassword = config('mail.mailers.gmail.password');
-
-            if (
-                empty($senderEmailOverride) ||
-                empty($gmailPassword) ||
-                filter_var($senderEmailOverride, FILTER_VALIDATE_EMAIL) === false
-            ) {
-                Log::warning('Employee registration OTP blocked: Gmail SMTP configuration is incomplete.');
-
-                return back()->with(
-                    'employee_registration_error',
-                    'Email service is unavailable. Please try again later.'
-                )->withInput();
-            }
-        }
-
-        $otp = (string) random_int(100000, 999999);
-
-        $registrationId = DB::transaction(function () use (
-            $existing,
-            $existingId,
-            $validated,
-            $claim,
-            $designation,
-            $email,
-            $mobile,
-            $now,
-            $request,
-            $otp
-        ) {
-            $values = [
-                'full_name' => trim($validated['full_name']),
-                'employee_id' => trim($validated['employee_id']),
-                'email' => $email,
-                'mobile' => $mobile,
-                'alternative_email' => null,
-                'alternative_mobile' => null,
-                'designation' => trim($designation->name_english),
-                'claimed_office_id' => $claim['claimed_office_id'],
-                'claimed_branch_office_id' => $claim['claimed_branch_office_id'],
-                'claimed_unit_id' => $claim['claimed_unit_id'],
-                'claimed_dor_section' => $claim['claimed_dor_section'],
-                'claimed_office_name_snapshot' => $claim['claimed_office_name_snapshot'],
-                'claimed_branch_name_snapshot' => $claim['claimed_branch_name_snapshot'],
-                'claimed_unit_name_snapshot' => $claim['claimed_unit_name_snapshot'],
-                'routing_target' => $claim['routing_target'],
-                'routed_office_id' => $claim['routed_office_id'],
-                'status' => 'pending_email_verification',
-                'email_verified_at' => null,
-                'request_ip' => $request->ip(),
-                'user_agent' => substr((string) $request->userAgent(), 0, 500),
-                'updated_at' => $now,
-            ];
-
-            if ($existing) {
-                DB::table('employee_registration_request_otps')
-                    ->where('registration_request_id', $existingId)
-                    ->whereNull('used_at')
-                    ->update([
-                        'used_at' => $now,
-                        'updated_at' => $now,
-                    ]);
-
-                DB::table('employee_registration_requests')
-                    ->where('id', $existingId)
-                    ->update($values);
-
-                $registrationId = $existingId;
-            } else {
-                $values['created_at'] = $now;
-
-                $registrationId = DB::table('employee_registration_requests')
-                    ->insertGetId($values);
-            }
-
-            DB::table('employee_registration_request_otps')->insert([
-                'registration_request_id' => $registrationId,
-                'email_sent_to' => $email,
-                'otp_hash' => Hash::make($otp),
-                'expires_at' => $now->copy()->addMinutes(self::OTP_EXPIRY_MINUTES),
-                'attempts' => 0,
-                'request_ip' => $request->ip(),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-
-            return $registrationId;
-        });
-
-        $subject = 'Department of Roads - Email Verification OTP';
-
-        $content = '
-            <p>Your Department of Roads preliminary employee registration email verification code is:</p>
-            <h2 style="letter-spacing:5px;">' . e($otp) . '</h2>
-            <p>This OTP is valid for 5 minutes and can only be used once.</p>
-            <p>This code verifies access to this email address only. It does not verify employment or Employee ID.</p>
-            <p>If you did not request this, please ignore this email.</p>
-        ';
-
-        try {
-            $sent = \Helper::sendEmail(
-                $deliveryEmail,
-                $subject,
-                $content,
-                [],
-                '',
-                [],
-                null,
-                null,
-                $mailer,
-                $senderEmailOverride,
-                true
-            );
-        } catch (\Throwable $exception) {
-            Log::warning('Employee registration OTP delivery failed.', [
-                'registration_request_id' => $registrationId,
-                'mailer' => $mailer ?: config('mail.default'),
-                'recipient_domain' => $recipientDomain,
-                'exception' => get_class($exception),
-            ]);
-
-            $sent = false;
-        }
-
-        if (!$sent) {
-            DB::table('employee_registration_request_otps')
-                ->where('registration_request_id', $registrationId)
-                ->whereNull('used_at')
-                ->update([
-                    'used_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-            if (!$existing) {
-                DB::table('employee_registration_requests')
-                    ->where('id', $registrationId)
-                    ->delete();
-            }
-
-            return back()->with(
-                'employee_registration_error',
-                'OTP email could not be sent. Please try again later.'
-            )->withInput();
-        }
-
-        $request->session()->put([
-            'employee_registration_request_id' => $registrationId,
-            'employee_registration_otp_pending' => true,
-        ]);
-
-        $request->session()->forget('employee_registration_email_verified');
-
-        return back()->with(
-            'employee_registration_otp_sent',
-            'An OTP has been sent to your email. Verify it within 5 minutes.'
-        )->withInput();
-    }
-
-
-
-===== REGISTRATION CONTROLLER: VERIFY + SUBMIT =====
-
-    public function verifyOtp(Request $request)
-    {
-        $validated = $request->validate([
-            'registration_otp' => ['required', 'digits:6'],
-        ]);
-
-        $registrationId = (int) $request->session()->get(
-            'employee_registration_request_id',
-            0
-        );
-
-        if (
-            $registrationId <= 0 ||
-            !$request->session()->get('employee_registration_otp_pending')
-        ) {
-            return back()->with(
-                'employee_registration_error',
-                'Please complete the registration form and send an Email OTP first.'
-            )->withInput();
-        }
-
-        $result = DB::transaction(function () use (
-            $registrationId,
-            $validated
-        ) {
-            $registration = DB::table('employee_registration_requests')
-                ->where('id', $registrationId)
-                ->lockForUpdate()
-                ->first();
-
-            if (
-                !$registration ||
-                $registration->status !== 'pending_email_verification' ||
-                $registration->email_verified_at !== null
-            ) {
-                return 'unavailable';
-            }
-
-            $otpRecord = DB::table('employee_registration_request_otps')
-                ->where('registration_request_id', $registrationId)
-                ->whereNull('used_at')
-                ->orderByDesc('id')
-                ->lockForUpdate()
-                ->first();
-
-            if (
-                !$otpRecord ||
-                (int) $otpRecord->attempts >= self::MAX_ATTEMPTS
-            ) {
-                return 'unavailable';
-            }
-
-            if (now()->greaterThanOrEqualTo($otpRecord->expires_at)) {
-                DB::table('employee_registration_request_otps')
-                    ->where('id', $otpRecord->id)
-                    ->update([
-                        'used_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-
-                return 'expired';
-            }
-
-            if (!Hash::check($validated['registration_otp'], $otpRecord->otp_hash)) {
-                $attempts = (int) $otpRecord->attempts + 1;
-
-                DB::table('employee_registration_request_otps')
-                    ->where('id', $otpRecord->id)
-                    ->update([
-                        'attempts' => $attempts,
-                        'used_at' => $attempts >= self::MAX_ATTEMPTS ? now() : null,
-                        'updated_at' => now(),
-                    ]);
-
-                return $attempts >= self::MAX_ATTEMPTS
-                    ? 'unavailable'
-                    : 'incorrect';
-            }
-
-            $now = now();
-
-            DB::table('employee_registration_request_otps')
-                ->where('id', $otpRecord->id)
-                ->update([
-                    'used_at' => $now,
-                    'verified_at' => $now,
-                    'updated_at' => $now,
-                ]);
-
-            DB::table('employee_registration_requests')
-                ->where('id', $registrationId)
-                ->update([
-                    'email_verified_at' => $now,
-                    'status' => 'email_verified_draft',
-                    'updated_at' => $now,
-                ]);
-
-            return 'verified';
-        });
-
-        if ($result !== 'verified') {
-            $messages = [
-                'expired' => 'The OTP has expired. Please request a new OTP.',
-                'incorrect' => 'The OTP is incorrect. Please check and try again.',
-                'unavailable' => 'The OTP is unavailable or the maximum number of attempts has been reached. Please request a new OTP.',
-            ];
-
-            return back()->with(
-                'employee_registration_error',
-                $messages[$result] ?? 'Email OTP verification failed.'
-            )->withInput();
-        }
-
-        $request->session()->put('employee_registration_email_verified', true);
-        $request->session()->forget('employee_registration_otp_pending');
-
-        return back()->with(
-            'employee_registration_verified',
-            'Email verified. You can now submit your preliminary registration.'
-        )->withInput();
-    }
-
-    public function submit(Request $request)
-    {
-        $validated = $request->validate([
-            'employee_id' => ['required', 'string', 'max:100'],
-        ]);
-        $employeeId = trim($validated['employee_id']);
-
-        $registrationId = (int) $request->session()->get(
-            'employee_registration_request_id',
-            0
-        );
-
-        if (
-            $registrationId <= 0 ||
-            !$request->session()->get('employee_registration_email_verified')
-        ) {
-            return back()->with(
-                'employee_registration_error',
-                'Please verify your email OTP first.'
-            );
-        }
-
-        $email = mb_strtolower(trim((string) $request->session()->get(
-            'employee_registration_lookup_email',
-            ''
-        )));
-        $mobile = trim((string) $request->session()->get(
-            'employee_registration_lookup_mobile',
-            ''
-        ));
-
-        if (
-            filter_var($email, FILTER_VALIDATE_EMAIL) === false ||
-            !preg_match('/^9[0-9]{9}$/', $mobile)
-        ) {
-            return redirect()->route('employee.portal.login')
-                ->with('employee_registration_error', 'Please repeat the email and mobile lookup.');
-        }
-
-        $registrationDraft = DB::table('employee_registration_requests')
-            ->where('id', $registrationId)
-            ->where('status', 'email_verified_draft')
-            ->whereNotNull('email_verified_at')
-            ->first();
-
-        if (
-            !$registrationDraft ||
-            mb_strtolower(trim($registrationDraft->email)) !== $email ||
-            trim($registrationDraft->mobile) !== $mobile
-        ) {
-            return back()->with(
-                'employee_registration_error',
-                'The saved registration details could not be verified. Please restart registration.'
-            );
-        }
-
-        $claim = $this->resolveOfficeClaim([
-            'claimed_office_id' => $registrationDraft->claimed_office_id,
-            'claimed_branch_office_id' => $registrationDraft->claimed_branch_office_id,
-            'claimed_unit_id' => $registrationDraft->claimed_unit_id,
-        ]);
-
-        $result = DB::transaction(function () use (
-            $registrationId,
-            $email,
-            $mobile,
-            $claim,
-            $request,
-            $employeeId
-        ) {
-            $registration = DB::table('employee_registration_requests')
-                ->where('id', $registrationId)
-                ->lockForUpdate()
-                ->first();
-
-            if (
-                !$registration ||
-                $registration->status !== 'email_verified_draft' ||
-                $registration->email_verified_at === null
-            ) {
-                return 'unavailable';
-            }
-
-            if (
-                mb_strtolower(trim($registration->email)) !== $email ||
-                trim($registration->mobile) !== $mobile
-            ) {
-                return 'lookup_changed';
-            }
-
-            if ($this->employeeIdAlreadyUsed($employeeId, $registrationId)) {
-                return 'duplicate_employee_id';
-            }
-
-            $flags = [];
-
-            $emailExists = DB::table('employee_contacts')
-                ->where('contact_type', 'email')
-                ->whereNull('valid_to')
-                ->whereRaw('LOWER(TRIM(contact_value)) = ?', [$email])
-                ->exists();
-
-            if ($emailExists) {
-                $flags[] = 'EMAIL_MATCH_REQUIRES_MANUAL_VERIFICATION';
-            }
-
-            if (
-                $claim['routing_target'] === 'role18' &&
-                (int) $claim['claimed_office_id'] !== self::DOR_OFFICE_ID
-            ) {
-                return 'invalid_route';
-            }
-
-            if (
-                $claim['routing_target'] === 'office12' &&
-                (
-                    empty($claim['routed_office_id']) ||
-                    (int) $claim['routed_office_id'] !== (int) $claim['claimed_office_id']
-                )
-            ) {
-                return 'invalid_route';
-            }
-
-            DB::table('employee_registration_requests')
-                ->where('id', $registrationId)
-                ->update([
-                    'employee_id' => $employeeId,
-                    'status' => 'pending_review',
-                    'remarks' => $flags
-                        ? '[AUTO REVIEW FLAGS] ' . implode('; ', $flags)
-                        : null,
-                    'request_ip' => $request->ip(),
-                    'user_agent' => substr((string) $request->userAgent(), 0, 500),
-                    'updated_at' => now(),
-                ]);
-
-            return 'submitted';
-        });
-
-        if ($result !== 'submitted') {
-            $message = match ($result) {
-                'invalid_route' => 'The office routing details are invalid. Please check your office selection.',
-                'lookup_changed' => 'The email or mobile lookup session has changed. Please repeat the contact lookup.',
-                'duplicate_employee_id' => 'यो Employee ID पहिले नै प्रयोग भएको छ। कृपया कार्यालय वा राष्ट्रिय किताबखानाबाट आफ्नो आधिकारिक Employee ID पुष्टि गर्नुहोस्.',
-                default => 'This registration request could not be submitted. Please check its verification status.',
-            };
-
-            return back()->with(
-                'employee_registration_error',
-                $message
-            )->withInput();
-        }
-
-        $request->session()->forget([
-            'employee_registration_request_id',
-            'employee_registration_otp_pending',
-            'employee_registration_email_verified',
-            'employee_registration_lookup_email',
-            'employee_registration_lookup_mobile',
-            'employee_lookup_state',
-        ]);
-
-        return redirect()
-            ->route('employee.portal.login')
-            ->with(
-                'employee_registration_submitted',
-                'Preliminary Registration Request received. Email verification alone does not confirm employment or an official Employee ID. The relevant office will review your request.'
-            );
-    }
-
-    /**
-     * Prevent an Employee ID from being reused by another employee,
-     * account username, or non-rejected registration request.
-     */
-    private function employeeIdAlreadyUsed(string $employeeId, int $excludeRegistrationId = 0): bool
-    {
-        $normalizedId = mb_strtolower(trim($employeeId));
-
-        if ($normalizedId === '') {
-            return true;
-        }
-
-        $employeeExists = DB::table('employees')
-            ->whereNotNull('employee_id')
-            ->whereRaw('LOWER(TRIM(employee_id)) = ?', [$normalizedId])
-            ->exists();
-
-        if ($employeeExists) {
-            return true;
-        }
-
-        $usernameExists = DB::table('users')
-            ->whereNotNull('username')
-            ->whereRaw('LOWER(TRIM(username)) = ?', [$normalizedId])
-            ->exists();
-
-        if ($usernameExists) {
-            return true;
-        }
-
-        return DB::table('employee_registration_requests')
-            ->where('id', '<>', $excludeRegistrationId)
-            ->whereNotNull('employee_id')
-            ->whereRaw('LOWER(TRIM(employee_id)) = ?', [$normalizedId])
-            ->where('status', '<>', 'rejected')
-            ->exists();
-    }
-
-}
-
-===== ACCOUNT ACCESS LOOKUP =====
+===== LOGIN VIEW EMPLOYEE STATES / FORMS =====
+270:#login-body .employee-access-section > h4 {
+330:#login-body .employee-access-section .btn-secondary {
+537:    #login-body .employee-access-section > h4 {
+667:                    'linked', 'pending', 'approved', 'registration_approved', 'request',
+693:                    $employeeState = session('employee_lookup_state');
+697:                        && !in_array($employeeState, ['pending', 'approved', 'registration_approved'], true)
+699:                        && !session('employee_registration_otp_pending')
+700:                        && !session('employee_registration_account_otp_pending')
+701:                        && !session('employee_registration_email_verified');
+704:                    $employeeLookupValid = !$employeeFreshStart && session('employee_lookup_valid');
+718:                    } elseif (session('employee_registration_error')) {
+719:                        $employeeMessages[] = session('employee_registration_error');
+721:                    } elseif (session('employee_login_error')) {
+722:                        $employeeMessages[] = session('employee_login_error');
+744:                    } elseif ($employeeDisplayState === 'registration_approved') {
+759:                        'linked', 'pending', 'approved', 'registration_approved', 'request' => 3,
+845:            <div class="employee-access-section">
+859:                @if(!in_array($employeeDisplayState, ['not_found', 'contact_retry', 'linked', 'pending', 'approved', 'registration_approved', 'request'], true))
+926:                @if($employeeLookupValid || $employeeDisplayState === 'registration_approved')
+931:                                <label for="employee-password">Employee Password</label>
+935:                                    id="employee-password"
+1004:                    @elseif($employeeDisplayState === 'registration_approved')
+1005:                        @if(!session('employee_registration_account_otp_pending'))
+
+===== EMPLOYEE ROUTES =====
 <?php
 
-namespace App\Http\Controllers\Employee;
-
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-
-class EmployeeAccountAccessController extends Controller
-{
-    public function lookup(Request $request)
-    {
-        $validated = $request->validate([
-            'employee_id' => ['required', 'string', 'max:100'],
-        ]);
-
-        $this->clearPreliminaryRegistrationSession($request);
-
-        $request->session()->forget([
-            'employee_access_lookup_id',
-            'employee_lookup_state',
-            'employee_setup_otp_pending',
-            'employee_contact_lookup_attempts',
-            'employee_registration_account_request_id',
-        ]);
-
-        $employeeId = trim($validated['employee_id']);
-
-        $employee = DB::table('employees')
-            ->where('employee_id', $employeeId)
-            ->where('is_verified', 1)
-            ->whereNull('deleted_at')
-            ->whereNotNull('employee_id')
-            ->whereRaw("TRIM(employee_id) <> ''")
-            ->first(['id', 'employment_status']);
-
-        if (!$employee) {
-            $approvedRegistration = DB::table('employee_registration_requests')
-                ->whereRaw('LOWER(TRIM(employee_id)) = ?', [mb_strtolower($employeeId)])
-                ->where('status', 'approved')
-                ->whereNotNull('email_verified_at')
-                ->whereNotNull('email')
-                ->whereRaw("TRIM(email) <> ''")
-                ->orderByDesc('id')
-                ->first(['id', 'employee_id', 'email']);
-
-            if ($approvedRegistration) {
-                $request->session()->put([
-                    'employee_registration_account_request_id' => (int) $approvedRegistration->id,
-                    'employee_lookup_state' => 'registration_approved',
-                ]);
-
-                return back()->with('employee_lookup_valid', true);
-            }
-
-            $request->session()->put('employee_lookup_state', 'not_found');
-
-            return back()->with(
-                'employee_lookup_error',
-                'Employee ID not found or not registered. Please check it or try your registered contact below.'
-            );
-        }
-
-        $activeLink = DB::table('employee_user_accounts as links')
-            ->join('users', 'users.id', '=', 'links.user_id')
-            ->where('links.employee_master_id', $employee->id)
-            ->whereNull('links.unlinked_at')
-            ->first([
-                'users.id',
-                'users.user_type_id',
-                'users.is_active',
-                'users.deleted_at',
-                'links.is_primary',
-            ]);
-
-        if ($activeLink) {
-            if (
-                (int) $activeLink->user_type_id !== 19
-                || (string) $activeLink->is_active !== '1'
-                || $activeLink->deleted_at !== null
-                || (int) $activeLink->is_primary !== 1
-                || $employee->employment_status !== 'active'
-            ) {
-                return back()->with(
-                    'employee_lookup_error',
-                    'This Employee ID is not eligible for login. Please contact your office administrator.'
-                );
-            }
-
-            $request->session()->put([
-                'employee_access_lookup_id' => (int) $employee->id,
-                'employee_lookup_state' => 'linked',
-            ]);
-
-            return back()->with('employee_lookup_valid', true);
-        }
-
-        $latestRequest = DB::table('employee_account_access_requests')
-            ->where('employee_master_id', $employee->id)
-            ->orderByDesc('id')
-            ->first(['id', 'status']);
-
-        $state = 'request';
-
-        if ($latestRequest && $latestRequest->status === 'pending') {
-            $state = 'pending';
-        } elseif ($latestRequest && $latestRequest->status === 'approved') {
-            $state = 'approved';
-        } elseif ($latestRequest && $latestRequest->status === 'rejected') {
-            $state = 'request';
-        }
-
-        $request->session()->put([
-            'employee_access_lookup_id' => (int) $employee->id,
-            'employee_lookup_state' => $state,
-        ]);
-
-        return back()->with('employee_lookup_valid', true);
-    }
-
-    public function lookupByContact(Request $request)
-    {
-        $method = $request->input('contact_method');
-        $rules = [
-            'contact_method' => ['required', 'in:email,mobile'],
-
-===== EMPLOYEE LOGIN =====
-<?php
-
-namespace App\Http\Controllers\Employee;
-
-use App\Http\Controllers\Controller;
-use App\Models\IpMapping;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-
-class EmployeeLoginController extends Controller
-{
-    public function showLogin()
-    {
-        return view('users.login', [
-            'employeePortalOnly' => true,
-            'error_message' => '',
-        ]);
-    }
-
-    public function login(Request $request)
-    {
-        $validated = $request->validate([
-            'password' => ['required', 'string', 'max:100'],
-        ]);
-
-        $employeeId = (int) $request->session()->get(
-            'employee_access_lookup_id',
-            0
-        );
-
-        if (
-            $employeeId <= 0 ||
-            $request->session()->get('employee_lookup_state') !== 'linked'
-        ) {
-            return redirect()->route('employee.portal.login')->with(
-                'employee_login_error',
-                'पहिले आफ्नो आधिकारिक Employee ID जाँच गर्नुहोस्।'
-            );
-        }
-
-        $linked = DB::table('employees as employees')
-            ->join(
-                'employee_user_accounts as links',
-                'links.employee_master_id',
-                '=',
-                'employees.id'
-            )
-            ->join('users', 'users.id', '=', 'links.user_id')
-            ->where('employees.id', $employeeId)
-            ->where('employees.is_verified', 1)
-            ->whereNotNull('employees.employee_id')
-            ->whereRaw("TRIM(employees.employee_id) <> ''")
-            ->where('employees.employment_status', 'active')
-            ->whereNull('employees.deleted_at')
-            ->whereNull('links.unlinked_at')
-            ->where('links.is_primary', 1)
-            ->where('users.user_type_id', 19)
-            ->where('users.is_active', '1')
-            ->whereNull('users.deleted_at')
-            ->first([
-                'employees.id as employee_master_id',
-                'employees.employee_id',
-                'links.user_id',
-                'users.office_id',
-            ]);
-
-        if (!$linked) {
-            $request->session()->forget([
-                'employee_access_lookup_id',
-                'employee_lookup_state',
-            ]);
-
-            return redirect()->route('employee.portal.login')->with(
-                'employee_login_error',
-                'यो Employee Account बाट login गर्न सकिएन।'
-            );
-        }
-
-        // Authenticate only the exact User linked to this Employee Master record.
-        $authenticated = Auth::guard('employee')->attempt([
-            'id' => $linked->user_id,
-            'password' => $validated['password'],
-            'is_active' => '1',
-        ]);
-
-        if (!$authenticated || (int) Auth::guard('employee')->id() !== (int) $linked->user_id) {
-            Auth::guard('employee')->logout();
-
-            return redirect()->route('employee.portal.login')->with(
-                'employee_login_error',
-                'Employee ID वा password मिलेन।'
-            );
-        }
-
-        $user = Auth::guard('employee')->user();
-
-        if (
-            (int) $user->user_type_id !== 19 ||
-            (string) $user->is_active !== '1' ||
-            $user->deleted_at !== null
-        ) {
-            Auth::guard('employee')->logout();
-
-            return redirect()->route('employee.portal.login')->with(
-                'employee_login_error',
-                'यो Employee Account बाट login गर्न सकिएन।'
-            );
-        }
-
-        $request->session()->regenerate();
-
-        $log = IpMapping::create([
-            'user_id' => $user->id,
-            'user_type_id' => $user->user_type_id,
-            'office_id' => $user->office_id,
-            'username' => $user->username,
-            'ip_address' => $request->ip(),
-            'login_ts' => now(),
-            'agent' => substr((string) $request->userAgent(), 0, 1000),
-        ]);
-
-        $request->session()->put('employee_log_id', $log->id);
-
-        $request->session()->forget([
-            'employee_access_lookup_id',
-            'employee_lookup_state',
-        ]);
-
-        return redirect()->route('employee.dashboard');
-    }
-
-    public function logout(Request $request)
-    {
-        $logId = $request->session()->get('employee_log_id');
-
-        if ($logId) {
-            $log = IpMapping::find($logId);
-
-            if ($log) {
-                $log->logout_ts = now();
-                $log->save();
-            }
-        }
-
-        Auth::guard('employee')->logout();
-
-        $request->session()->forget([
-            'employee_log_id',
-            'employee_access_lookup_id',
-            'employee_lookup_state',
-        ]);
-
-        return redirect()->route('employee.portal.login');
-    }
-}
-
-===== EMPLOYEE MASTER MIGRATION =====
-<?php
-
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-
-return new class extends Migration
-{
-    public function up(): void
-    {
-        // Existing Employee Master tables are preserved.
-        // Missing tables and constraints will be completed by a repair migration.
-        if (Schema::hasTable('employees')) {
-            return;
-        }
-
-        // 1. Central employee identity
-        Schema::create('employees', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->string('employee_id', 100)->nullable()->unique('emp_employee_id_uq');
-            $table->date('date_of_birth')->nullable();
-            $table->string('employment_status', 30)->default('unknown');
-            $table->date('retirement_date')->nullable();
-            $table->boolean('is_verified')->default(false);
-            $table->integer('verified_by')->nullable();
-            $table->timestamp('verified_at')->nullable();
-            $table->timestamps();
-            $table->softDeletes();
-
-            $table->index('employment_status', 'emp_status_idx');
-
-            $table->foreign('verified_by', 'emp_verified_user_fk')
-                ->references('id')->on('users')
-                ->nullOnDelete();
-        });
-
-        // 2. Multilingual employee details
-        Schema::create('employee_details', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('employee_master_id')
-                ->constrained('employees')->restrictOnDelete();
-            $table->foreignId('language_id')
-                ->constrained('language')->restrictOnDelete();
-
-            $table->string('full_name', 255);
-            $table->text('address')->nullable();
-            $table->timestamps();
-
-            $table->unique(
-                ['employee_master_id', 'language_id'],
-                'emp_details_lang_uq'
-            );
-            $table->index('full_name', 'emp_details_name_idx');
-        });
-
-        // 3. Office assignments and posting history
-        Schema::create('employee_office_assignments', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('employee_master_id')
-                ->constrained('employees')->restrictOnDelete();
-            $table->unsignedBigInteger('office_id');
-            $table->string('designation', 255);
-            $table->string('assignment_type', 20)->default('primary');
-            $table->boolean('is_primary')->default(true);
-            $table->date('valid_from');
-            $table->date('valid_to')->nullable();
-            $table->string('source_reference', 255)->nullable();
-            $table->unsignedBigInteger('source_transfer_request_id')->nullable()->unique('emp_assign_transfer_uq');
-            $table->text('remarks')->nullable();
-            $table->integer('created_by');
-            $table->integer('verified_by')->nullable();
-            $table->timestamps();
-
-            // One open-ended primary assignment per employee.
-            $table->unsignedBigInteger('active_primary_employee_id')
-                ->nullable()
-                ->storedAs(
-                    'CASE WHEN is_primary = 1 AND valid_to IS NULL THEN employee_master_id ELSE NULL END'
-                );
-
-            $table->unique('active_primary_employee_id', 'emp_one_primary_uq');
-            $table->index(['office_id', 'valid_to'], 'emp_assign_office_idx');
-            $table->index(['employee_master_id', 'valid_from'], 'emp_assign_history_idx');
-
-            $table->foreign('office_id', 'emp_assign_office_fk')
-                ->references('id')->on('office')->restrictOnDelete();
-            $table->foreign('created_by', 'emp_assign_creator_fk')
-                ->references('id')->on('users')->restrictOnDelete();
-            $table->foreign('verified_by', 'emp_assign_verifier_fk')
-                ->references('id')->on('users')->nullOnDelete();
-        });
-
-        // 4. Existing login account links
-        Schema::create('employee_user_accounts', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('employee_master_id')
-                ->constrained('employees')->restrictOnDelete();
-            $table->integer('user_id');
-            $table->boolean('is_primary')->default(false);
-            $table->timestamp('linked_at')->useCurrent();
-            $table->integer('linked_by');
-            $table->timestamp('unlinked_at')->nullable();
-            $table->integer('unlinked_by')->nullable();
-
-            // Active user link must be unique.
-            $table->integer('active_user_id')
-                ->nullable()
-                ->storedAs('CASE WHEN unlinked_at IS NULL THEN user_id ELSE NULL END');
-
-            // One active primary login per employee.
-            $table->unsignedBigInteger('active_primary_employee_id')
-                ->nullable()
-                ->storedAs(
-                    'CASE WHEN unlinked_at IS NULL AND is_primary = 1 THEN employee_master_id ELSE NULL END'
-                );
-
-            $table->unique('active_user_id', 'emp_account_user_uq');
-            $table->unique('active_primary_employee_id', 'emp_account_primary_uq');
-            $table->index('employee_master_id', 'emp_account_employee_idx');
-
-            $table->foreign('user_id', 'emp_account_user_fk')
-                ->references('id')->on('users')->restrictOnDelete();
-            $table->foreign('linked_by', 'emp_account_linker_fk')
-                ->references('id')->on('users')->restrictOnDelete();
-            $table->foreign('unlinked_by', 'emp_account_unlinker_fk')
-                ->references('id')->on('users')->nullOnDelete();
-        });
-
-        // 5. Employee contact information
-        Schema::create('employee_contacts', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('employee_master_id')
-                ->constrained('employees')->restrictOnDelete();
-            $table->string('contact_type', 30);
-            $table->string('contact_value', 255);
-            $table->boolean('is_primary')->default(false);
-            $table->boolean('is_verified')->default(false);
-            $table->timestamp('verified_at')->nullable();
-            $table->integer('verified_by')->nullable();
-            $table->boolean('is_public')->default(false);
-            $table->date('valid_from')->nullable();
-            $table->date('valid_to')->nullable();
-            $table->timestamps();
-
-            $table->index(
-                ['employee_master_id', 'contact_type'],
-                'emp_contact_type_idx'
-            );
-            $table->index('contact_value', 'emp_contact_value_idx');
-
-            $table->foreign('verified_by', 'emp_contact_verifier_fk')
-                ->references('id')->on('users')->nullOnDelete();
-        });
-
-        // 6. Office-specific responsibilities
-        Schema::create('employee_contact_responsibilities', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('employee_master_id')
-                ->constrained('employees')->restrictOnDelete();
-            $table->unsignedBigInteger('office_id');
-            $table->string('responsibility_type', 50);
-            $table->string('responsibility_title', 255);
-            $table->date('valid_from')->nullable();
-            $table->date('valid_to')->nullable();
-            $table->boolean('is_public')->default(true);
-            $table->integer('verified_by')->nullable();
-            $table->timestamps();
-
-            $table->index(
-                ['office_id', 'responsibility_type'],
-                'emp_resp_office_type_idx'
-            );
-            $table->foreign('office_id', 'emp_resp_office_fk')
-                ->references('id')->on('office')->restrictOnDelete();
-            $table->foreign('verified_by', 'emp_resp_verifier_fk')
-                ->references('id')->on('users')->nullOnDelete();
-        });
-
-        // 7. Employee profile/contact change requests
-        Schema::create('employee_change_requests', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('employee_master_id')
-                ->constrained('employees')->restrictOnDelete();
-            $table->string('request_type', 50);
-            $table->json('request_data');
-            $table->string('status', 20)->default('pending');
-            $table->integer('requested_by');
-            $table->integer('reviewed_by')->nullable();
-            $table->timestamp('reviewed_at')->nullable();
-            $table->text('remarks')->nullable();
-            $table->timestamps();
-
-            $table->index(
-                ['employee_master_id', 'status'],
-                'emp_change_status_idx'
-            );
-            $table->index('requested_by', 'emp_change_requester_idx');
-
-            $table->foreign('requested_by', 'emp_change_requester_fk')
-                ->references('id')->on('users')->restrictOnDelete();
-            $table->foreign('reviewed_by', 'emp_change_reviewer_fk')
-                ->references('id')->on('users')->nullOnDelete();
-        });
-
-        // 8. Transfer requests
-        Schema::create('employee_transfer_requests', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('employee_master_id')
-                ->constrained('employees')->restrictOnDelete();
-            $table->unsignedBigInteger('from_assignment_id');
-            $table->unsignedBigInteger('from_office_id');
-            $table->unsignedBigInteger('to_office_id');
-            $table->string('proposed_designation', 255)->nullable();
-            $table->date('effective_date');
-            $table->text('transfer_reason');
-            $table->string('decision_reference', 255)->nullable();
-            $table->string('attachment_path', 500)->nullable();
-            $table->string('status', 40)->default('draft');
-            $table->integer('requested_by');
-            $table->integer('approved_by')->nullable();
-            $table->timestamp('approved_at')->nullable();
-            $table->timestamp('executed_at')->nullable();
-            $table->timestamps();
-
-            $table->index(
-                ['employee_master_id', 'status'],
-                'emp_transfer_status_idx'
-            );
-            $table->index(['from_office_id', 'status'], 'emp_transfer_from_idx');
-            $table->index(['to_office_id', 'status'], 'emp_transfer_to_idx');
-            $table->index('effective_date', 'emp_transfer_effective_idx');
-
-            $table->foreign('from_assignment_id', 'emp_transfer_assignment_fk')
-                ->references('id')->on('employee_office_assignments')
-                ->restrictOnDelete();
-            $table->foreign('from_office_id', 'emp_transfer_from_office_fk')
-                ->references('id')->on('office')->restrictOnDelete();
-            $table->foreign('to_office_id', 'emp_transfer_to_office_fk')
-                ->references('id')->on('office')->restrictOnDelete();
-            $table->foreign('requested_by', 'emp_transfer_requester_fk')
-                ->references('id')->on('users')->restrictOnDelete();
-            $table->foreign('approved_by', 'emp_transfer_approver_fk')
-                ->references('id')->on('users')->nullOnDelete();
-        });
-
-        // Link an assignment to at most one transfer request.
-        Schema::table('employee_office_assignments', function (Blueprint $table) {
-            $table->foreign(
-                'source_transfer_request_id',
-                'emp_assign_transfer_fk'
-            )->references('id')->on('employee_transfer_requests')
-                ->restrictOnDelete();
-        });
-
-        // 9. Transfer review history
-        Schema::create('employee_transfer_review_steps', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('transfer_request_id')
-                ->constrained('employee_transfer_requests')->restrictOnDelete();
-            $table->string('review_stage', 30);
-            $table->unsignedSmallInteger('review_round')->default(1);
-            $table->unsignedBigInteger('office_id')->nullable();
-            $table->integer('reviewer_user_id')->nullable();
-            $table->string('status', 20)->default('pending');
-
-===== EMPLOYEE MASTER REPAIR / EXTENSION MIGRATIONS =====
---- database/migrations/2026_12_02_230000_repair_employee_master_partial_schema.php ---
-<?php
-
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
-
-return new class extends Migration
-{
-    private function foreignKeyExists(string $table, string $name): bool
-    {
-        $actualTable = DB::connection()->getTablePrefix() . $table;
-
-        return DB::selectOne(
-            'SELECT CONSTRAINT_NAME
-             FROM information_schema.KEY_COLUMN_USAGE
-             WHERE TABLE_SCHEMA = DATABASE()
-               AND TABLE_NAME = ?
-               AND CONSTRAINT_NAME = ?
-               AND REFERENCED_TABLE_NAME IS NOT NULL
-             LIMIT 1',
-            [$actualTable, $name]
-        ) !== null;
-    }
-
-    private function indexExists(string $table, string $name): bool
-    {
-        $actualTable = DB::connection()->getTablePrefix() . $table;
-
-        return DB::selectOne(
-            'SELECT INDEX_NAME
-             FROM information_schema.STATISTICS
-             WHERE TABLE_SCHEMA = DATABASE()
-               AND TABLE_NAME = ?
-               AND INDEX_NAME = ?
-             LIMIT 1',
-            [$actualTable, $name]
-        ) !== null;
-    }
-
-    public function up(): void
-    {
-        // 1. Employee profile/contact change requests
-        if (!Schema::hasTable('employee_change_requests')) {
-            Schema::create('employee_change_requests', function (Blueprint $table) {
-                $table->engine = 'InnoDB';
-                $table->charset = 'utf8mb4';
-                $table->collation = 'utf8mb4_unicode_ci';
-
-                $table->id();
-                $table->foreignId('employee_master_id')
-                    ->constrained('employees')->restrictOnDelete();
-                $table->string('request_type', 50);
-                $table->json('request_data');
-                $table->string('status', 20)->default('pending');
-                $table->integer('requested_by');
-                $table->integer('reviewed_by')->nullable();
-                $table->timestamp('reviewed_at')->nullable();
-                $table->text('remarks')->nullable();
-                $table->timestamps();
-
-                $table->index(
-                    ['employee_master_id', 'status'],
-                    'emp_change_status_idx'
-                );
-                $table->index('requested_by', 'emp_change_requester_idx');
-
-                $table->foreign('requested_by', 'emp_change_requester_fk')
-                    ->references('id')->on('users')->restrictOnDelete();
-                $table->foreign('reviewed_by', 'emp_change_reviewer_fk')
-                    ->references('id')->on('users')->nullOnDelete();
-            });
-        }
-
-        // 2. Employee transfer requests
-        if (!Schema::hasTable('employee_transfer_requests')) {
-            Schema::create('employee_transfer_requests', function (Blueprint $table) {
-                $table->engine = 'InnoDB';
-                $table->charset = 'utf8mb4';
-                $table->collation = 'utf8mb4_unicode_ci';
-
-                $table->id();
-                $table->foreignId('employee_master_id')
-                    ->constrained('employees')->restrictOnDelete();
-                $table->unsignedBigInteger('from_assignment_id');
-                $table->unsignedBigInteger('from_office_id');
-                $table->unsignedBigInteger('to_office_id');
-                $table->string('proposed_designation', 255)->nullable();
-                $table->date('effective_date');
-                $table->text('transfer_reason');
-                $table->string('decision_reference', 255)->nullable();
-                $table->string('attachment_path', 500)->nullable();
-                $table->string('status', 40)->default('draft');
-                $table->integer('requested_by');
-                $table->integer('approved_by')->nullable();
-                $table->timestamp('approved_at')->nullable();
-                $table->timestamp('executed_at')->nullable();
-                $table->timestamps();
-
-                $table->index(
-                    ['employee_master_id', 'status'],
-                    'emp_transfer_status_idx'
-                );
-                $table->index(
-                    ['from_office_id', 'status'],
-                    'emp_transfer_from_idx'
-                );
-                $table->index(
-                    ['to_office_id', 'status'],
-                    'emp_transfer_to_idx'
-                );
-                $table->index('effective_date', 'emp_transfer_effective_idx');
-
-                $table->foreign('from_assignment_id', 'emp_transfer_assignment_fk')
-                    ->references('id')->on('employee_office_assignments')
-                    ->restrictOnDelete();
-                $table->foreign('from_office_id', 'emp_transfer_from_office_fk')
-                    ->references('id')->on('office')->restrictOnDelete();
-                $table->foreign('to_office_id', 'emp_transfer_to_office_fk')
-                    ->references('id')->on('office')->restrictOnDelete();
-                $table->foreign('requested_by', 'emp_transfer_requester_fk')
-                    ->references('id')->on('users')->restrictOnDelete();
-                $table->foreign('approved_by', 'emp_transfer_approver_fk')
-                    ->references('id')->on('users')->nullOnDelete();
-            });
-        }
-
-        // 3. Transfer review history
-        if (!Schema::hasTable('employee_transfer_review_steps')) {
-            Schema::create('employee_transfer_review_steps', function (Blueprint $table) {
-                $table->engine = 'InnoDB';
-                $table->charset = 'utf8mb4';
-                $table->collation = 'utf8mb4_unicode_ci';
-
-                $table->id();
-                $table->foreignId('transfer_request_id')
-                    ->constrained('employee_transfer_requests')->restrictOnDelete();
-                $table->string('review_stage', 30);
-                $table->unsignedSmallInteger('review_round')->default(1);
-                $table->unsignedBigInteger('office_id')->nullable();
-                $table->integer('reviewer_user_id')->nullable();
-                $table->string('status', 20)->default('pending');
-                $table->text('remarks')->nullable();
-                $table->timestamp('reviewed_at')->nullable();
-                $table->unsignedSmallInteger('step_order');
-
-                $table->unique(
-                    ['transfer_request_id', 'review_stage', 'review_round'],
-                    'emp_transfer_review_round_uq'
-                );
-                $table->index(
-                    ['reviewer_user_id', 'status'],
-                    'emp_transfer_reviewer_idx'
-                );
-
-                $table->foreign('office_id', 'emp_review_office_fk')
-                    ->references('id')->on('office')->restrictOnDelete();
-                $table->foreign('reviewer_user_id', 'emp_review_user_fk')
-                    ->references('id')->on('users')->nullOnDelete();
-            });
-        }
-
-        // 4. Append-only employee audit history
-        if (!Schema::hasTable('employee_audit_logs')) {
-            Schema::create('employee_audit_logs', function (Blueprint $table) {
-                $table->engine = 'InnoDB';
-                $table->charset = 'utf8mb4';
-                $table->collation = 'utf8mb4_unicode_ci';
-
-                $table->id();
-                $table->foreignId('employee_master_id')
-                    ->constrained('employees')->restrictOnDelete();
-                $table->integer('user_id')->nullable();
-                $table->string('action', 50);
-                $table->string('table_name', 100);
-                $table->unsignedBigInteger('record_id')->nullable();
-                $table->json('old_values')->nullable();
-                $table->json('new_values')->nullable();
-                $table->text('change_reason')->nullable();
-                $table->string('ip_address', 45)->nullable();
-                $table->string('user_agent', 500)->nullable();
-                $table->timestamp('created_at')->useCurrent();
-
-                $table->index(
-                    ['employee_master_id', 'created_at'],
-                    'emp_audit_history_idx'
-                );
-                $table->index(
-                    ['user_id', 'created_at'],
-                    'emp_audit_user_idx'
-                );
-                $table->index(
-                    ['table_name', 'record_id'],
-                    'emp_audit_record_idx'
-                );
-
-                $table->foreign('user_id', 'emp_audit_user_fk')
-                    ->references('id')->on('users')->nullOnDelete();
-            });
-        }
-
-        // 5. Missing transfer-request link on office assignments
-        if (
-            Schema::hasTable('employee_office_assignments') &&
-            !$this->foreignKeyExists(
-                'employee_office_assignments',
-                'emp_assign_transfer_fk'
-            )
-        ) {
-            Schema::table('employee_office_assignments', function (Blueprint $table) {
-                $table->foreign(
-                    'source_transfer_request_id',
-                    'emp_assign_transfer_fk'
-                )->references('id')->on('employee_transfer_requests')
-                    ->restrictOnDelete();
-            });
-        }
-
-        // 6. Complete missing contact-responsibility index
-        if (
-            Schema::hasTable('employee_contact_responsibilities') &&
-            !$this->indexExists(
-                'employee_contact_responsibilities',
-                'emp_resp_office_type_idx'
-            )
-        ) {
-            Schema::table('employee_contact_responsibilities', function (Blueprint $table) {
-                $table->index(
-                    ['office_id', 'responsibility_type'],
-                    'emp_resp_office_type_idx'
-                );
-            });
-        }
-
-        // 7. Complete missing contact-responsibility foreign keys
-        if (Schema::hasTable('employee_contact_responsibilities')) {
-            if (!$this->foreignKeyExists(
-                'employee_contact_responsibilities',
-                'emp_resp_employee_fk'
-            )) {
-                Schema::table('employee_contact_responsibilities', function (Blueprint $table) {
-                    $table->foreign('employee_master_id', 'emp_resp_employee_fk')
-                        ->references('id')->on('employees')->restrictOnDelete();
-                });
-            }
-
-            if (!$this->foreignKeyExists(
-                'employee_contact_responsibilities',
-                'emp_resp_office_fk'
-            )) {
-                Schema::table('employee_contact_responsibilities', function (Blueprint $table) {
-                    $table->foreign('office_id', 'emp_resp_office_fk')
-                        ->references('id')->on('office')->restrictOnDelete();
-                });
-            }
-
-            if (!$this->foreignKeyExists(
-                'employee_contact_responsibilities',
-                'emp_resp_verifier_fk'
-            )) {
---- database/migrations/2026_12_04_183903_extend_contact_directory_employee_master.php ---
-<?php
-
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-
-return new class extends Migration
-{
-    public function up(): void
-    {
-        // Preserve the existing designation master used by legacy modules.
-        if (!Schema::hasColumn('staffdesignations', 'is_active')) {
-            Schema::table('staffdesignations', function (Blueprint $table) {
-                $table->boolean('is_active')->default(true);
-            });
-        }
-
-        // Central responsibility master.
-        if (!Schema::hasTable('responsibility_masters')) {
-            Schema::create('responsibility_masters', function (Blueprint $table) {
-                $table->engine = 'InnoDB';
-                $table->charset = 'utf8mb4';
-                $table->collation = 'utf8mb4_unicode_ci';
-
-                $table->id();
-                $table->string('responsibility_name', 255);
-                $table->text('description')->nullable();
-                $table->boolean('is_active')->default(true);
-                $table->integer('created_by')->nullable();
-                $table->integer('updated_by')->nullable();
-                $table->timestamps();
-
-                $table->index('is_active', 'resp_master_active_idx');
-
-                $table->foreign('created_by', 'resp_master_creator_fk')
-                    ->references('id')->on('users')
-                    ->nullOnDelete();
-
-                $table->foreign('updated_by', 'resp_master_updater_fk')
-                    ->references('id')->on('users')
-                    ->nullOnDelete();
-            });
-        }
-
-        // Link employee office assignments to the existing designation master.
-        if (!Schema::hasColumn('employee_office_assignments', 'designation_id')) {
-            Schema::table('employee_office_assignments', function (Blueprint $table) {
-                $table->integer('designation_id')->nullable()->after('designation');
-
-                $table->foreign('designation_id', 'emp_assign_designation_fk')
-                    ->references('id')->on('staffdesignations')
-                    ->nullOnDelete();
-            });
-        }
-
-        // Link responsibility assignments to the central responsibility master.
-        // Keep responsibility_title for historical compatibility.
-        if (!Schema::hasColumn('employee_contact_responsibilities', 'responsibility_master_id')) {
-            Schema::table('employee_contact_responsibilities', function (Blueprint $table) {
-                $table->unsignedBigInteger('responsibility_master_id')
-                    ->nullable()
-                    ->after('responsibility_type');
-
-                $table->foreign('responsibility_master_id', 'emp_resp_master_fk')
-                    ->references('id')->on('responsibility_masters')
-                    ->nullOnDelete();
-            });
-        }
-    }
-
-    public function down(): void
-    {
-        // Remove only the additions made by this migration.
-        if (Schema::hasColumn('employee_contact_responsibilities', 'responsibility_master_id')) {
-            Schema::table('employee_contact_responsibilities', function (Blueprint $table) {
-                $table->dropForeign('emp_resp_master_fk');
-                $table->dropColumn('responsibility_master_id');
-            });
-        }
-
-        if (Schema::hasColumn('employee_office_assignments', 'designation_id')) {
-            Schema::table('employee_office_assignments', function (Blueprint $table) {
-                $table->dropForeign('emp_assign_designation_fk');
-                $table->dropColumn('designation_id');
-            });
-        }
-
-        Schema::dropIfExists('responsibility_masters');
-
-        if (Schema::hasColumn('staffdesignations', 'is_active')) {
-            Schema::table('staffdesignations', function (Blueprint $table) {
-                $table->dropColumn('is_active');
-            });
-        }
-    }
-};
---- database/migrations/2026_12_12_160500_create_employee_account_email_reservations_table.php ---
-<?php
-
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-
-return new class extends Migration
-{
-    public function up(): void
-    {
-        Schema::create('employee_account_email_reservations', function (Blueprint $table) {
-            $table->id();
-
-            $table->unsignedBigInteger('employee_master_id');
-            $table->integer('user_id');
-            $table->string('email_normalized', 100);
-
-            $table->timestamps();
-
-            $table->unique(
-                'employee_master_id',
-                'emp_email_res_employee_uq'
-            );
-
-            $table->unique(
-                'user_id',
-                'emp_email_res_user_uq'
-            );
-
-            $table->unique(
-                'email_normalized',
-                'emp_email_res_email_uq'
-            );
-
-            $table->foreign(
-                'employee_master_id',
-                'emp_email_res_employee_fk'
-            )->references('id')->on('employees');
-
-            $table->foreign(
-                'user_id',
-                'emp_email_res_user_fk'
-            )->references('id')->on('users');
-        });
-    }
-
-    public function down(): void
-    {
-        Schema::dropIfExists('employee_account_email_reservations');
-    }
-};
-doradmin@dorweb:/var/www/dor
+use Illuminate\Support\Facades\Route;
+
+//admin-user
+Route::get('admin/login', array('as' => 'admin.login', 'uses' => 'Admin\LoginController@getLogin'));
+Route::get('admin/login/{officeSlug}', [
+    'as' => 'admin.login.office',
+    'uses' => 'Admin\LoginController@getLogin',
+])->where('officeSlug', '[A-Za-z0-9_-]+');
+Route::post('admin/login', array('uses' => 'Admin\LoginController@postLogin'))->middleware('throttle:5,1');
+
+// Independent Employee Portal login page
+Route::get('employee/login', [
+    'as' => 'employee.portal.login',
+    'uses' => 'Employee\\EmployeeLoginController@showLogin',
+])->middleware('guest:employee');
+
+// Employee password login (requires a verified Employee ID lookup)
+Route::post('employee/login', [
+    'as' => 'employee.login',
+    'uses' => 'Employee\\EmployeeLoginController@login',
+])->middleware(['guest:employee', 'throttle:employee-login']);
+
+// Employee account access request (public, session + CSRF protected)
+Route::post('employee/account/lookup', [
+    'as' => 'employee.account.lookup',
+    'uses' => 'Employee\EmployeeAccountAccessController@lookup',
+])->middleware('throttle:employee-id-lookup');
+
+Route::post('employee/account/lookup-by-contact', [
+    'as' => 'employee.account.lookup-by-contact',
+    'uses' => 'Employee\\EmployeeAccountAccessController@lookupByContact',
+])->middleware('throttle:employee-contact-lookup');
+
+Route::post('employee/account/request', [
+    'as' => 'employee.account.request',
+    'uses' => 'Employee\EmployeeAccountAccessController@submitRequest',
+])->middleware('throttle:employee-account-request');
+
+// Employee account setup OTP
+Route::post('employee/account/send-otp', [
+    'as' => 'employee.account.send-otp',
+    'uses' => 'Employee\EmployeeAccountSetupController@sendOtp',
+])->middleware('throttle:employee-account-setup-send');
+
+
+
+// Employee account setup OTP verification
+Route::post('employee/account/verify', [
+    'as' => 'employee.account.verify',
+    'uses' => 'Employee\\EmployeeAccountSetupController@verifyAndRegister',
+])->middleware('throttle:employee-account-setup-verify');
+
+// Approved self-registration account setup (separate from legacy access approval)
+Route::post('employee/registration-account/send-otp', [
+    'as' => 'employee.registration-account.send-otp',
+    'uses' => 'Employee\\EmployeeRegistrationAccountController@sendOtp',
+])->middleware('throttle:employee-registration-account-send');
+
+Route::post('employee/registration-account/verify', [
+    'as' => 'employee.registration-account.verify',
+    'uses' => 'Employee\\EmployeeRegistrationAccountController@verifyAndRegister',
+])->middleware('throttle:employee-registration-account-verify');
+
+// Employee preliminary registration page
+Route::get('employee/register', [
+    'as' => 'employee.registration.form',
+    'uses' => 'Employee\\EmployeeRegistrationRequestController@showRegister',
+]);
+
+// Employee preliminary registration (public, session + CSRF protected)
+Route::post('employee/registration/send-otp', [
+    'as' => 'employee.registration.send-otp',
+    'uses' => 'Employee\\EmployeeRegistrationRequestController@sendOtp',
+])->middleware('throttle:employee-registration-send');
+
+Route::post('employee/registration/verify', [
+    'as' => 'employee.registration.verify',
+    'uses' => 'Employee\\EmployeeRegistrationRequestController@verifyOtp',
+])->middleware('throttle:employee-registration-verify');
+
+Route::post('employee/registration/submit', [
+    'as' => 'employee.registration.submit',
+    'uses' => 'Employee\\EmployeeRegistrationRequestController@submit',
+])->middleware('throttle:employee-registration-submit');
+
+// Employee Self-Service Portal
+Route::group(['middleware' => ['auth:employee', 'employee.portal'], 'prefix' => 'employee'], function () {
+    Route::get('dashboard', [
+        'as' => 'employee.dashboard',
+        'uses' => 'Employee\\EmployeeDashboardController@index',
+    ]);
+
+    Route::post('logout', [
+        'as' => 'employee.logout',
+        'uses' => 'Employee\\EmployeeLoginController@logout',
+    ]);
+});
+
+// Employee preliminary Profile Completion
+Route::group([
+    'middleware' => ['auth:employee', 'employee.profile.setup'],
+    'prefix' => 'employee/profile',
+], function () {
+    Route::get('complete', [
+        'as' => 'employee.profile.complete',
+        'uses' => 'Employee\\EmployeeProfileCompletionController@show',
+    ]);
+
+    Route::post('complete', [
+        'as' => 'employee.profile.complete.update',
+        'uses' => 'Employee\\EmployeeProfileCompletionController@update',
+    ]);
+
+
+===== MAIL HELPER SIGNATURE + IMPLEMENTATION =====
+app/Helpers/Helper.php-55-
+app/Helpers/Helper.php-56-    /*
+app/Helpers/Helper.php-57-     * send email
+app/Helpers/Helper.php-58-     * @param string $receiverEmail
+app/Helpers/Helper.php-59-     * @param string $subject
+app/Helpers/Helper.php-60-     * @param string $content
+app/Helpers/Helper.php-61-     * @param string $replyTo
+app/Helpers/Helper.php-62-     * @param array $ccBCC
+app/Helpers/Helper.php-63-     * @return boolean
+app/Helpers/Helper.php-64-     */
+app/Helpers/Helper.php:65:    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null, $mailer = null, $senderEmailOverride = null, $suppressConfiguredCc = false, $bccRecipients = [])
+app/Helpers/Helper.php-66-    {
+app/Helpers/Helper.php-67-        $senderEmail = Configuration::getValueFromName('no_reply_email');
+app/Helpers/Helper.php-68-        $senderName  = Configuration::getValueFromName('from_name');
+app/Helpers/Helper.php-69-
+app/Helpers/Helper.php-70-        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
+app/Helpers/Helper.php-71-        $configuredCc = is_string($cc_str) && trim($cc_str) !== ''
+app/Helpers/Helper.php-72-            ? explode(',', $cc_str)
+app/Helpers/Helper.php-73-            : [];
+app/Helpers/Helper.php-74-
+app/Helpers/Helper.php-75-        // Contact Form can suppress global automatic CC and use visitor CC only.
+app/Helpers/Helper.php-76-        $cc_array = $suppressConfiguredCc
+app/Helpers/Helper.php-77-            ? (is_array($ccBCC) ? $ccBCC : [])
+app/Helpers/Helper.php-78-            : array_merge($configuredCc, is_array($ccBCC) ? $ccBCC : []);
+app/Helpers/Helper.php-79-
+app/Helpers/Helper.php-80-        //see if email sending is in test mode
+app/Helpers/Helper.php-81-        $is_email_test_mode = config('general.email.is_test_mode');
+app/Helpers/Helper.php-82-        if ($is_email_test_mode) {
+app/Helpers/Helper.php-83-            $senderEmail = config('general.email.test_email_from');
+app/Helpers/Helper.php-84-
+app/Helpers/Helper.php-85-            // In Contact Form test mode, never CC a visitor-supplied address.
+app/Helpers/Helper.php-86-            if ($suppressConfiguredCc) {
+app/Helpers/Helper.php-87-                $cc_array = [];
+app/Helpers/Helper.php-88-                $bccRecipients = [];
+app/Helpers/Helper.php-89-            }
+app/Helpers/Helper.php-90-        }
+app/Helpers/Helper.php-91-
+app/Helpers/Helper.php-92-        // Test mode must retain its configured sender address.
+app/Helpers/Helper.php-93-        // Outside test mode, use the explicitly selected SMTP account's address.
+app/Helpers/Helper.php-94-        if (!$is_email_test_mode && $senderEmailOverride) {
+app/Helpers/Helper.php-95-            $senderEmail = $senderEmailOverride;
+app/Helpers/Helper.php-96-        }
+app/Helpers/Helper.php-97-
+app/Helpers/Helper.php-98-        // dd($senderEmail);
+app/Helpers/Helper.php-99-
+app/Helpers/Helper.php-100-        $sitePath    = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php-101-        $siteName    = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php-102-        // $office = Office::with('detail')->find(Auth::User()->office_id);
+app/Helpers/Helper.php-103-
+app/Helpers/Helper.php-104-
+app/Helpers/Helper.php-105-        $data = array(
+app/Helpers/Helper.php-106-            'logopath' => 'assets/admin/img/logo.png',
+app/Helpers/Helper.php-107-            'content'  => $content,
+app/Helpers/Helper.php-108-            'footer'   => ' Copyright ' . date('Y') . ' ',
+app/Helpers/Helper.php-109-            'sitepath' => $sitePath,
+app/Helpers/Helper.php-110-            'sitename' => $siteName,
+app/Helpers/Helper.php-111-        );
+app/Helpers/Helper.php-112-
+app/Helpers/Helper.php-113-        // Normalize recipients to support both single and multiple addresses.
+app/Helpers/Helper.php-114-        $receiverEmails = is_array($receiverEmail) ? $receiverEmail : [$receiverEmail];
+app/Helpers/Helper.php-115-        $receiverEmailKeys = array_map(function ($email) {
+app/Helpers/Helper.php-116-            return strtolower(trim((string) $email));
+app/Helpers/Helper.php-117-        }, $receiverEmails);
+app/Helpers/Helper.php-118-
+app/Helpers/Helper.php-119-        // Remove sender and all primary recipients from CC.
+app/Helpers/Helper.php-120-        $cc_array = array_values(array_filter($cc_array, function ($cc) use ($senderEmail, $receiverEmailKeys) {
+app/Helpers/Helper.php-121-            $cc = strtolower(trim((string) $cc));
+app/Helpers/Helper.php-122-            return $cc !== "" &&
+app/Helpers/Helper.php-123-                filter_var($cc, FILTER_VALIDATE_EMAIL) &&
+app/Helpers/Helper.php-124-                $cc !== strtolower(trim((string) $senderEmail)) &&
+app/Helpers/Helper.php-125-                !in_array($cc, $receiverEmailKeys, true);
+app/Helpers/Helper.php-126-        }));
+app/Helpers/Helper.php-127-
+app/Helpers/Helper.php-128-        // Normalize and validate BCC recipients; remove duplicates and addresses
+app/Helpers/Helper.php-129-        // already present in To, CC, or the effective sender address.
+app/Helpers/Helper.php-130-        $effectiveSenderEmail = $office_email ?: $senderEmail;
+app/Helpers/Helper.php-131-        $excludedRecipientKeys = array_merge(
+app/Helpers/Helper.php-132-            $receiverEmailKeys,
+app/Helpers/Helper.php-133-            array_map(function ($email) {
+app/Helpers/Helper.php-134-                return strtolower(trim((string) $email));
+app/Helpers/Helper.php-135-            }, $cc_array),
+app/Helpers/Helper.php-136-            [strtolower(trim((string) $effectiveSenderEmail))]
+app/Helpers/Helper.php-137-        );
+app/Helpers/Helper.php-138-
+app/Helpers/Helper.php-139-        $bcc_array = [];
+app/Helpers/Helper.php-140-        $seenBccKeys = [];
+app/Helpers/Helper.php-141-
+app/Helpers/Helper.php-142-        foreach ((array) $bccRecipients as $bccEmail) {
+app/Helpers/Helper.php-143-            $bccEmail = trim((string) $bccEmail);
+app/Helpers/Helper.php-144-            $bccKey = strtolower($bccEmail);
+app/Helpers/Helper.php-145-
+app/Helpers/Helper.php-146-            if (
+app/Helpers/Helper.php-147-                $bccEmail !== '' &&
+app/Helpers/Helper.php-148-                filter_var($bccEmail, FILTER_VALIDATE_EMAIL) &&
+app/Helpers/Helper.php-149-                !in_array($bccKey, $excludedRecipientKeys, true) &&
+app/Helpers/Helper.php-150-                !isset($seenBccKeys[$bccKey])
+app/Helpers/Helper.php-151-            ) {
+app/Helpers/Helper.php-152-                $seenBccKeys[$bccKey] = true;
+app/Helpers/Helper.php-153-                $bcc_array[] = $bccEmail;
+app/Helpers/Helper.php-154-            }
+app/Helpers/Helper.php-155-        }
+app/Helpers/Helper.php-156-
+app/Helpers/Helper.php-157-        try {
+app/Helpers/Helper.php-158-            $mailService = $mailer ? Mail::mailer($mailer) : Mail::mailer();
+app/Helpers/Helper.php-159-
+app/Helpers/Helper.php-160-            $sentMessage = $mailService->send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array, $bcc_array) {
+app/Helpers/Helper.php-161-                if ($office_email) {
+app/Helpers/Helper.php-162-                    if (!$office_name) $office_name = $office_email;
+app/Helpers/Helper.php-163-                    $message->from($office_email, $office_name);
+app/Helpers/Helper.php-164-                } else {
+app/Helpers/Helper.php-165-                    $message->from($senderEmail, $senderName);
+--
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-55-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-56-    /*
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-57-     * send email
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-58-     * @param string $receiverEmail
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-59-     * @param string $subject
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-60-     * @param string $content
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-61-     * @param string $replyTo
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-62-     * @param array $ccBCC
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-63-     * @return boolean
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-64-     */
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627:65:    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null, $mailer = null, $senderEmailOverride = null)
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-66-    {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-67-        $senderEmail = Configuration::getValueFromName('no_reply_email');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-68-        $senderName  = Configuration::getValueFromName('from_name');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-69-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-70-        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-71-        $cc_array = is_string($cc_str) && trim($cc_str) !== ''
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-72-            ? explode(',', $cc_str)
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-73-            : [];
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-74-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-75-        //see if email sending is in test mode
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-76-        $is_email_test_mode = config('general.email.is_test_mode');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-77-        if ($is_email_test_mode) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-78-            $senderEmail = config('general.email.test_email_from');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-79-        }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-80-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-81-        // Test mode must retain its configured sender address.
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-82-        // Outside test mode, use the explicitly selected SMTP account's address.
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-83-        if (!$is_email_test_mode && $senderEmailOverride) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-84-            $senderEmail = $senderEmailOverride;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-85-        }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-86-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-87-        // dd($senderEmail);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-88-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-89-        $sitePath    = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-90-        $siteName    = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-91-        // $office = Office::with('detail')->find(Auth::User()->office_id);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-92-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-93-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-94-        $data = array(
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-95-            'logopath' => 'assets/admin/img/logo.png',
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-96-            'content'  => $content,
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-97-            'footer'   => ' Copyright ' . date('Y') . ' ',
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-98-            'sitepath' => $sitePath,
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-99-            'sitename' => $siteName,
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-100-        );
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-101-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-102-        // Normalize recipients to support both single and multiple addresses.
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-103-        $receiverEmails = is_array($receiverEmail) ? $receiverEmail : [$receiverEmail];
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-104-        $receiverEmailKeys = array_map(function ($email) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-105-            return strtolower(trim((string) $email));
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-106-        }, $receiverEmails);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-107-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-108-        // Remove sender and all primary recipients from CC.
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-109-        $cc_array = array_values(array_filter($cc_array, function ($cc) use ($senderEmail, $receiverEmailKeys) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-110-            $cc = strtolower(trim($cc));
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-111-            return $cc !== "" &&
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-112-                $cc !== strtolower(trim((string) $senderEmail)) &&
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-113-                !in_array($cc, $receiverEmailKeys, true);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-114-        }));
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-115-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-116-        try {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-117-            $mailService = $mailer ? Mail::mailer($mailer) : Mail::mailer();
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-118-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-119-            $sentMessage = $mailService->send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-120-                if ($office_email) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-121-                    if (!$office_name) $office_name = $office_email;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-122-                    $message->from($office_email, $office_name);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-123-                } else {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-124-                    $message->from($senderEmail, $senderName);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-125-                }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-126-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-127-                $message->to($receiverEmail)->subject($subject);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-128-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-129-                $message->cc($cc_array);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-130-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-131-                if (count($attachments) > 0) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-132-                    foreach ($attachments as $attachment) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-133-                        $message->attach($attachment);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-134-                    }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-135-                }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-136-            });
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-137-            if ($sentMessage === null) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-138-                \Illuminate\Support\Facades\Log::warning("Password reset email returned no sent message.", [
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-139-                    "mailer" => $mailer ?: config("mail.default"),
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-140-                    "sender_configured" => !empty($senderEmail),
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-141-                ]);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-142-                return false;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-143-            }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-144-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-145-            return true;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-146-        } catch (RfcComplianceException | TransportExceptionInterface $e) {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-147-            \Illuminate\Support\Facades\Log::warning("Password reset email transport failed.", [
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-148-                "exception" => get_class($e),
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-149-                "code" => $e->getCode(),
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-150-                "message" => preg_replace("/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i", "[EMAIL HIDDEN]", $e->getMessage()),
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-151-            ]);
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-152-            return false;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-153-        }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-154-    }
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-155-
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-156-    /**
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-157-     * create captcha image dynamically
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-158-     *
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-159-     * @return string
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-160-     */
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-161-    public static function create_captcha()
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-162-    {
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-163-        $builder = new CaptchaBuilder;
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-164-        $builder->build();
+app/Helpers/Helper.php.bak-contact-cc-20261116-202627-165-        $captcha = $builder->inline();
+--
+app/Helpers/Helper.php.before-laravel13-mailer-54-
+app/Helpers/Helper.php.before-laravel13-mailer-55-    /*
+app/Helpers/Helper.php.before-laravel13-mailer-56-     * send email
+app/Helpers/Helper.php.before-laravel13-mailer-57-     * @param string $receiverEmail
+app/Helpers/Helper.php.before-laravel13-mailer-58-     * @param string $subject
+app/Helpers/Helper.php.before-laravel13-mailer-59-     * @param string $content
+app/Helpers/Helper.php.before-laravel13-mailer-60-     * @param string $replyTo
+app/Helpers/Helper.php.before-laravel13-mailer-61-     * @param array $ccBCC
+app/Helpers/Helper.php.before-laravel13-mailer-62-     * @return boolean
+app/Helpers/Helper.php.before-laravel13-mailer-63-     */
+app/Helpers/Helper.php.before-laravel13-mailer:64:    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null)
+app/Helpers/Helper.php.before-laravel13-mailer-65-    {
+app/Helpers/Helper.php.before-laravel13-mailer-66-        $senderEmail = Configuration::getValueFromName('no_reply_email');
+app/Helpers/Helper.php.before-laravel13-mailer-67-        $senderName  = Configuration::getValueFromName('from_name');
+app/Helpers/Helper.php.before-laravel13-mailer-68-
+app/Helpers/Helper.php.before-laravel13-mailer-69-        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
+app/Helpers/Helper.php.before-laravel13-mailer-70-        $cc_array = explode(',', $cc_str);
+app/Helpers/Helper.php.before-laravel13-mailer-71-
+app/Helpers/Helper.php.before-laravel13-mailer-72-        //see if email sending is in test mode
+app/Helpers/Helper.php.before-laravel13-mailer-73-        $is_email_test_mode = config('general.email.is_test_mode');
+app/Helpers/Helper.php.before-laravel13-mailer-74-        if($is_email_test_mode) $senderEmail =config('general.email.test_email_from');
+app/Helpers/Helper.php.before-laravel13-mailer-75-
+app/Helpers/Helper.php.before-laravel13-mailer-76-        // dd($senderEmail);
+app/Helpers/Helper.php.before-laravel13-mailer-77-
+app/Helpers/Helper.php.before-laravel13-mailer-78-        $sitePath    = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.before-laravel13-mailer-79-        $siteName    = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.before-laravel13-mailer-80-        // $office = Office::with('detail')->find(Auth::User()->office_id);
+app/Helpers/Helper.php.before-laravel13-mailer-81-
+app/Helpers/Helper.php.before-laravel13-mailer-82-
+app/Helpers/Helper.php.before-laravel13-mailer-83-        $data = array(
+app/Helpers/Helper.php.before-laravel13-mailer-84-            'logopath' => 'assets/admin/img/logo.png',
+app/Helpers/Helper.php.before-laravel13-mailer-85-            'content'  => $content,
+app/Helpers/Helper.php.before-laravel13-mailer-86-            'footer'   => ' Copyright ' . date('Y') . ' ',
+app/Helpers/Helper.php.before-laravel13-mailer-87-            'sitepath' => $sitePath,
+app/Helpers/Helper.php.before-laravel13-mailer-88-            'sitename' => $siteName,
+app/Helpers/Helper.php.before-laravel13-mailer-89-        );
+app/Helpers/Helper.php.before-laravel13-mailer-90-
+app/Helpers/Helper.php.before-laravel13-mailer-91-        //strip out cc email if it is same as sender email
+app/Helpers/Helper.php.before-laravel13-mailer-92-        $index = array_search($receiverEmail, $cc_array);
+app/Helpers/Helper.php.before-laravel13-mailer-93-        if($index >= 0){
+app/Helpers/Helper.php.before-laravel13-mailer-94-            unset($cc_array[$index]);
+app/Helpers/Helper.php.before-laravel13-mailer-95-        }
+app/Helpers/Helper.php.before-laravel13-mailer-96-
+app/Helpers/Helper.php.before-laravel13-mailer-97-        try {
+app/Helpers/Helper.php.before-laravel13-mailer-98-            Mail::send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array) {
+app/Helpers/Helper.php.before-laravel13-mailer-99-                if ($office_email) {
+app/Helpers/Helper.php.before-laravel13-mailer-100-                    if (!$office_name) $office_name = $office_email;
+app/Helpers/Helper.php.before-laravel13-mailer-101-                    $message->from($office_email, $office_name);
+app/Helpers/Helper.php.before-laravel13-mailer-102-                } else {
+app/Helpers/Helper.php.before-laravel13-mailer-103-                    $message->from($senderEmail, $senderName);
+app/Helpers/Helper.php.before-laravel13-mailer-104-                }
+app/Helpers/Helper.php.before-laravel13-mailer-105-
+app/Helpers/Helper.php.before-laravel13-mailer-106-                $message->to($receiverEmail)->subject($subject);
+app/Helpers/Helper.php.before-laravel13-mailer-107-
+app/Helpers/Helper.php.before-laravel13-mailer-108-                $message->cc($cc_array);
+app/Helpers/Helper.php.before-laravel13-mailer-109-
+app/Helpers/Helper.php.before-laravel13-mailer-110-                if (count($attachments) > 0) {
+app/Helpers/Helper.php.before-laravel13-mailer-111-                    foreach ($attachments as $attachment) {
+app/Helpers/Helper.php.before-laravel13-mailer-112-                        $message->attach($attachment);
+app/Helpers/Helper.php.before-laravel13-mailer-113-                    }
+app/Helpers/Helper.php.before-laravel13-mailer-114-                }
+app/Helpers/Helper.php.before-laravel13-mailer-115-            });
+app/Helpers/Helper.php.before-laravel13-mailer-116-            return count(Mail::failures()) > 0 ? false : true;
+app/Helpers/Helper.php.before-laravel13-mailer-117-        } catch (Swift_RfcComplianceException $e) {
+app/Helpers/Helper.php.before-laravel13-mailer-118-            info($e->getMessage());
+app/Helpers/Helper.php.before-laravel13-mailer-119-            return false;
+app/Helpers/Helper.php.before-laravel13-mailer-120-        }
+app/Helpers/Helper.php.before-laravel13-mailer-121-    }
+app/Helpers/Helper.php.before-laravel13-mailer-122-
+app/Helpers/Helper.php.before-laravel13-mailer-123-    /**
+app/Helpers/Helper.php.before-laravel13-mailer-124-     * create captcha image dynamically
+app/Helpers/Helper.php.before-laravel13-mailer-125-     *
+app/Helpers/Helper.php.before-laravel13-mailer-126-     * @return string
+app/Helpers/Helper.php.before-laravel13-mailer-127-     */
+app/Helpers/Helper.php.before-laravel13-mailer-128-    public static function create_captcha()
+app/Helpers/Helper.php.before-laravel13-mailer-129-    {
+app/Helpers/Helper.php.before-laravel13-mailer-130-        $builder = new CaptchaBuilder;
+app/Helpers/Helper.php.before-laravel13-mailer-131-        $builder->build();
+app/Helpers/Helper.php.before-laravel13-mailer-132-        $captcha = $builder->inline();
+app/Helpers/Helper.php.before-laravel13-mailer-133-        Session::put('phrase', $builder->getPhrase());
+app/Helpers/Helper.php.before-laravel13-mailer-134-        return $captcha;
+app/Helpers/Helper.php.before-laravel13-mailer-135-    }
+app/Helpers/Helper.php.before-laravel13-mailer-136-
+app/Helpers/Helper.php.before-laravel13-mailer-137-    /**
+app/Helpers/Helper.php.before-laravel13-mailer-138-     * Text is limited as provided length
+app/Helpers/Helper.php.before-laravel13-mailer-139-     *
+app/Helpers/Helper.php.before-laravel13-mailer-140-     * @return string
+app/Helpers/Helper.php.before-laravel13-mailer-141-     */
+app/Helpers/Helper.php.before-laravel13-mailer-142-    public static function charcut($text, $max_length = 450, $tail = ' ...')
+app/Helpers/Helper.php.before-laravel13-mailer-143-    {
+app/Helpers/Helper.php.before-laravel13-mailer-144-        $tail_len = strlen($tail);
+app/Helpers/Helper.php.before-laravel13-mailer-145-        if (strlen($text) > $max_length) {
+app/Helpers/Helper.php.before-laravel13-mailer-146-            $tmp_text = substr($text, 0, $max_length - $tail_len);
+app/Helpers/Helper.php.before-laravel13-mailer-147-            if (substr($text, $max_length - $tail_len, 1) == ' ') {
+app/Helpers/Helper.php.before-laravel13-mailer-148-                $text = $tmp_text;
+app/Helpers/Helper.php.before-laravel13-mailer-149-            } else {
+app/Helpers/Helper.php.before-laravel13-mailer-150-                $pos  = strrpos($tmp_text, ' ');
+app/Helpers/Helper.php.before-laravel13-mailer-151-                $text = substr($text, 0, $pos);
+app/Helpers/Helper.php.before-laravel13-mailer-152-            }
+app/Helpers/Helper.php.before-laravel13-mailer-153-            $text = $text . $tail;
+app/Helpers/Helper.php.before-laravel13-mailer-154-        }
+app/Helpers/Helper.php.before-laravel13-mailer-155-        return $text;
+app/Helpers/Helper.php.before-laravel13-mailer-156-    }
+app/Helpers/Helper.php.before-laravel13-mailer-157-
+app/Helpers/Helper.php.before-laravel13-mailer-158-    // get subheader in content
+app/Helpers/Helper.php.before-laravel13-mailer-159-    public static function GetSubContentlist($parenturl, $parentId, $counter = "1")
+app/Helpers/Helper.php.before-laravel13-mailer-160-    {
+app/Helpers/Helper.php.before-laravel13-mailer-161-        $sitePath = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.before-laravel13-mailer-162-        $siteName = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.before-laravel13-mailer-163-
+app/Helpers/Helper.php.before-laravel13-mailer-164-        $menuList = "";
+--
+app/Helpers/Helper.php.bak-contact-bcc-20261117-55-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-56-    /*
+app/Helpers/Helper.php.bak-contact-bcc-20261117-57-     * send email
+app/Helpers/Helper.php.bak-contact-bcc-20261117-58-     * @param string $receiverEmail
+app/Helpers/Helper.php.bak-contact-bcc-20261117-59-     * @param string $subject
+app/Helpers/Helper.php.bak-contact-bcc-20261117-60-     * @param string $content
+app/Helpers/Helper.php.bak-contact-bcc-20261117-61-     * @param string $replyTo
+app/Helpers/Helper.php.bak-contact-bcc-20261117-62-     * @param array $ccBCC
+app/Helpers/Helper.php.bak-contact-bcc-20261117-63-     * @return boolean
+app/Helpers/Helper.php.bak-contact-bcc-20261117-64-     */
+app/Helpers/Helper.php.bak-contact-bcc-20261117:65:    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null, $mailer = null, $senderEmailOverride = null, $suppressConfiguredCc = false)
+app/Helpers/Helper.php.bak-contact-bcc-20261117-66-    {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-67-        $senderEmail = Configuration::getValueFromName('no_reply_email');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-68-        $senderName  = Configuration::getValueFromName('from_name');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-69-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-70-        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-71-        $configuredCc = is_string($cc_str) && trim($cc_str) !== ''
+app/Helpers/Helper.php.bak-contact-bcc-20261117-72-            ? explode(',', $cc_str)
+app/Helpers/Helper.php.bak-contact-bcc-20261117-73-            : [];
+app/Helpers/Helper.php.bak-contact-bcc-20261117-74-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-75-        // Contact Form can suppress global automatic CC and use visitor CC only.
+app/Helpers/Helper.php.bak-contact-bcc-20261117-76-        $cc_array = $suppressConfiguredCc
+app/Helpers/Helper.php.bak-contact-bcc-20261117-77-            ? (is_array($ccBCC) ? $ccBCC : [])
+app/Helpers/Helper.php.bak-contact-bcc-20261117-78-            : array_merge($configuredCc, is_array($ccBCC) ? $ccBCC : []);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-79-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-80-        //see if email sending is in test mode
+app/Helpers/Helper.php.bak-contact-bcc-20261117-81-        $is_email_test_mode = config('general.email.is_test_mode');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-82-        if ($is_email_test_mode) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-83-            $senderEmail = config('general.email.test_email_from');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-84-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-85-            // In Contact Form test mode, never CC a visitor-supplied address.
+app/Helpers/Helper.php.bak-contact-bcc-20261117-86-            if ($suppressConfiguredCc) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-87-                $cc_array = [];
+app/Helpers/Helper.php.bak-contact-bcc-20261117-88-            }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-89-        }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-90-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-91-        // Test mode must retain its configured sender address.
+app/Helpers/Helper.php.bak-contact-bcc-20261117-92-        // Outside test mode, use the explicitly selected SMTP account's address.
+app/Helpers/Helper.php.bak-contact-bcc-20261117-93-        if (!$is_email_test_mode && $senderEmailOverride) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-94-            $senderEmail = $senderEmailOverride;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-95-        }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-96-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-97-        // dd($senderEmail);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-98-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-99-        $sitePath    = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-100-        $siteName    = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.bak-contact-bcc-20261117-101-        // $office = Office::with('detail')->find(Auth::User()->office_id);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-102-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-103-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-104-        $data = array(
+app/Helpers/Helper.php.bak-contact-bcc-20261117-105-            'logopath' => 'assets/admin/img/logo.png',
+app/Helpers/Helper.php.bak-contact-bcc-20261117-106-            'content'  => $content,
+app/Helpers/Helper.php.bak-contact-bcc-20261117-107-            'footer'   => ' Copyright ' . date('Y') . ' ',
+app/Helpers/Helper.php.bak-contact-bcc-20261117-108-            'sitepath' => $sitePath,
+app/Helpers/Helper.php.bak-contact-bcc-20261117-109-            'sitename' => $siteName,
+app/Helpers/Helper.php.bak-contact-bcc-20261117-110-        );
+app/Helpers/Helper.php.bak-contact-bcc-20261117-111-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-112-        // Normalize recipients to support both single and multiple addresses.
+app/Helpers/Helper.php.bak-contact-bcc-20261117-113-        $receiverEmails = is_array($receiverEmail) ? $receiverEmail : [$receiverEmail];
+app/Helpers/Helper.php.bak-contact-bcc-20261117-114-        $receiverEmailKeys = array_map(function ($email) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-115-            return strtolower(trim((string) $email));
+app/Helpers/Helper.php.bak-contact-bcc-20261117-116-        }, $receiverEmails);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-117-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-118-        // Remove sender and all primary recipients from CC.
+app/Helpers/Helper.php.bak-contact-bcc-20261117-119-        $cc_array = array_values(array_filter($cc_array, function ($cc) use ($senderEmail, $receiverEmailKeys) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-120-            $cc = strtolower(trim($cc));
+app/Helpers/Helper.php.bak-contact-bcc-20261117-121-            return $cc !== "" &&
+app/Helpers/Helper.php.bak-contact-bcc-20261117-122-                $cc !== strtolower(trim((string) $senderEmail)) &&
+app/Helpers/Helper.php.bak-contact-bcc-20261117-123-                !in_array($cc, $receiverEmailKeys, true);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-124-        }));
+app/Helpers/Helper.php.bak-contact-bcc-20261117-125-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-126-        try {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-127-            $mailService = $mailer ? Mail::mailer($mailer) : Mail::mailer();
+app/Helpers/Helper.php.bak-contact-bcc-20261117-128-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-129-            $sentMessage = $mailService->send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-130-                if ($office_email) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-131-                    if (!$office_name) $office_name = $office_email;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-132-                    $message->from($office_email, $office_name);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-133-                } else {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-134-                    $message->from($senderEmail, $senderName);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-135-                }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-136-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-137-                $message->to($receiverEmail)->subject($subject);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-138-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-139-                $message->cc($cc_array);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-140-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-141-                if (count($attachments) > 0) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-142-                    foreach ($attachments as $attachment) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-143-                        $message->attach($attachment);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-144-                    }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-145-                }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-146-            });
+app/Helpers/Helper.php.bak-contact-bcc-20261117-147-            if ($sentMessage === null) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-148-                \Illuminate\Support\Facades\Log::warning("Password reset email returned no sent message.", [
+app/Helpers/Helper.php.bak-contact-bcc-20261117-149-                    "mailer" => $mailer ?: config("mail.default"),
+app/Helpers/Helper.php.bak-contact-bcc-20261117-150-                    "sender_configured" => !empty($senderEmail),
+app/Helpers/Helper.php.bak-contact-bcc-20261117-151-                ]);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-152-                return false;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-153-            }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-154-
+app/Helpers/Helper.php.bak-contact-bcc-20261117-155-            return true;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-156-        } catch (RfcComplianceException | TransportExceptionInterface $e) {
+app/Helpers/Helper.php.bak-contact-bcc-20261117-157-            \Illuminate\Support\Facades\Log::warning("Password reset email transport failed.", [
+app/Helpers/Helper.php.bak-contact-bcc-20261117-158-                "exception" => get_class($e),
+app/Helpers/Helper.php.bak-contact-bcc-20261117-159-                "code" => $e->getCode(),
+app/Helpers/Helper.php.bak-contact-bcc-20261117-160-                "message" => preg_replace("/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i", "[EMAIL HIDDEN]", $e->getMessage()),
+app/Helpers/Helper.php.bak-contact-bcc-20261117-161-            ]);
+app/Helpers/Helper.php.bak-contact-bcc-20261117-162-            return false;
+app/Helpers/Helper.php.bak-contact-bcc-20261117-163-        }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-164-    }
+app/Helpers/Helper.php.bak-contact-bcc-20261117-165-
+--
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-55-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-56-    /*
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-57-     * send email
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-58-     * @param string $receiverEmail
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-59-     * @param string $subject
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-60-     * @param string $content
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-61-     * @param string $replyTo
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-62-     * @param array $ccBCC
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-63-     * @return boolean
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-64-     */
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725:65:    public static function sendEmail($receiverEmail, $subject, $content, $attachments = [], $replyTo = "", $ccBCC = array(), $office_email = null, $office_name = null, $mailer = null, $senderEmailOverride = null)
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-66-    {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-67-        $senderEmail = Configuration::getValueFromName('no_reply_email');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-68-        $senderName  = Configuration::getValueFromName('from_name');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-69-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-70-        $cc_str  = Configuration::getValueFromName('feedback_cc_to');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-71-        $cc_array = is_string($cc_str) && trim($cc_str) !== ''
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-72-            ? explode(',', $cc_str)
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-73-            : [];
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-74-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-75-        //see if email sending is in test mode
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-76-        $is_email_test_mode = config('general.email.is_test_mode');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-77-        if ($is_email_test_mode) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-78-            $senderEmail = config('general.email.test_email_from');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-79-        }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-80-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-81-        // Test mode must retain its configured sender address.
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-82-        // Outside test mode, use the explicitly selected SMTP account's address.
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-83-        if (!$is_email_test_mode && $senderEmailOverride) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-84-            $senderEmail = $senderEmailOverride;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-85-        }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-86-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-87-        // dd($senderEmail);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-88-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-89-        $sitePath    = Configuration::getValueFromName('absolute_site_path');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-90-        $siteName    = Configuration::getValueFromName('site_name');
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-91-        // $office = Office::with('detail')->find(Auth::User()->office_id);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-92-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-93-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-94-        $data = array(
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-95-            'logopath' => 'assets/admin/img/logo.png',
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-96-            'content'  => $content,
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-97-            'footer'   => ' Copyright ' . date('Y') . ' ',
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-98-            'sitepath' => $sitePath,
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-99-            'sitename' => $siteName,
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-100-        );
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-101-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-102-        // Remove sender and primary recipient from CC to avoid duplicate recipients.
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-103-        $cc_array = array_values(array_filter($cc_array, function ($cc) use ($senderEmail, $receiverEmail) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-104-            $cc = strtolower(trim($cc));
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-105-            return $cc !== "" &&
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-106-                $cc !== strtolower(trim((string) $senderEmail)) &&
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-107-                $cc !== strtolower(trim((string) $receiverEmail));
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-108-        }));
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-109-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-110-        try {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-111-            $mailService = $mailer ? Mail::mailer($mailer) : Mail::mailer();
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-112-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-113-            $sentMessage = $mailService->send('emails.email', $data, function ($message) use ($senderEmail, $senderName, $receiverEmail, $subject, $attachments, $ccBCC, $office_email, $office_name, $cc_array) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-114-                if ($office_email) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-115-                    if (!$office_name) $office_name = $office_email;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-116-                    $message->from($office_email, $office_name);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-117-                } else {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-118-                    $message->from($senderEmail, $senderName);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-119-                }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-120-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-121-                $message->to($receiverEmail)->subject($subject);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-122-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-123-                $message->cc($cc_array);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-124-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-125-                if (count($attachments) > 0) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-126-                    foreach ($attachments as $attachment) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-127-                        $message->attach($attachment);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-128-                    }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-129-                }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-130-            });
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-131-            if ($sentMessage === null) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-132-                \Illuminate\Support\Facades\Log::warning("Password reset email returned no sent message.", [
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-133-                    "mailer" => $mailer ?: config("mail.default"),
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-134-                    "sender_configured" => !empty($senderEmail),
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-135-                ]);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-136-                return false;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-137-            }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-138-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-139-            return true;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-140-        } catch (RfcComplianceException | TransportExceptionInterface $e) {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-141-            \Illuminate\Support\Facades\Log::warning("Password reset email transport failed.", [
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-142-                "exception" => get_class($e),
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-143-                "code" => $e->getCode(),
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-144-                "message" => preg_replace("/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i", "[EMAIL HIDDEN]", $e->getMessage()),
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-145-            ]);
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-146-            return false;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-147-        }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-148-    }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-149-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-150-    /**
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-151-     * create captcha image dynamically
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-152-     *
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-153-     * @return string
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-154-     */
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-155-    public static function create_captcha()
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-156-    {
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-157-        $builder = new CaptchaBuilder;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-158-        $builder->build();
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-159-        $captcha = $builder->inline();
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-160-        Session::put('phrase', $builder->getPhrase());
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-161-        return $captcha;
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-162-    }
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-163-
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-164-    /**
+app/Helpers/Helper.php.bak-office-feedback-20261116-201725-165-     * Text is limited as provided length
+
+===== ROLE 19 AND USER COLUMN CONSTRAINTS =====
+ROLE 19:
+   Illuminate\Database\QueryException  SQLSTATE[42S02]: Base table or view not found: 1146 Table 'dor_upgrade.pndc_user_types' doesn't exist (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: select * from `pndc_user_types` where `id` = 19 limit 1).
+doradmin@dorweb:/var/www/dor$
