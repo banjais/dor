@@ -1,867 +1,2089 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-echo "===== GUIDELINE CONTROLLER (FULL) ====="
-nl -ba app/Http/Controllers/Admin/GuidelineController.php | sed -n '1,380p'
-
-echo
-echo "===== GUIDELINE VIEW PERMISSION CONDITIONS ====="
-grep -RniE 'addAccess|editAccess|publishAccess|deleteAccess|viewAccess|change-status|guideline.delete' \
-resources/views/guideline/admin
-
-echo
-echo "===== ROLE RESTRICTION MIDDLEWARE ====="
-grep -Rni -A 50 -B 5 'class RestrictAdminRoles' app/Http/Middleware
-===== GUIDELINE CONTROLLER (FULL) =====
-     1  <?php
-     2
-     3  namespace App\Http\Controllers\Admin;
-     4
-     5  use Illuminate\Support\Facades\Auth;
-     6  use Illuminate\Support\Facades\Session;
-     7  use Illuminate\Support\Facades\Validator;
-     8  use Throwable;
-     9  use App\Models\Language;
-    10  use App\Http\Controllers\ConfigurationController;
-    11  use App\Models\Guideline;
-    12  use App\Models\GuidelineDetail;
-    13  use App\Models\UserAccessControlModel;
-    14  use Illuminate\Http\Request;
-    15  use Illuminate\Support\Facades\DB;
-    16  use Illuminate\Support\Facades\Redirect;
-    17
-    18  class GuidelineController extends ConfigurationController
-    19  {
-    20      public $abs_site_url;
-    21      public $rel_site_url;
-    22      public $site_name;
-    23
-    24      public function __construct()
-    25      {
-    26          $this->abs_site_url = ConfigurationController::abs_site_url();
-    27          $this->rel_site_url = ConfigurationController::rel_site_url();
-    28          $this->site_name    = ConfigurationController::site_name();
-    29      }
-    30
-    31      /*
-    32       * get guideline list page admin panel
-    33       * @param void
-    34       * @return Illuminate\View\View
-    35       */
-    36      public function getIndex()
-    37      {
-    38          $authUser = Auth::user();
-    39          $viewAccess = UserAccessControlModel::getAccessViewByModuleAndUserMapId(32, Auth::User()->id);
-    40
-    41          if ($viewAccess) {
-    42              $guidelines = Guideline::with(['details' => function ($query) {
-    43                  $query->where('language_id', 2);
-    44              }])
-    45                  ->where('office_id', $authUser->office_id)
-    46                  ->where('is_deleted', '0')
-    47                  ->orderBy('created_at', 'desc')
-    48                  ->get();
-    49              $addAccess     = UserAccessControlModel::getAccessAddByModuleAndUserMapId(4, $authUser->id);
-    50              $editAccess    = UserAccessControlModel::getAccessUpdateByModuleAndUserMapId(4, $authUser->id);
-    51              $publishAccess = UserAccessControlModel::getAccessPublishByModuleAndUserMapId(4, $authUser->id);
-    52              $deleteAccess  = UserAccessControlModel::getAccessDeleteByModuleAndUserMapId(4, $authUser->guideline);
-    53
-    54              return view('guideline.admin.list')
-    55                  ->with('guidelines', $guidelines)
-    56                  ->with('abs_site_url', $this->abs_site_url)
-    57                  ->with('rel_site_url', $this->rel_site_url)
-    58                  ->with('site_name', $this->site_name)
-    59                  ->with('addAccess', $addAccess)
-    60                  ->with('editAccess', $editAccess)
-    61                  ->with('publishAccess', $publishAccess)
-    62                  ->with('deleteAccess', $deleteAccess);
-    63          } else {
-    64              return view('error')
-    65                  ->with('abs_site_url', $this->guideline_e_url)
-    66                  ->with('rel_site_url', $this->guidelinete_url)
-    67                  ->with('site_name', $this->site_name);
-    68          }
-    69      }
-    70
-    71      /*
-    72       * get guideline add page admin panel
-    73       * @param void
-    74       * @return Illuminate\View\View
-    75       */
-    76      public function getAddGuideline()
-    77      {
-    78          $addAccess = UserAccessControlModel::getAccessAddByModuleAndUserMapId(32, Auth::User()->id);
-    79          if ($addAccess) {
-    80              $languages = Language::getActiveLanguages();
-    81              return view('guideline.admin.add')
-    82                  ->with('abs_site_url', $this->abs_site_url)
-    83                  ->with('rel_site_url', $this->rel_site_url)
-    84                  ->with('site_name', $this->site_name)
-    85                  ->with('languages', $languages);
-    86          } else {
-    87              return view('error')
-    88                  ->with('abs_site_url', $this->abs_site_url)
-    89                  ->with('rel_site_url', $this->rel_site_url)
-    90                  ->with('site_name', $this->site_name);
-    91          }
-    92      }
-    93
-    94      /*
-    95       * post guideline add page admin panel
-    96       * @param void
-    97       * @return Illuminate\View\View
-    98       */
-    99      public function addGuideline(Request $request)
-   100      {
-   101          $authUser = Auth::user();
-   102          $languages = Language::getActiveLanguages();
-   103          Session::forget('class');
-   104          Session::forget('message');
-   105          Session::forget('attachment-error');
-   106
-   107          try {
-   108              $rules = ['guideline_url' => 'required'];
-   109              $rules['attachment'] = 'mimes:jpg,jpeg,pdf,zip,rar';
-   110              foreach ($languages as $language) {
-   111                  $rules['guideline_heading_' . $language->id]     = 'required';
-   112                  $rules['guideline_description_' . $language->id] = 'required';
-   113              }
-   114
-   115              $validator = Validator::make($request->all(), $rules);
-   116
-   117
-   118
-   119              if ($validator->fails()) {
-   120                  return Redirect::back()->withInput()->withErrors($validator);
-   121              } else {
-   122
-   123                  $guidelineUrl   = trim(preg_replace('/[^A-Za-z0-9\-]/', '-', strtolower(trim($request->get('guideline_url')))), '-');
-   124                  $guidelineExists = Guideline::checkExist($guidelineUrl, $authUser->office_id);
-   125                  if ($guidelineExists) {
-   126                      $message = 'Guideline with url <b>' . $guidelineUrl . '</b> is already exist';
-   127                      return Redirect::back()->withInput()
-   128                          ->with('type', 'error')
-   129                          ->with('message', $message);
-   130                  } else {
-   131                      $imageFile        = $request->file('attachment');
-   132                      $destinationPath  = public_path('uploads/guideline') . DIRECTORY_SEPARATOR;
-   133                      $rEFileTypes      = "/^\.(jpg|jpeg|pdf|zip|rar){1}$/i";
-   134                      $maximum_filesize = 100 * 1024 * 1024;
-   135
-   136                      if ($imageFile) {
-   137                          $filename       = $imageFile->getClientOriginalName();
-   138                          $extension      = strrchr($filename, '.');
-   139                          $size           = $imageFile->getSize();
-   140                          $new_image_name = "guideline" . "_" . time() . "_" . $authUser->office_id . "_" . Auth::user()->id;
-   141
-   142                          if ($size <= $maximum_filesize && preg_match($rEFileTypes, $extension)) {
-   143                              $attachment = $imageFile->move($destinationPath, $new_image_name . $extension);
-   144                          } else if (preg_match($rEFileTypes, $extension) == false) {
-   145                              Session::flash('attachment-error', 'Warning : Invalid Image File!');
-   146                          } else if ($size > $maximum_filesize) {
-   147                              Session::flash('attachment-error', "  Warning : The attachment is not uploaded. It shouldn't be more than 10MB!");
-   148                          }
-   149                      }
-   150                      $logo = isset($attachment) ? $new_image_name . $extension : null;
-   151
-   152                      $objectGuideline                          = new Guideline();
-   153                      $objectGuideline->guideline_url              = $guidelineUrl;
-   154                      $objectGuideline->guideline_meta_tags        = $request->get('guideline_meta_tags');
-   155                      $objectGuideline->guideline_meta_description = $request->get('guideline_meta_description');
-   156                      $objectGuideline->published_date          = trim($request->get('published_date'));
-   157                      $objectGuideline->is_active               = $request->get('is_active');
-   158                      $objectGuideline->guideline_attachment       = $logo;
-   159                      $objectGuideline->created_by              = $authUser->id;
-   160                      $objectGuideline->updated_by              = $authUser->id;
-   161                      $objectGuideline->office_id               = $authUser->office_id;
-   162                      $objectGuideline->download_count          = 0;
-   163                      $objectGuideline->save();
-   164
-   165                      if ($objectGuideline->id) {
-   166                          foreach ($languages as $language) {
-   167                              $insertArray[] = [
-   168                                  'guideline_id'                => $objectGuideline->id,
-   169                                  'language_id'              => $language->id,
-   170                                  'guideline_heading'           => $request->get('guideline_heading_' . $language->id),
-   171                                  'guideline_description'       => $request->get('guideline_description_' . $language->id),
-   172                                  'guideline_page_title'        => $request->get('guideline_page_title_' . $language->id),
-   173                                  'guideline_short_description'  => '',
-   174                                  'created_at'               => date("Y-m-d H:i:s"),
-   175                                  'updated_at'               => date("Y-m-d H:i:s"),
-   176                              ];
-   177                          }
-   178                          DB::table('guideline_detail')->insert($insertArray);
-   179
-   180                          return Redirect::route('admin.guidelines')
-   181                              ->with('type', 'success')
-   182                              ->with('message', 'New guidline is added successfully.');
-   183                      }
-   184                  }
-   185              }
-   186          } catch (Throwable $e) {
-   187              dd($e->getMessage());
-   188              return Redirect::back()->withInput()
-   189                  ->with('type', 'error')
-   190                  ->with('message', 'New guidline is not added.');
-   191          }
-   192      }
-   193
-   194      /**
-   195       * get guidline edit page admin panel
-   196       * @param int $id
-   197       * @return Illuminate\View\View
-   198       */
-   199      public function getEditGuideline($id)
-   200      {
-   201
-   202          try {
-   203              $officeId   = Auth::user()->office_id;
-   204              $addAccess  = UserAccessControlModel::getAccessAddByModuleAndUserMapId(32, Auth::User()->id);
-   205              $editAccess = UserAccessControlModel::getAccessUpdateByModuleAndUserMapId(32, Auth::User()->id);
-   206              $guidelineData = Guideline::find($id);
-   207
-   208              if ($guidelineData->office_id == $officeId && $editAccess) {
-   209                  $languages = Language::getActiveLanguages();
-   210                  $guidelines   = Guideline::getGuidelineDetailsWithLanguages($id);
-   211                  //echo Configuration::get_last_query(); exit();
-   212
-   213                  return view('guideline.admin.edit')
-   214                      ->with('guidelines', $guidelines)
-   215                      ->with('guidelineData', $guidelineData)
-   216                      ->with('abs_site_url', $this->abs_site_url)
-   217                      ->with('rel_site_url', $this->rel_site_url)
-   218                      ->with('site_name', $this->site_name)
-   219                      ->with('languages', $languages)
-   220                      ->with('addAccess', $addAccess);
-   221              } else {
-   222                  return view('error')
-   223                      ->with('abs_site_url', $this->abs_site_url)
-   224                      ->with('rel_site_url', $this->guideline_e_url)
-   225                      ->with('site_name', $this->guidelinee);
-   226              }
-   227          } catch (Throwable $e) {
-   228              dd($e->getMessage());
-   229              return view('error')
-   230                  ->with('abs_site_url', $this->abs_site_url)
-   231                  ->with('rel_site_url', $this->rel_site_url)
-   232                  ->with('site_name', $this->site_name);
-   233          }
-   234      }
-   235
-   236      /**
-   237       * post guideline edit page admin panel
-   238       * @param void
-   239       * @return Illuminate\View\View
-   240       */
-   241      public function editGuideline(Request $request)
-   242      {
-   243          $guidelineId = $request->get('id');
-   244          Session::forget('class');
-   245          Session::forget('message');
-   246          Session::forget('attachment-error');
-   247          $languages  = Language::getActiveLanguages();
-   248          $guidelines    = Guideline::getGuidelineDetailsWithLanguages($guidelineId);
-   249          $officeId   = Auth::user()->office_id;
-   250          $addAccess  = UserAccessControlModel::getAccessAddByModuleAndUserMapId(32, Auth::User()->id);
-   251          $guidelineData = Guideline::find($guidelineId);
-   252
-   253          try {
-   254              $rules = ['guideline_url' => 'required'];
-   255              $rules['published_date'] = 'required';
-   256              $rules['attachment'] = 'mimes:jpg,jpeg,pdf,zip,rar';
-   257              foreach ($languages as $language) {
-   258                  $rules['guideline_heading_' . $language->id]     = 'required';
-   259                  $rules['guideline_description_' . $language->id] = 'required';
-   260              }
-   261              $validator = Validator::make($request->all(), $rules);
-   262
-   263              if ($validator->fails()) {
-   264                  return Redirect::back()->withInput()->withErrors($validator);
-   265              } else {
-   266                  $guidelineUrl   = trim(preg_replace('/[^A-Za-z0-9\-]/', '-', strtolower(trim($request->get('guideline_url')))), '-');
-   267                  $guidelineExists = Guideline::checkExist($guidelineUrl, $officeId);
-   268
-   269                  if ($guidelineExists && $guidelineExists != $guidelineId) {
-   270                      $message = 'Guideline with url <b>' . $guidelineUrl . '</b> is already exist';
-   271                      return Redirect::back()->withInput()
-   272                          ->with('type', 'error')
-   273                          ->with('message', $message);
-   274                  } else {
-   275                      $imageFile        = $request->file('attachment');
-   276                      $destinationPath  = public_path('uploads/guideline') . DIRECTORY_SEPARATOR;
-   277                      $rEFileTypes      = "/^\.(zip|jpg|jpeg|pdf|rar){1}$/i";
-   278                      $maximum_filesize = 100 * 1024 * 1024;
-   279
-   280                      if ($imageFile) {
-   281                          $filename       = $imageFile->getClientOriginalName();
-   282                          $extension      = strrchr($filename, '.');
-   283                          $size           = $imageFile->getSize();
-   284                          $new_image_name = "guideline" . "_" . time() . "_" . $officeId . "_" . Auth::user()->id;
-   285
-   286                          if ($size <= $maximum_filesize && preg_match($rEFileTypes, $extension)) {
-   287                              $attachment = $imageFile->move($destinationPath, $new_image_name . $extension);
-   288                          } else if (preg_match($rEFileTypes, $extension) == false) {
-   289                              Session::flash('attachment-error', 'Warning : Invalid Image File!');
-   290                          } else if ($size > $maximum_filesize) {
-   291                              Session::flash('attachment-error', "  Warning : The attachment is not uploaded. It shouldn't be more than 1MB!");
-   292                          }
-   293                      } else {
-   294                          $attachment_deleted = $request->get('attachment_deleted');
-   295                      }
-   296
-   297                      $logo = isset($attachment) ? $new_image_name . $extension : null;
-   298
-   299                      $objectGuideline                          = Guideline::find($guidelineId);
-   300                      $objectGuideline->guideline_url              = $guidelineUrl;
-   301                      $objectGuideline->guideline_meta_tags        = $request->get('guideline_meta_tags');
-   302                      $objectGuideline->guideline_meta_description = $request->get('guideline_meta_description');
-   303                      $objectGuideline->published_date          = trim($request->get('published_date'));
-   304                      $objectGuideline->is_active               = $request->get('is_active');
-   305                      if ($logo) {
-   306                          if (file_exists("uploads/guideline/" . $objectGuideline->guideline_attachment) && $objectGuideline->guideline_attachment != '') {
-   307                              unlink(public_path('uploads/guideline') . DIRECTORY_SEPARATOR . $objectGuideline->guideline_attachment);
-   308                          }
-   309                          $objectGuideline->guideline_attachment = $logo;
-   310                      } else if (isset($attachment_deleted) && $attachment_deleted == '1') {
-   311                          if (file_exists("uploads/guideline/" . $objectGuideline->guideline_attachment) && $objectGuideline->guideline_attachment != '') {
-   312                              unlink(public_path('uploads/guideline') . DIRECTORY_SEPARATOR . $objectGuideline->guideline_attachment);
-   313                          }
-   314
-   315                          $objectGuideline->guideline_attachment = null;
-   316                      }
-   317
-   318                      $objectGuideline->updated_by = Auth::user()->id;
-   319                      $objectGuideline->save();
-   320
-   321                      if ($objectGuideline->id) {
-   322                          $insertArray = array();
-   323                          foreach ($languages as $language) {
-   324                              $detailId = $request->get('detail_id_' . $language->id);
-   325
-   326                              $objectGuidelineDetail = GuidelineDetail::find($detailId);
-   327                              if ($objectGuidelineDetail) {
-   328                                  $objectGuidelineDetail->guideline_heading           = trim($request->get('guideline_heading_' . $language->id));
-   329                                  $objectGuidelineDetail->guideline_description       = trim($request->get('guideline_description_' . $language->id));
-   330                                  $objectGuidelineDetail->guideline_page_title        = trim($request->get('guideline_page_title_' . $language->id));
-   331                                  $objectGuidelineDetail->save();
-   332                                  continue;
-   333                              } else {
-   334                                  $insertArray[] = [
-   335                                      'guideline_id'                => $objectGuideline->id,
-   336                                      'language_id'              => $language->id,
-   337                                      'guideline_heading'           => trim($request->get('guideline_heading_' . $language->id)),
-   338                                      'guideline_description'       => trim($request->get('guideline_description_' . $language->id)),
-   339                                      'guideline_page_title'        => trim($request->get('guideline_page_title_' . $language->id)),
-   340                                      'created_at'               => date("Y-m-d H:i:s"),
-   341                                      'updated_at'               => date("Y-m-d H:i:s"),
-   342                                  ];
-   343                              }
-   344                          }
-   345
-   346                          if (count($insertArray) > 0) {
-   347                              DB::table('guideline_detail')->insert($insertArray);
-   348                          }
-   349                      }
-   350                      return Redirect::route('admin.guidelines')
-   351                          ->with('type', 'success')
-   352                          ->with('message', 'Guideline is successfully updated.');
-   353                  }
-   354              }
-   355          } catch (Throwable $e) {
-   356              dd($e->getMessage());
-   357              return Redirect::back()->withInput()
-   358                  ->with('type', 'error')
-   359                  ->with('message', 'Guideline is not updated.');
-   360          }
-   361      }
-   362
-   363      /*
-   364       * guideline delete action admin panel
-   365       * @return JSON
-   366       */
-   367      public function deleteGuideline(Request $request)
-   368      {
-   369          $itemId                 = $request->get('id');
-   370          $objectGuideline             = Guideline::find($itemId);
-   371          $objectGuideline->is_active  = '0';
-   372          $objectGuideline->is_deleted = '1';
-   373          $objectGuideline->save();
-   374
-   375          if ($objectGuideline->id) {
-   376              $data['type']    = "success";
-   377              $data['message'] = "Guideline deleted Successfully.";
-   378              exit(json_encode($data));
-   379          } else {
-   380              $array['type']    = "error";
-
-===== GUIDELINE VIEW PERMISSION CONDITIONS =====
-resources/views/guideline/admin/list.blade.php:23:                        @if ($addAccess)
-resources/views/guideline/admin/list.blade.php:49:                                                @if ($publishAccess)
-resources/views/guideline/admin/list.blade.php:53:                                                @if ($deleteAccess || $editAccess)
-resources/views/guideline/admin/list.blade.php:67:                                                    @if ($publishAccess)
-resources/views/guideline/admin/list.blade.php:70:                                                                <a href="javascript:void(0)" class="change-status"
-resources/views/guideline/admin/list.blade.php:74:                                                                <a href="javascript:void(0)" class="change-status"
-resources/views/guideline/admin/list.blade.php:83:                                                    @if ($deleteAccess || $editAccess)
-resources/views/guideline/admin/list.blade.php:85:                                                            @if ($editAccess)
-resources/views/guideline/admin/list.blade.php:90:                                                            @if ($deleteAccess)
-resources/views/guideline/admin/list.blade.php:121:        $(document).on('click', '.change-status', function() {
-resources/views/guideline/admin/list.blade.php:125:                url: "{{ $abs_site_url }}admin/guideline/change-status",
-resources/views/guideline/admin/list.blade.php:161:                    url: "{{ $abs_site_url }}admin/guideline/delete",
-resources/views/guideline/admin/edit.blade.php:23:                            @if($addAccess)
-
-===== ROLE RESTRICTION MIDDLEWARE =====
-app/Http/Middleware/RestrictAdminRoles.php-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php-8-use Illuminate\Support\Facades\DB;
-app/Http/Middleware/RestrictAdminRoles.php-9-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php-10-
-app/Http/Middleware/RestrictAdminRoles.php:11:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php-12-{
-app/Http/Middleware/RestrictAdminRoles.php-13-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php-14-    {
-app/Http/Middleware/RestrictAdminRoles.php-15-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php-16-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php-17-        }
-app/Http/Middleware/RestrictAdminRoles.php-18-
-app/Http/Middleware/RestrictAdminRoles.php-19-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php-20-
-app/Http/Middleware/RestrictAdminRoles.php-21-        // Employee accounts must use the separate Employee Portal, never Admin routes.
-app/Http/Middleware/RestrictAdminRoles.php-22-        abort_if(
-app/Http/Middleware/RestrictAdminRoles.php-23-            $roleId === 19,
-app/Http/Middleware/RestrictAdminRoles.php-24-            403,
-app/Http/Middleware/RestrictAdminRoles.php-25-            'Employee accounts cannot access the Admin Portal.'
-app/Http/Middleware/RestrictAdminRoles.php-26-        );
-app/Http/Middleware/RestrictAdminRoles.php-27-
-app/Http/Middleware/RestrictAdminRoles.php-28-        // Legacy ACL, User Type and Module administration is Super Admin only.
-app/Http/Middleware/RestrictAdminRoles.php-29-        $adminPath = trim($request->path(), '/');
-app/Http/Middleware/RestrictAdminRoles.php-30-        $superAdminOnlyPaths = [
-app/Http/Middleware/RestrictAdminRoles.php-31-            'admin/access-control',
-app/Http/Middleware/RestrictAdminRoles.php-32-            'admin/access-control-user',
-app/Http/Middleware/RestrictAdminRoles.php-33-            'admin/acess-control',
-app/Http/Middleware/RestrictAdminRoles.php-34-            'admin/acess-control-user',
-app/Http/Middleware/RestrictAdminRoles.php-35-            'admin/usertypes',
-app/Http/Middleware/RestrictAdminRoles.php-36-            'admin/usertype',
-app/Http/Middleware/RestrictAdminRoles.php-37-            'admin/module',
-app/Http/Middleware/RestrictAdminRoles.php-38-        ];
-app/Http/Middleware/RestrictAdminRoles.php-39-
-app/Http/Middleware/RestrictAdminRoles.php-40-        foreach ($superAdminOnlyPaths as $restrictedPath) {
-app/Http/Middleware/RestrictAdminRoles.php-41-            if (
-app/Http/Middleware/RestrictAdminRoles.php-42-                $adminPath === $restrictedPath ||
-app/Http/Middleware/RestrictAdminRoles.php-43-                str_starts_with($adminPath, $restrictedPath . '/')
-app/Http/Middleware/RestrictAdminRoles.php-44-            ) {
-app/Http/Middleware/RestrictAdminRoles.php-45-                abort_unless(
-app/Http/Middleware/RestrictAdminRoles.php-46-                    $roleId === 2,
-app/Http/Middleware/RestrictAdminRoles.php-47-                    403,
-app/Http/Middleware/RestrictAdminRoles.php-48-                    'You are not authorized to manage legacy access controls.'
-app/Http/Middleware/RestrictAdminRoles.php-49-                );
-app/Http/Middleware/RestrictAdminRoles.php-50-            }
-app/Http/Middleware/RestrictAdminRoles.php-51-        }
-app/Http/Middleware/RestrictAdminRoles.php-52-
-app/Http/Middleware/RestrictAdminRoles.php-53-        // Dedicated Contact Directory Admin: allow Directory routes only.
-app/Http/Middleware/RestrictAdminRoles.php-54-        if ($roleId === 18) {
-app/Http/Middleware/RestrictAdminRoles.php-55-            $user = Auth::user();
-app/Http/Middleware/RestrictAdminRoles.php-56-
-app/Http/Middleware/RestrictAdminRoles.php-57-            abort_unless(
-app/Http/Middleware/RestrictAdminRoles.php-58-                (string) $user->is_active === '1' && $user->deleted_at === null,
-app/Http/Middleware/RestrictAdminRoles.php-59-                403,
-app/Http/Middleware/RestrictAdminRoles.php-60-                'This account is inactive.'
-app/Http/Middleware/RestrictAdminRoles.php-61-            );
+grep -n -i -B 5 -A 12 -E 'utility|sitemap|contact|footer-app|header.*menu' public/assets/css_2021/website-theme.css
+264-    font-size: 12px;
+265-    white-space: nowrap;
+266-}.top-header .header-control-dropdown {
+267-
+268-    position: relative;
+269:}.top-header .header-control-dropdown .dropdown-menu {
+270-
+271-    min-width: 90px;
+272-    padding: 4px;
+273-    z-index: 2100;
+274-}.top-header .header-control-dropdown .dropdown-item {
+275-
+276-    padding: 5px 10px;
+277-    color: #142D4E;
+278-}.top-header .header-control-dropdown .dropdown-item.active {
+279-
+280-    background: #e8f1f8;
+281-    color: #142D4E;
 --
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-20-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-27-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-36-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-40-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-51-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-52-            // OfficeController enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-57-            // These modules are not granted to Role 12 in group_access_list.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-58-            $restrictedRoutePrefixes = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-59-                'admin.users',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-60-                'admin.user.',
+294-    color: #142D4E;
+295-    font-size: 12px;
+296-}.top-header .divider-list ul li {
+297-
+298-    border-right-color: rgba(20, 45, 78, .25);
+299:}.top-header .header-sitemap-link a {
+300-
+301-    display: inline-flex;
+302-    align-items: center;
+303-    justify-content: center;
+304-    width: 28px;
+305-    height: 28px;
+306-    color: #142D4E;
+307-    border-radius: 4px;
+308-    text-decoration: none;
+309:}.top-header .header-sitemap-link a:hover,
+310:.top-header .header-sitemap-link a:focus {
+311-
+312-    background: #e8f1f8;
+313-    color: #1769AA;
+314-}
+315-
+316-@media (max-width: 991.98px) {.top-header .header-controls > ul,
+317-.top-header .header-controls ul {
+318-
+319-        justify-content: center;
+320-    }.top-header .header-date-time {
+321-
+322-        white-space: normal;
 --
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-20-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-27-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-36-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-40-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-51-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-52-            // OfficeController enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-57-            // These modules are not granted to Role 12 in group_access_list.
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-58-            $restrictedRoutePrefixes = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-59-                'admin.users',
-app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-60-                'admin.user.',
+351-
+352-    background: transparent;
+353-    color: #1769AA;
+354-    outline: 1px solid rgba(23, 105, 170, .35);
+355-    outline-offset: 1px;
+356:}.top-header .header-settings-menu {
+357-
+358-    min-width: 205px;
+359-    padding: 10px;
+360-    border: 1px solid rgba(20, 45, 78, .12);
+361-    box-shadow: 0 5px 18px rgba(20, 45, 78, .12);
+362:}.top-header .header-settings-menu label {
+363-
+364-    display: block;
+365-    margin: 3px 0 4px;
+366-    color: #142D4E;
+367-    font-size: 11px;
+368-    font-weight: 700;
+369:}.top-header .header-settings-menu select {
+370-
+371-    width: 100%;
+372-    margin-bottom: 9px;
+373-    font-size: 12px;
+374:}.top-header .header-settings-menu select:last-child {
+375-
+376-    margin-bottom: 0;
+377-}.top-header .header-date-time {
+378-
+379-    margin-left: 3px;
+380-    font-size: 11px;
+381:}.top-header .header-sitemap-link a {
+382-
+383-    display: inline;
+384-    width: auto;
+385-    height: auto;
+386-    padding: 0;
+387-    background: transparent;
+388-    font-size: 12px;
+389-    text-decoration: none;
+390:}.top-header .header-sitemap-link a:hover,
+391:.top-header .header-sitemap-link a:focus {
+392-
+393-    background: transparent;
+394-    color: #1769AA;
+395-    text-decoration: underline;
+396-}.top-header .divider-list ul li {
+397-
+398-    margin-left: 3px;
+399-    padding-right: 7px;
+400:}/* Final header and footer menu interaction refinement */
+401-.top-header .top-inline-items ul li,
+402-.top-header .top-inline-items i,
+403-.top-header .top-inline-items svg {
+404-
+405-    color: #142D4E;
+406-    fill: currentColor;
+407-}.top-header .divider-list ul li a,
+408-.top-header .top-inline-items .divider-list ul li a {
+409-
+410-    transition: color .18s ease;
+411-}.top-header .divider-list ul li a:hover,
+412-.top-header .top-inline-items .divider-list ul li a:hover {
+413-
+414-    color: #1769AA;
+415-    background: transparent;
+416-    text-decoration: none;
+417-    opacity: 1;
+418:}.top-header .header-sitemap-link a:hover,
+419:.top-header .header-sitemap-link a:focus-visible,
+420-.top-header .header-icon-control:hover,
+421-.top-header .header-icon-control:focus-visible {
+422-
+423-    background: transparent;
+424-    color: #1769AA;
+425-    outline: none;
+426-    box-shadow: none;
+427-}.top-header .header-icon-control:focus-visible,
+428:.top-header .header-sitemap-link a:focus-visible {
+429-
+430-    outline: 1px solid rgba(23, 105, 170, .45);
+431-    outline-offset: 2px;
+432-}/* Consistent text-link appearance across header and footer */
+433-.top-header .divider-list ul li a,
+434:.top-header .header-sitemap-link a {
+435-
+436-    color: #1769AA;
+437-    text-decoration: none !important;
+438-    background: transparent !important;
+439-    box-shadow: none !important;
+440-}.top-header .divider-list ul li a:hover,
+441:.top-header .header-sitemap-link a:hover {
+442-
+443-    color: #142D4E;
+444-    text-decoration: none !important;
+445-    background: transparent !important;
+446-    opacity: 1;
+447-}/* Header and footer: text hover colour only */
+448-.top-header .divider-list a,
+449:.top-header .header-sitemap-link a {
+450-
+451-    text-decoration: none !important;
+452-    background: transparent !important;
+453-    box-shadow: none !important;
+454-    transform: none !important;
+455-    transition: color .15s ease !important;
+456-}.top-header .divider-list a:hover,
+457:.top-header .header-sitemap-link a:hover {
+458-
+459-    color: #142D4E !important;
+460-    text-decoration: none !important;
+461-    background: transparent !important;
+462-    box-shadow: none !important;
+463-    transform: none !important;
+464-    opacity: 1 !important;
+465-}.top-header .divider-list a::before,
+466-.top-header .divider-list a::after,
+467:.top-header .header-sitemap-link a::before,
+468:.top-header .header-sitemap-link a::after {
+469-
+470-    content: none !important;
+471-    display: none !important;
+472-}.top-header .header-icon-control:hover,
+473-.top-header .header-icon-control:focus {
+474-
+475-    background: transparent !important;
+476-    box-shadow: none !important;
+477-    transform: none !important;
+478-}/* Final high-specificity link colour override */
+479-.top-header .top-inline-items .divider-list ul li a,
+480-.top-header .top-inline-items .divider-list ul li a:link,
 --
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-20-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-27-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-36-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-40-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-51-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-52-            // OfficeController enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-57-            // These modules are not granted to Role 12 in group_access_list.
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-58-            $restrictedRoutePrefixes = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-59-                'admin.users',
-app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-60-                'admin.user.',
+537-        overflow: visible;
+538-    }.nav-wrap .navbar-nav .dropdown-menu {
+539-
+540-        z-index: 2050;
+541-    }
+542:}/* Modern Contact page styling - intentionally scoped to this page only */
+543:.dor-contact-page {
+544-
+545-    padding-top: 28px;
+546-    padding-bottom: 36px;
+547:}.dor-contact-page > .container > .row {
+548-
+549-    display: flex;
+550-    flex-wrap: wrap;
+551-    align-items: stretch;
+552:}.dor-contact-page > .container > .row > [class*="col-"] {
+553-
+554-    display: flex;
+555-    float: none;
+556-    min-width: 0;
+557:}.dor-contact-page .contact-detail,
+558:.dor-contact-page .maps {
+559-
+560-    width: 100%;
+561-    height: 100%;
+562-    padding: 24px !important;
+563-    background: #fff !important;
+564-    border: 1px solid #e5eaf0;
+565-    border-radius: 12px;
+566-    box-shadow: 0 5px 22px rgba(20, 45, 78, .07);
+567:}.dor-contact-page .block-title {
+568-
+569-    margin-bottom: 18px;
+570:}.dor-contact-page .block-title h2 {
+571-
+572-    margin: 0 0 12px;
+573-    color: #142D4E;
+574-    font-size: 19px;
+575-    font-weight: 700;
+576-    line-height: 1.45;
+577:}.dor-contact-page .block-title .divider {
+578-
+579-    width: 48px;
+580-    height: 3px;
+581-    margin: 0;
+582-    border: 0;
+583-    border-radius: 3px;
+584-    background: #1769AA;
+585:}.dor-contact-page .address-box ul {
+586-
+587-    margin: 0;
+588-    padding: 0;
+589-    list-style: none;
+590:}.dor-contact-page .address-box ul li {
+591-
+592-    position: relative;
+593-    padding: 0 0 7px 32px;
+594-    margin: 0 0 7px;
+595-    border-bottom: 1px solid #edf0f4;
+596-    color: #344255;
+597-    line-height: 1.5;
+598-    overflow-wrap: anywhere;
+599:}.dor-contact-page .address-box ul li:last-child {
+600-
+601-    margin-bottom: 0;
+602:}.dor-contact-page .address-box .icon-container {
+603-
+604-    position: absolute;
+605-    top: 2px;
+606-    left: 0;
+607-    width: 22px;
+608-    color: #1769AA;
+609-    text-align: center;
+610:}.dor-contact-page .address-box ul li p {
+611-
+612-    margin: 0 0 4px;
+613:}.dor-contact-page .address-box a,
+614:.dor-contact-page .social-shares a {
+615-
+616-    color: #1769AA;
+617-    text-decoration: none;
+618-    overflow-wrap: anywhere;
+619:}.dor-contact-page .address-box a:hover,
+620:.dor-contact-page .social-shares a:hover {
+621-
+622-    color: #142D4E;
+623-    text-decoration: underline;
+624:}.dor-contact-page .social-shares > div {
+625-
+626-    margin: 0 0 10px;
+627:}.dor-contact-page .social-shares a {
+628-
+629-    display: inline-flex;
+630-    align-items: center;
+631-    gap: 8px;
+632-    font-weight: 600;
+633-}
+634:.dor-contact-page .social-shares .fa-facebook {
+635-    color: #1877F2;
+636-}
+637:.dor-contact-page .social-shares .fa-instagram {
+638-    background: linear-gradient(45deg, #FEDA75, #FA7E1E, #D62976, #962FBF, #4F5BD5);
+639-    background-clip: text;
+640-    -webkit-background-clip: text;
+641-    color: transparent;
+642-    -webkit-text-fill-color: transparent;
+643:}.dor-contact-page form > .row {
+644-
+645-    display: block;
+646-    margin-right: 0;
+647-    margin-left: 0;
+648:}.dor-contact-page form .form-group {
+649-
+650-    margin: 0 0 14px;
+651:}.dor-contact-page form .form-group p {
+652-
+653-    margin: 0 0 12px;
+654:}.dor-contact-page form .form-control {
+655-
+656-    width: 100%;
+657-    height: 45px;
+658-    padding: 10px 13px;
+659-    color: #263746;
+660-    background: #fff;
+661-    border: 1px solid #d8e0e9;
+662-    border-radius: 7px;
+663-    box-shadow: none;
+664-    font-size: 14px;
+665-    transition: border-color .18s ease, box-shadow .18s ease;
+666:}.dor-contact-page form textarea.form-control {
+667-
+668-    min-height: 125px;
+669-    height: auto;
+670-    resize: vertical;
+671:}.dor-contact-page form .form-control:focus {
+672-
+673-    border-color: #1769AA;
+674-    outline: 0;
+675-    box-shadow: 0 0 0 3px rgba(23, 105, 170, .12);
+676:}.dor-contact-page form .form-control::placeholder {
+677-
+678-    color: #8793a2;
+679-    opacity: 1;
+680:}.dor-contact-page #captcha-image {
+681-
+682-    margin: 8px 0 10px;
+683:}.dor-contact-page #captcha-image img {
+684-
+685-    max-width: 100%;
+686-    height: auto;
+687-    border: 1px solid #e5eaf0;
+688-    border-radius: 5px;
+689:}.dor-contact-page #reload-captcha {
+690-
+691-    color: #1769AA;
+692-    font-weight: 600;
+693-    text-decoration: none;
+694:}.dor-contact-page #reload-captcha:hover {
+695-
+696-    color: #142D4E;
+697-    text-decoration: underline;
+698:}.dor-contact-page .submit-btn {
+699-
+700-    min-height: 46px;
+701-    padding: 11px 18px;
+702-    color: #fff;
+703-    background: #142D4E;
+704-    border: 1px solid #142D4E;
+705-    border-radius: 7px;
+706-    font-weight: 700;
+707-    cursor: pointer;
+708-    transition: background .18s ease, border-color .18s ease;
+709:}.dor-contact-page .submit-btn:hover,
+710:.dor-contact-page .submit-btn:focus {
+711-
+712-    color: #fff;
+713-    background: #1769AA;
+714-    border-color: #1769AA;
+715:}.dor-contact-page .alert {
+716-
+717-    border-radius: 7px;
+718-    overflow-wrap: anywhere;
+719:}.dor-contact-page #gmap_canvas {
+720-
+721-    border-radius: 8px;
+722-    background: #f3f6f9;
+723-}
+724-
+725:@media (min-width: 992px) {.dor-contact-page > .container > .row > [class*="col-lg-"] {
+726-
+727-        flex: 1 1 0;
+728-        width: 33.333333%;
+729-    }
+730-}
+731-
+732:@media (max-width: 991.98px) {.dor-contact-page > .container > .row > [class*="col-"] {
+733-
+734-        margin-bottom: 16px;
+735:    }.dor-contact-page > .container > .row > [class*="col-"]:last-child {
+736-
+737-        margin-bottom: 0;
+738-    }
+739-}
+740-
+741:@media (max-width: 575.98px) {.dor-contact-page {
+742-
+743-        padding-top: 18px;
+744-        padding-bottom: 24px;
+745:    }.dor-contact-page .contact-detail,
+746:.dor-contact-page .maps {
+747-
+748-        padding: 18px !important;
+749-        border-radius: 10px;
+750:    }.dor-contact-page .block-title h2 {
+751-
+752-        font-size: 18px;
+753-    }
+754-}/* Direct header language selector */
+755-.top-header .header-language-switch {
+756-
+757-    position: relative;
+758-}.top-header .header-language-switch select {
+759-
+760-    width: auto;
+761-    min-width: 62px;
+762-    height: 27px;
 --
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-9-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-11-{
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-17-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-19-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-20-        // Super Admin, Project Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-24-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-27-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-36-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-40-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-45-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-51-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-52-            // OfficeController separately enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-56-        }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-57-
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-58-        abort(403, 'You are not authorized to access this administrative section.');
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-59-    }
-app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-60-}
+911-    line-height: 17px;
+912-}.logo-title span {
+913-
+914-    font-size: 15px;
+915-    line-height: 21px;
+916:}/* DoR header utility row alignment */
+917:.top-header .header-utility-row {
+918-
+919-    width: 100%;
+920:}.top-header .header-utility-row > ul {
+921-
+922-    display: flex;
+923-    justify-content: flex-end;
+924-    align-items: center;
+925-    flex-wrap: nowrap;
+926-    gap: 0;
+927-    margin: 0;
+928-    padding: 0;
+929-    list-style: none;
+930:}.top-header .header-utility-row > ul > li {
+931-
+932-    margin: 0;
+933-    padding: 0 7px;
+934-    white-space: nowrap;
+935:}.top-header .header-admin-dropdown .dropdown-menu {
+936-
+937-    min-width: 145px;
+938-    padding: 4px 0;
+939-    border: 1px solid rgba(20, 45, 78, .12);
+940-    border-radius: 4px;
+941-    box-shadow: 0 4px 12px rgba(20, 45, 78, .12);
+942-}.top-header .header-admin-dropdown .dropdown-item {
+943-
+944-    padding: 7px 12px;
+945-    color: #1769AA;
+946-    font-size: 12px;
+947-}.top-header .header-admin-dropdown .dropdown-item:hover,
 --
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-20-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-27-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-36-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-40-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-51-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-52-            // OfficeController enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-57-            // These modules are not granted to Role 12 in group_access_list.
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-58-            $restrictedRoutePrefixes = [
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-59-                'admin.users',
-app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-60-                'admin.user.',
+949-
+950-    background: #F0F4F8;
+951-    color: #142D4E;
+952-}
+953-
+954:@media (max-width: 991.98px) {.top-header .header-utility-row {
+955-
+956-        display: flex;
+957-        justify-content: flex-end;
+958-        text-align: right;
+959:    }.top-header .header-utility-row > ul {
+960-
+961-        justify-content: flex-end;
+962-        width: 100%;
+963-    }
+964-}
+965-.top-header .header-admin-dropdown .dropdown-item {
+966-
+967-    font-size: 11px !important;
+968-}.top-header .header-icon-control i {
+969-
+970-    font-size: 16px;
+971-}.logo-title strong {
 --
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-20-        // Super Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-21-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-25-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-26-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-27-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-28-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-29-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-30-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-31-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-32-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-33-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-34-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-35-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-36-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-37-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-38-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-39-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-40-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-41-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-46-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-49-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-50-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-51-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-52-            // OfficeController enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-57-            // These modules are not granted to Role 12 in group_access_list.
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-58-            $restrictedRoutePrefixes = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-59-                'admin.users',
-app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-60-                'admin.user.',
+980-
+981-    font-size: 13px;
+982-    line-height: 18px;
+983-}
+984-
+985:@media (max-width: 991.98px) {.top-header .header-utility-row > ul > li {
+986-
+987-        padding-left: 5px;
+988-        padding-right: 5px;
+989:    }.top-header .header-utility-row > ul > li > a {
+990-
+991-        font-size: 10px !important;
+992-    }.logo-title strong {
+993-
+994-        font-size: 15px;
+995-    }.logo-title small {
+996-
+997-        font-size: 10px;
+998-    }.logo-title span {
+999-
+1000-        font-size: 12px;
+1001-    }
 --
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-5-use Closure;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-6-use Illuminate\Http\Request;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-7-use Illuminate\Support\Facades\Auth;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-8-use Symfony\Component\HttpFoundation\Response;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-9-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512:10:class RestrictAdminRoles
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-11-{
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-12-    public function handle(Request $request, Closure $next): Response
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-13-    {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-14-        if (!Auth::check()) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-15-            return redirect()->route('admin.login');
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-16-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-17-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-18-        $roleId = (int) Auth::user()->user_type_id;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-19-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-20-        // Restore Office Admin's previous authenticated admin route access.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-21-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-22-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-23-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-24-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-25-        // Super Admin, Project Admin and other existing roles retain their current rules.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-26-        if (!in_array($roleId, [12, 13], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-27-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-28-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-29-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-30-        $route = $request->route();
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-31-        $routeName = $route ? $route->getName() : null;
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-32-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-33-        $commonAllowed = [
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-34-            'dashboard',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-35-            'admin.logout',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-36-            'admin.change.password',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-37-            'admin.change.password.post',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-38-            'admin.circulars',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-39-            'admin.circular.view',
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-40-        ];
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-41-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-42-        if (in_array($routeName, $commonAllowed, true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-43-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-44-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-45-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-46-        // Permit the unnamed /admin landing route as well.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-47-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-48-            return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-49-        }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-50-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-51-        if ($roleId === 12) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-52-            // Office Admin may manage Circular Admin accounts through dedicated routes.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-53-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-54-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-55-            }
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-56-
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-57-            // OfficeController separately enforces ownership of the Office Profile.
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-58-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-59-                return $next($request);
-app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-60-            }
+1026-    content: "";
+1027-}
+1028-.top-header .header-calendar-toggle i {
+1029-    font-size: 9px;
+1030-}
+1031:.top-header .header-calendar-menu {
+1032-    position: absolute;
+1033-    top: calc(100% + 4px);
+1034-    right: 0;
+1035-    z-index: 2200;
+1036-    width: 150px;
+1037-    padding: 7px;
+1038-    border: 1px solid #7E9DC4;
+1039-    border-radius: 7px;
+1040-    background: #E4DCDC;
+1041-    box-shadow: 0 5px 16px rgba(20,45,78,.20);
+1042-}
+1043-.top-header .header-calendar-options {
+--
+1083-.top-header .header-calendar-open:focus-visible {
+1084-    color: #1769AA;
+1085-    text-decoration: underline;
+1086-}
+1087-@media (max-width: 575.98px) {
+1088:    .top-header .header-calendar-menu {
+1089-        right: 0;
+1090-    }
+1091-}
+1092-
+1093-/* Compact DoR calendar tooltips */
+1094-.top-header [data-tooltip] {
+1095-    position: relative;
+1096-}
+1097-.top-header [data-tooltip]:hover::after,
+1098-.top-header [data-tooltip]:focus-visible::after {
+1099-    content: attr(data-tooltip);
+1100-    position: absolute;
+--
+1115-
+1116-@media (max-width: 575.98px) {
+1117-    .top-header .header-date-time {
+1118-        white-space: nowrap !important;
+1119-    }
+1120:    .top-header .header-calendar-menu {
+1121-        right: 0;
+1122-    }
+1123-}
+1124-
+1125-/* Other-office information frames: same frame dimensions, subtle visual distinction */
+1126-.office-info-frame {
+1127-
+1128-    width: 100%;
+1129-    height: 291px;
+1130-    max-height: 291px;
+1131-    box-sizing: border-box;
+1132-    padding: 10px 12px !important;
+--
+1144-
+1145-    margin-bottom: 6px !important;
+1146-}.office-info-frame .block-list > *:last-child {
+1147-
+1148-    margin-bottom: 0 !important;
+1149:}/* Other Office: fixed-height contact officers frame *//* Other Office: officer-count based frame height *//* Other Office: consistent officer photo and comfortable spacing *//* Other Office: prevent officer text overlap *//* Automatic image display: preserve original aspect ratios */
+1150-
+1151-/* Main Office and Other Office banners */
+1152-.slider-img-holder {
+1153-
+1154-    display: flex;
+1155-    align-items: center;
+1156-    justify-content: center;
+1157-    overflow: hidden;
+1158-    background: #f5f6f4;
+1159-}.slider-img-holder img,
+1160-.slider-fig img {
+1161-
+--
+1177-    display: block;
+1178-    width: 100%;
+1179-    height: 100%;
+1180-    object-fit: contain;
+1181-    object-position: center;
+1182:}/* Contact form refinement - preserve existing fields and layout */
+1183:.dor-contact-page .contact-detail form {
+1184-
+1185-    padding: 16px;
+1186-    background: #f8fafc;
+1187-    border: 1px solid #e8edf3;
+1188-    border-radius: 10px;
+1189:}.dor-contact-page .contact-detail form .form-control {
+1190-
+1191-    border-radius: 8px;
+1192-    border-color: #d5dee9;
+1193-    background-color: #fff;
+1194:}.dor-contact-page .contact-detail form .form-control:hover {
+1195-
+1196-    border-color: #aebfd1;
+1197:}.dor-contact-page .contact-detail form .form-control:focus {
+1198-
+1199-    border-color: #1769AA;
+1200-    box-shadow: 0 0 0 3px rgba(23, 105, 170, .12);
+1201:}.dor-contact-page .contact-detail form .submit-btn {
+1202-
+1203-    min-height: 48px;
+1204-    border-radius: 8px;
+1205-    letter-spacing: .2px;
+1206-}
+1207-
+1208:@media (max-width: 575.98px) {.dor-contact-page .contact-detail form {
+1209-
+1210-        padding: 12px;
+1211-    }
+1212-}/* Quick Message Panel - Compact Modern Design */
+1213:.dor-contact-page .quick-message-panel {
+1214-
+1215-    padding: 18px !important;
+1216:}.dor-contact-page .quick-message-panel .block-title {
+1217-
+1218-    margin-bottom: 12px;
+1219:}.dor-contact-page .quick-message-panel > p {
+1220-
+1221-    margin: 0 0 10px;
+1222-    color: #657386;
+1223-    font-size: 12.5px;
+1224-    line-height: 1.5;
+1225:}.dor-contact-page .quick-message-panel form .form-group {
+1226-
+1227-    margin-bottom: 8px;
+1228:}.dor-contact-page .quick-message-panel form .form-group p {
+1229-
+1230-    margin: 0 0 8px;
+1231:}.dor-contact-page .quick-message-panel form .form-control {
+1232-
+1233-    height: 38px;
+1234-    padding: 7px 10px;
+1235-    border-radius: 6px;
+1236-    font-size: 13px;
+1237:}.dor-contact-page .quick-message-panel form textarea.form-control {
+1238-
+1239-    min-height: 88px;
+1240-    height: 88px;
+1241-    resize: vertical;
+1242:}.dor-contact-page .quick-message-panel .form-check {
+1243-
+1244-    display: flex;
+1245-    align-items: center;
+1246-    gap: 7px;
+1247-    min-height: 22px;
+1248-    margin: 2px 0;
+1249-    padding-left: 0;
+1250:}.dor-contact-page .quick-message-panel .form-check-input {
+1251-
+1252-    position: static;
+1253-    float: none;
+1254-    flex: 0 0 auto;
+1255-    width: 15px;
+1256-    height: 15px;
+1257-    margin: 0;
+1258-    cursor: pointer;
+1259-    accent-color: #1769AA;
+1260:}.dor-contact-page .quick-message-panel .form-check-label {
+1261-
+1262-    margin: 0;
+1263-    color: #344255;
+1264-    font-size: 12.5px;
+1265-    cursor: pointer;
+1266:}.dor-contact-page .quick-message-panel form .form-group:has(.form-check) {
+1267-
+1268-    padding: 7px 10px;
+1269-    margin: 0 0 8px;
+1270-    background: #f3f7fb;
+1271-    border: 1px solid #e3ebf4;
+1272-    border-radius: 6px;
+1273:}.dor-contact-page .quick-message-panel form .form-group > label.d-block {
+1274-
+1275-    margin-bottom: 4px;
+1276-    color: #142D4E;
+1277-    font-size: 12px;
+1278-    font-weight: 700;
+1279:}.dor-contact-page .quick-message-panel #captcha-image {
+1280-
+1281-    margin: 5px 0;
+1282:}.dor-contact-page .quick-message-panel #captcha-image img {
+1283-
+1284-    max-height: 48px;
+1285-    width: auto;
+1286:}.dor-contact-page .quick-message-panel #reload-captcha {
+1287-
+1288-    font-size: 12px;
+1289:}.dor-contact-page .quick-message-panel .submit-btn {
+1290-
+1291-    min-height: 38px;
+1292-    padding: 8px 14px;
+1293-    border-radius: 6px;
+1294-    font-size: 13px;
+1295:}.dor-contact-page .quick-message-panel form .form-control:focus {
+1296-
+1297-    box-shadow: 0 0 0 2px rgba(23, 105, 170, .10);
+1298-}
+1299-
+1300:@media (max-width: 767.98px) {.dor-contact-page .quick-message-panel {
+1301-
+1302-        padding: 16px !important;
+1303-    }
+1304-}/* Admin dropdown: compact text-sized options with language-style colours */
+1305:.top-header .header-admin-dropdown .dropdown-menu {
+1306-
+1307-    min-width: 0 !important;
+1308-    width: max-content;
+1309-    padding: 4px;
+1310:}.top-header .header-admin-dropdown .dropdown-menu > li {
+1311-
+1312-    display: block;
+1313-    width: auto;
+1314-}.top-header .header-admin-dropdown .dropdown-item {
+1315-
+1316-    display: flex;
+1317-    align-items: center;
+1318-    gap: 8px;
+1319-    width: max-content;
+1320-    min-width: 100%;
+1321-    padding: 6px 9px;
+1322-    border-radius: 3px;
+--
+1581-        height: auto !important;
+1582-        min-height: 0 !important;
+1583-        max-height: none !important;
+1584-    }
+1585-}/* Modern responsive External Tools - dynamic grid and collapsed by default */
+1586:.utility-group {
+1587-
+1588-    display: flex;
+1589-    flex-direction: column;
+1590-    align-items: center;
+1591-    gap: 12px;
+1592-    width: 100%;
+1593:}.utility-tools-toggle {
+1594-
+1595-    display: inline-flex;
+1596-    align-items: center;
+1597-    justify-content: center;
+1598-    width: 46px;
+1599-    height: 46px;
+1600-    padding: 0;
+1601-    border: 1px solid #dce6ef;
+1602-    border-radius: 14px;
+1603-    background: #ffffff;
+1604-    color: #1769aa;
+1605-    font-size: 17px;
+1606-    cursor: pointer;
+1607-    box-shadow: 0 3px 12px rgba(20, 45, 78, 0.13);
+1608-    transition: background .2s ease, color .2s ease, box-shadow .2s ease, transform .2s ease;
+1609:}.utility-tools-toggle:hover {
+1610-
+1611-    background: #1769aa;
+1612-    color: #ffffff;
+1613-    box-shadow: 0 6px 16px rgba(20, 45, 78, 0.20);
+1614-    transform: translateY(-2px);
+1615:}.utility-tools-toggle[aria-expanded="true"] i {
+1616-
+1617-    transform: rotate(180deg);
+1618:}.utility-tools-toggle i {
+1619-
+1620-    transition: transform .2s ease;
+1621:}.utility-tools-toggle:focus-visible,
+1622:.utility-tool-card:focus-visible {
+1623-
+1624-    outline: 3px solid rgba(23, 105, 170, 0.35);
+1625-    outline-offset: 3px;
+1626:}.utility-tools-panel {
+1627-
+1628-    width: 100%;
+1629:}.utility-tools-panel[hidden] {
+1630-
+1631-    display: none !important;
+1632:}.utility-tools-grid {
+1633-
+1634-    display: grid !important;
+1635-    grid-template-columns: repeat(6, minmax(0, 1fr));
+1636-    gap: 12px;
+1637-    width: 100%;
+1638-    margin: 0 !important;
+1639-    padding: 4px 0 8px !important;
+1640-    list-style: none;
+1641:}.utility-tools-grid > li {
+1642-
+1643-    display: block !important;
+1644-    position: static !important;
+1645-    inset: auto !important;
+1646-    min-width: 0;
+1647-    margin: 0 !important;
+1648:}.utility-tool-card {
+1649-
+1650-    display: flex;
+1651-    flex-direction: column;
+1652-    align-items: center;
+1653-    justify-content: center;
+1654-    gap: 7px;
+1655-    width: 100%;
+1656-    min-height: 104px;
+1657-    padding: 12px 8px;
+1658-    border: 1px solid #e3eaf1;
+1659-    border-radius: 14px;
+1660-    background: #ffffff;
+1661-    color: #263746;
+1662-    text-align: center;
+1663-    cursor: pointer;
+1664-    box-shadow: 0 3px 10px rgba(20, 45, 78, 0.09);
+1665-    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+1666:}.utility-tool-card:hover {
+1667-
+1668-    transform: translateY(-3px);
+1669-    border-color: #9bbbd8;
+1670-    box-shadow: 0 7px 18px rgba(20, 45, 78, 0.15);
+1671:}.utility-tool-icon {
+1672-
+1673-    display: flex;
+1674-    align-items: center;
+1675-    justify-content: center;
+1676-    width: 38px;
+1677-    height: 38px;
+1678-    flex: 0 0 38px;
+1679-    border-radius: 11px;
+1680-    background: #edf4fa;
+1681-    color: #1769aa;
+1682-    transform: rotate(45deg);
+1683:}.utility-tool-icon > * {
+1684-
+1685-    transform: rotate(-45deg);
+1686:}.utility-tool-icon i {
+1687-
+1688-    font-size: 19px;
+1689:}.utility-tool-label {
+1690-
+1691-    display: block;
+1692-    max-width: 100%;
+1693-    font-size: 12px;
+1694-    font-weight: 600;
+1695-    line-height: 1.35;
+1696-    overflow-wrap: anywhere;
+1697-}
+1698-
+1699:@media (min-width: 768px) and (max-width: 1199.98px) {.utility-tools-grid {
+1700-
+1701-        grid-template-columns: repeat(4, minmax(0, 1fr));
+1702-    }
+1703-}
+1704-
+1705:@media (max-width: 767.98px) {.utility-tools-grid {
+1706-
+1707-        grid-template-columns: repeat(3, minmax(0, 1fr));
+1708-        gap: 9px;
+1709:    }.utility-tool-card {
+1710-
+1711-        min-height: 94px;
+1712-        padding: 10px 6px;
+1713:    }.utility-tool-label {
+1714-
+1715-        font-size: 11px;
+1716-    }
+1717-}
+1718-
+1719:@media (max-width: 380px) {.utility-tools-grid {
+1720-
+1721-        grid-template-columns: repeat(2, minmax(0, 1fr));
+1722-    }
+1723-}
+1724-
+1725:@media (prefers-reduced-motion: reduce) {.utility-tools-toggle,
+1726:.utility-tools-toggle i,
+1727:.utility-tool-card {
+1728-
+1729-        transition: none;
+1730-    }
+1731-}/* External Tools: original diamond identity,
+1732-compact three-row arc */
+1733:.utility-group {
+1734-
+1735-    display: flex;
+1736-    flex-direction: column;
+1737-    align-items: flex-start;
+1738-    gap: 5px;
+1739-    width: 100%;
+1740:}.utility-tools-toggle {
+1741-
+1742-    display: flex;
+1743-    align-items: center;
+1744-    justify-content: center;
+1745-    width: 42px;
+1746-    height: 42px;
+1747-    margin: 0 0 4px 5px;
+1748-    padding: 0;
+1749-    border: 1px solid #d6e2ed;
+1750-    border-radius: 8px;
+1751-    background: #fff;
+1752-    color: #1769aa;
+1753-    cursor: pointer;
+1754-    box-shadow: 0 3px 9px rgba(20,45,78,.16);
+1755-    transform: rotate(45deg);
+1756-    transition: background .2s ease, color .2s ease, box-shadow .2s ease;
+1757:}.utility-toggle-inner {
+1758-
+1759-    display: flex;
+1760-    align-items: center;
+1761-    justify-content: center;
+1762-    width: 100%;
+1763-    height: 100%;
+1764-    transform: rotate(-45deg);
+1765:}.utility-tools-toggle:hover {
+1766-
+1767-    background: #1769aa;
+1768-    color: #fff;
+1769-    box-shadow: 0 5px 13px rgba(20,45,78,.23);
+1770:}.utility-tools-toggle[aria-expanded="true"] i {
+1771-
+1772-    transform: rotate(180deg);
+1773:}.utility-tools-toggle i {
+1774-
+1775-    font-size: 16px;
+1776-    transition: transform .2s ease;
+1777:}.utility-tools-toggle:focus-visible,
+1778:.utility-tool-card:focus-visible {
+1779-
+1780-    outline: 3px solid rgba(23,105,170,.35);
+1781-    outline-offset: 4px;
+1782:}.utility-tools-panel {
+1783-
+1784-    width: 100%;
+1785:}.utility-tools-panel[hidden] {
+1786-
+1787-    display: none !important;
+1788:}.utility-tools-grid {
+1789-
+1790-    display: grid !important;
+1791-    grid-template-columns: repeat(6, 66px);
+1792-    grid-auto-rows: 68px;
+1793-    justify-content: center;
+1794-    align-items: center;
+1795-    gap: 1px 3px;
+1796-    width: 100%;
+1797-    margin: 0 !important;
+1798-    padding: 7px 0 10px !important;
+1799-    list-style: none;
+1800:}.utility-tools-grid > li {
+1801-
+1802-    display: flex !important;
+1803-    position: relative !important;
+1804-    inset: auto !important;
+1805-    align-items: center;
+1806-    justify-content: center;
+1807-    width: 66px;
+1808-    height: 68px;
+1809-    margin: 0 !important;
+1810-    padding: 0 !important;
+1811-}/* Gentle arc across the first three desktop rows */
+1812:.utility-tools-grid > li:nth-child(-n+6),
+1813:.utility-tools-grid > li:nth-child(n+13):nth-child(-n+18) {
+1814-
+1815-    transform: translateY(9px);
+1816:}.utility-tool-card {
+1817-
+1818-    position: relative;
+1819-    display: block;
+1820-    flex: 0 0 58px;
+1821-    width: 58px;
+1822-    height: 58px;
+1823-    min-height: 58px;
+1824-    margin: 0;
+1825-    padding: 0;
+1826-    border: 1px solid #dce6ef;
+1827-    border-radius: 8px;
+1828-    background: #fff;
+--
+1830-    text-align: center;
+1831-    cursor: pointer;
+1832-    box-shadow: 0 3px 8px rgba(20,45,78,.14);
+1833-    transform: rotate(45deg);
+1834-    transition: background .2s ease, color .2s ease, box-shadow .2s ease;
+1835:}.utility-tool-inner {
+1836-
+1837-    position: absolute;
+1838-    inset: 0;
+1839-    display: block;
+1840-    transform: rotate(-45deg);
+1841:}.utility-tool-icon {
+1842-
+1843-    position: absolute;
+1844-    top: 6px;
+1845-    left: 0;
+1846-    right: 0;
+1847-    display: flex;
+1848-    align-items: center;
+1849-    justify-content: center;
+1850-    height: 23px;
+1851-    color: inherit;
+1852:}.utility-tool-icon i {
+1853-
+1854-    font-size: 19px;
+1855-    line-height: 1;
+1856:}.utility-tool-label {
+1857-
+1858-    position: absolute;
+1859-    right: 2px;
+1860-    bottom: 4px;
+1861-    left: 2px;
+1862-    display: block;
+1863-    font-size: 9px;
+1864-    font-weight: 600;
+1865-    line-height: 1.12;
+1866-    overflow-wrap: anywhere;
+1867:}.utility-tool-card:hover {
+1868-
+1869-    background: #1769aa;
+1870-    color: #fff;
+1871-    box-shadow: 0 6px 13px rgba(20,45,78,.24);
+1872-}
+1873-
+1874:@media (min-width: 768px) and (max-width: 1199.98px) {.utility-tools-grid {
+1875-
+1876-        grid-template-columns: repeat(4, 66px);
+1877:    }.utility-tools-grid > li:nth-child(-n+6),
+1878:.utility-tools-grid > li:nth-child(n+13):nth-child(-n+18) {
+1879-
+1880-        transform: none;
+1881:    }.utility-tools-grid > li:nth-child(n+5):nth-child(-n+8) {
+1882-
+1883-        transform: translateY(7px);
+1884-    }
+1885-}
+1886-
+1887:@media (max-width: 767.98px) {.utility-tools-grid {
+1888-
+1889-        grid-template-columns: repeat(3, 66px);
+1890-        grid-auto-rows: 66px;
+1891-        gap: 3px 2px;
+1892:    }.utility-tools-grid > li {
+1893-
+1894-        height: 66px;
+1895:    }.utility-tools-grid > li:nth-child(-n+6),
+1896:.utility-tools-grid > li:nth-child(n+13):nth-child(-n+18),
+1897:.utility-tools-grid > li:nth-child(n+5):nth-child(-n+8) {
+1898-
+1899-        transform: none;
+1900:    }.utility-tool-card {
+1901-
+1902-        width: 55px;
+1903-        height: 55px;
+1904-        min-height: 55px;
+1905-        flex-basis: 55px;
+1906:    }.utility-tool-label {
+1907-
+1908-        font-size: 8.5px;
+1909-    }
+1910-}
+1911-
+1912:@media (prefers-reduced-motion: reduce) {.utility-tools-toggle,
+1913:.utility-tools-toggle i,
+1914:.utility-tool-card {
+1915-
+1916-        transition: none;
+1917-    }
+1918-}/* External Tools: automatic centering and responsive diamond sizing */
+1919:.utility-tools-grid {
+1920-
+1921-    display: flex !important;
+1922-    flex-wrap: wrap !important;
+1923-    justify-content: center !important;
+1924-    align-items: center !important;
+1925-    gap: clamp(2px, 0.45vw, 7px) clamp(5px, 1vw, 14px) !important;
+1926-    width: 100% !important;
+1927-    max-width: 100% !important;
+1928-    margin-left: auto !important;
+1929-    margin-right: auto !important;
+1930-    padding: 10px 0 14px !important;
+1931-    box-sizing: border-box !important;
+1932:}.utility-tools-grid > li {
+1933-
+1934-    flex: 0 1 clamp(48px, 5.1vw, 66px) !important;
+1935-    width: clamp(48px, 5.1vw, 66px) !important;
+1936-    height: clamp(50px, 5.3vw, 68px) !important;
+1937-    min-width: 0 !important;
+1938-    margin: 0 !important;
+1939-    padding: 0 !important;
+1940-    transform: none !important;
+1941:}.utility-tool-card {
+1942-
+1943-    width: clamp(44px, 4.5vw, 58px) !important;
+1944-    height: clamp(44px, 4.5vw, 58px) !important;
+1945-    min-height: 0 !important;
+1946-    flex-basis: auto !important;
+1947-    max-width: 100% !important;
+1948:}.utility-tool-icon {
+1949-
+1950-    top: 12% !important;
+1951:}.utility-tool-label {
+1952-
+1953-    font-size: clamp(8px, 0.72vw, 10px) !important;
+1954-}
+1955-
+1956:@media (max-width: 767.98px) {.utility-tools-grid {
+1957-
+1958-        gap: 5px 7px !important;
+1959-        padding: 8px 0 12px !important;
+1960:    }.utility-tools-grid > li {
+1961-
+1962-        flex-basis: 54px !important;
+1963-        width: 54px !important;
+1964-        height: 58px !important;
+1965:    }.utility-tool-card {
+1966-
+1967-        width: 48px !important;
+1968-        height: 48px !important;
+1969:    }.utility-tool-label {
+1970-
+1971-        font-size: 8px !important;
+1972-    }
+1973-}/* External Tools: compact show/hide indicator inside the diamond */
+1974:.utility-toggle-inner {
+1975-
+1976-    position: relative;
+1977:}.utility-toggle-state {
+1978-
+1979-    position: absolute;
+1980-    top: -5px;
+1981-    right: -5px;
+1982-    display: flex;
+1983-    align-items: center;
+1984-    justify-content: center;
+1985-    width: 16px;
+1986-    height: 16px;
+1987-    border: 1px solid #1769aa;
+1988-    border-radius: 50%;
+1989-    background: #fff;
+1990-    color: #1769aa;
+1991-    box-shadow: 0 1px 4px rgba(20,45,78,.2);
+1992:}.utility-toggle-state i {
+1993-
+1994-    font-size: 9px;
+1995-    line-height: 1;
+1996:}.utility-tools-toggle:hover .utility-toggle-state {
+1997-
+1998-    border-color: #fff;
+1999-    background: #fff;
+2000-    color: #1769aa;
+2001-}/* External Tools: compact left-aligned Show / Hide control */
+2002-.utilities-block {
+2003-
+2004-    margin: 0 !important;
+2005-    padding: 0 !important;
+2006-}.utilities-block > .container {
+2007-
+2008-    padding-top: 0 !important;
+2009-    padding-bottom: 0 !important;
+2010:}.utility-group {
+2011-
+2012-    display: flex !important;
+2013-    flex-direction: column !important;
+2014-    align-items: flex-start !important;
+2015-    gap: 0 !important;
+2016-    width: 100% !important;
+2017-    margin: 0 !important;
+2018-    padding: 0 !important;
+2019:}.utility-tools-toggle {
+2020-
+2021-    display: inline-flex !important;
+2022-    align-items: center !important;
+2023-    justify-content: center !important;
+2024-    gap: 7px !important;
+2025-    width: auto !important;
+2026-    height: 30px !important;
+2027-    min-height: 30px !important;
+2028-    margin: 0 !important;
+2029-    padding: 0 11px !important;
+2030-    border: 1px solid #d6e2ed !important;
+2031-    border-radius: 5px !important;
+--
+2035-    transform: none !important;
+2036-    font-size: 12px !important;
+2037-    font-weight: 600 !important;
+2038-    line-height: 1 !important;
+2039-    cursor: pointer;
+2040:}.utility-tools-toggle > .fa-th {
+2041-
+2042-    font-size: 14px !important;
+2043:}.utility-toggle-inner {
+2044-
+2045-    transform: none !important;
+2046:}.utility-toggle-label {
+2047-
+2048-    display: inline-block;
+2049:}.utility-toggle-state {
+2050-
+2051-    position: static !important;
+2052-    display: inline-flex !important;
+2053-    width: auto !important;
+2054-    height: auto !important;
+2055-    border: 0 !important;
+2056-    border-radius: 0 !important;
+2057-    background: transparent !important;
+2058-    color: inherit !important;
+2059-    box-shadow: none !important;
+2060:}.utility-toggle-state i {
+2061-
+2062-    font-size: 10px !important;
+2063:}.utility-tools-toggle:hover {
+2064-
+2065-    background: #1769aa !important;
+2066-    color: #fff !important;
+2067:}.utility-tools-panel {
+2068-
+2069-    margin: 0 !important;
+2070-    padding: 0 !important;
+2071:}.utility-tools-grid {
+2072-
+2073-    margin-top: 0 !important;
+2074-}
+2075-
+2076:@media (max-width: 767.98px) {.utility-tools-toggle {
+2077-
+2078-        height: 29px !important;
+2079-        min-height: 29px !important;
+2080-    }
+2081-}/* Reduce only the gap below the External Tools toggle */
+2082-.homepage-content-section {
+2083-
+2084-    padding-top: 6px !important;
+2085-}/* Clean moving news ticker: no label plate,
+2086-compact blue-red accent */
+2087-.news-ticker {
+2088-
+--
+2342-        margin-top: 8px !important;
+2343-    }
+2344-}
+2345-
+2346-/* Desktop only: remove reserved blank space below External Tools */
+2347:@media (min-width: 992px) {.utilities-block .utility-group {
+2348-
+2349-        min-height: 0 !important;
+2350-        height: auto !important;
+2351-    }
+2352-}
+2353-
+2354-/* Desktop: attractive External Tools control with three curved lines */
+2355:@media (min-width: 992px) {.utilities-block .utility-tools-toggle {
+2356-
+2357-        position: relative !important;
+2358-        min-width: 112px !important;
+2359-        height: 42px !important;
+2360-        min-height: 42px !important;
+2361-        padding: 0 14px 0 42px !important;
+2362-        gap: 7px !important;
+2363-        border: 1px solid #c8dced !important;
+2364-        border-radius: 22px !important;
+2365-        background: linear-gradient(135deg, #ffffff 0%, #edf5fc 100%) !important;
+2366-        color: #173d63 !important;
+2367-        box-shadow: 0 4px 10px rgba(20, 45, 78, .16),
+--
+2369-        font-size: 12px !important;
+2370-        font-weight: 700 !important;
+2371-        letter-spacing: .2px;
+2372-        transition: all .22s ease !important;
+2373-    }/* Three curved M-like strokes */
+2374:    .utilities-block .utility-tools-toggle::before {
+2375-
+2376-        content: "";
+2377-        position: absolute;
+2378-        left: 13px;
+2379-        top: 10px;
+2380-        width: 19px;
+2381-        height: 18px;
+2382-        background:
+2383-            url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20'%3E%3Cg fill='none' stroke='%231769aa' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5 Q6 1 10 5 T18 5 T22 5'/%3E%3Cpath d='M2 10 Q6 6 10 10 T18 10 T22 10'/%3E%3Cpath d='M2 15 Q6 11 10 15 T18 15 T22 15'/%3E%3C/g%3E%3C/svg%3E")
+2384-            center / contain no-repeat;
+2385:    }.utilities-block .utility-tools-toggle > .fa-th {
+2386-
+2387-        display: none !important;
+2388:    }.utilities-block .utility-tools-toggle .utility-toggle-state {
+2389-
+2390-        margin-left: 1px;
+2391:    }.utilities-block .utility-tools-toggle:hover {
+2392-
+2393-        background: linear-gradient(135deg, #1769aa 0%, #124c7c 100%) !important;
+2394-        color: #ffffff !important;
+2395-        border-color: #1769aa !important;
+2396-        box-shadow: 0 6px 15px rgba(20, 65, 105, .25) !important;
+2397-        transform: translateY(-2px) !important;
+2398:    }.utilities-block .utility-tools-toggle:hover::before {
+2399-
+2400-        filter: brightness(0) invert(1);
+2401:    }.utilities-block .utility-tools-toggle:active {
+2402-
+2403-        transform: translateY(0) !important;
+2404-        box-shadow: 0 2px 5px rgba(20, 45, 78, .16) !important;
+2405-    }
+2406-}
+2407-
+2408-/* Desktop: 3D raised External Tools button */
+2409:@media (min-width: 992px) {.utilities-block .utility-tools-toggle {
+2410-
+2411-        box-shadow:
+2412-            0 2px 0 #a9bfd2,
+2413-            0 4px 0 #d2dfeb,
+2414-            0 7px 12px rgba(20, 45, 78, .22),
+2415-            inset 0 1px 0 rgba(255, 255, 255, .95) !important;
+2416-        transition: transform .2s ease, box-shadow .2s ease,
+2417-                    background .2s ease !important;
+2418:    }.utilities-block .utility-tools-toggle:hover {
+2419-
+2420-        transform: translateY(-3px) !important;
+2421-        box-shadow:
+2422-            0 3px 0 #0d416d,
+2423-            0 6px 0 #1769aa,
+2424-            0 11px 18px rgba(20, 45, 78, .30),
+2425-            inset 0 1px 0 rgba(255, 255, 255, .25) !important;
+2426:    }.utilities-block .utility-tools-toggle:active {
+2427-
+2428-        transform: translateY(2px) !important;
+2429-        box-shadow:
+2430-            0 1px 0 #a9bfd2,
+2431-            0 2px 4px rgba(20, 45, 78, .18),
+2432-            inset 0 2px 4px rgba(20, 45, 78, .12) !important;
+2433-    }
+2434-}
+2435-
+2436-
+2437-/* Desktop: Homepage tabs styling and dynamic content height */
+2438-@media (min-width: 992px) {#download-tabs-section.homepage-tabs {
+--
+2748-    }
+2749-}
+2750-
+2751-/* Final: Other Office officer panel height follows actual officer count */
+2752-
+2753:/* Mobile: retain natural content height *//* Sitemap: Header Menu and Footer Links */
+2754:.sitemap-content {
+2755-
+2756-    width: 100%;
+2757-    max-width: 100%;
+2758-    overflow-wrap: anywhere;
+2759:}.sitemap-content .sitemap-section-title {
+2760-
+2761-    margin: 22px 0 12px !important;
+2762-    padding: 0 0 8px !important;
+2763-    border-bottom: 1px solid #dce3e9 !important;
+2764-    color: #142d4e !important;
+2765-    font-size: 18px !important;
+2766-    font-weight: 700 !important;
+2767-    line-height: 1.5 !important;
+2768:}.sitemap-content ol.sitemap-numbered-list {
+2769-
+2770-    display: block !important;
+2771-    margin: 0 0 22px !important;
+2772-    padding: 0 0 0 30px !important;
+2773-    list-style: decimal outside !important;
+2774:}.sitemap-content ol.sitemap-numbered-list > li {
+2775-
+2776-    display: list-item !important;
+2777-    margin: 0 0 9px !important;
+2778-    padding: 2px 0 2px 4px !important;
+2779-    list-style: decimal outside !important;
+2780-    color: #526477 !important;
+2781-    line-height: 1.6 !important;
+2782:}.sitemap-content ol.sitemap-numbered-list > li::marker {
+2783-
+2784-    color: #526477 !important;
+2785-    font-weight: 600 !important;
+2786:}.sitemap-content ol.sitemap-numbered-list ul {
+2787-
+2788-    display: block !important;
+2789-    margin: 5px 0 5px !important;
+2790-    padding-left: 23px !important;
+2791-    list-style: disc outside !important;
+2792:}.sitemap-content ol.sitemap-numbered-list ul > li {
+2793-
+2794-    display: list-item !important;
+2795-    margin: 3px 0 !important;
+2796-    padding: 1px 0 !important;
+2797-    list-style: disc outside !important;
+2798-    line-height: 1.55 !important;
+2799:}.sitemap-content ol.sitemap-numbered-list ul ul {
+2800-
+2801-    list-style: circle outside !important;
+2802:}.sitemap-content .sitemap-admin-item > a {
+2803-
+2804-    font-weight: 600 !important;
+2805-}
+2806-
+2807:@media (max-width: 767px) {.sitemap-content .sitemap-section-title {
+2808-
+2809-        margin-top: 18px !important;
+2810-        font-size: 16px !important;
+2811:    }.sitemap-content ol.sitemap-numbered-list {
+2812-
+2813-        padding-left: 25px !important;
+2814-    }
+2815:}.sitemap-numbered-list .footer-social-links {
+2816-
+2817-    display: flex; align-items: center; flex-wrap: wrap;
+2818-    gap: 12px; margin-top: 8px; font-size: inherit; line-height: inherit;
+2819:}.sitemap-numbered-list .footer-social-links > a {
+2820-
+2821-    display: inline-flex; align-items: center; color: #1769AA;
+2822-    font-size: 18px; line-height: 1; text-decoration: none;
+2823:}.sitemap-numbered-list .footer-social-links > a:hover {
+2824: color: #142D4E; }.sitemap-numbered-list .footer-social-missing {
+2825-
+2826-    display: inline-flex; align-items: center; gap: 5px;
+2827-    color: #9299A1; font-size: 12px; line-height: 1.4;
+2828:}.sitemap-numbered-list .footer-social-missing i {
+2829: font-size: 18px; }.sitemap-numbered-list .footer-social-missing small {
+2830: font: inherit; }.sitemap-numbered-list .sitemap-footer-group > ul {
+2831- margin-top: 5px; }
+2832-
+2833-
+2834-
+2835-/* Final switch-plate height and subtle grey finish */
+2836-@media (min-width: 992px) {#cssmenu .butlike,
+2837-#cssmenu .back-btn,
+2838-.nav-wrap .navbar-collapse .back-btn,
+2839-#navbarSupportedContent .back-btn {
+2840-
+2841-        padding: 9px 11px !important;
+2842-        background-color: #e9edf1 !important;
+--
+2981-    }
+2982-}
+2983-
+2984-/* END CENTRALIZED BANNER CAPTION */
+2985-
+2986:/* Other Office Contact Officers: consistent banner-height layout */
+2987-
+2988-/* Mobile and small screens: let actual officer content determine height */
+2989-
+2990-
+2991:/* Other Office officers: fixed row positions, no stretching *//* Final unified Contact Officers layout and compact banner caption */
+2992-
+2993-/* Same typography for Head Office and Other Offices *//* Display Other Office name first,
+2994-designation second,
+2995-then phone/email */
+2996-
+2997-/* Desktop: automatically distribute 2, 3 or 4 officers in the available panel *//* Other Office: natural officer rows, do not stretch to fill panel *//* Match Head Office photo hover effect in Other Offices *//* Compact ticker height and text */
+2998-.news-ticker,
+2999-.news-ticker-box,
+3000-.news-ticker-list,
+3001-#dor-home-ticker .news-ticker,
+3002-#dor-home-ticker .news-ticker-box,
+3003-#dor-home-ticker .news-ticker-list {
+--
+3099-    font-size: 9px !important;
+3100-}
+3101-
+3102-
+3103-
+3104:/* Homepage Head Office Contact Officers — consolidated premium design */
+3105-
+3106-/* Final: Other Office homepage officer photos - compact rectangular, no crop */
+3107-
+3108-
+3109:/* Other Office officer card typography and contact display */
+3110-
+3111-
+3112-/* Other Office officer card final display order */
+3113-
+3114-
+3115:/* Head Office officer card typography and contact display */
+3116-
+3117-
+3118-/* Small gap between officer name and phone */
+3119-
+3120-
+3121:/* Unified officer name and contact text colour */
+3122-
+3123-/* Head Office: simple light-blue strip above Director General */
+3124-
+3125-/* Head Office: slim top border, no decorative plate */
+3126-
+3127-/* CENTRALIZED HOMEPAGE GRMS — keep all GRMS styling here */
+3128-
+3129-
+3130:/* HOMEPAGE CONTACT PANEL - CONSOLIDATED FINAL RULES */
+3131-
+3132-/* Officer photos and readable details */
+3133-
+3134-/* GRMS: heading on line one; link and email on line two */
+3135-
+3136-
+3137-
+3138-/* Text resizer: compact small T + large T icon */
+3139-.top-header #fontSizeToggle .font-resizer-symbol {
+3140-    display: inline-flex;
+3141-    align-items: baseline;
+3142-    gap: 1px;
+--
+3197-
+3198-
+3199-
+3200-/* External Tools: transparent banner-style design */
+3201-@media (min-width: 992px) {
+3202:    .utilities-block .utility-tools-toggle {
+3203-        border: 1px solid rgba(20,45,78,.22) !important;
+3204-        border-radius: 4px !important;
+3205-        background: transparent !important;
+3206-        color: #142D4E !important;
+3207-        box-shadow: none !important;
+3208-        transform: none !important;
+3209-    }
+3210:    .utilities-block .utility-tools-toggle:hover {
+3211-        background: rgba(23,105,170,.08) !important;
+3212-        color: #142D4E !important;
+3213-        border-color: #1769AA !important;
+3214-        box-shadow: none !important;
+3215-        transform: none !important;
+3216-    }
+3217:    .utilities-block .utility-tools-toggle:hover::before {
+3218-        filter: none !important;
+3219-    }
+3220-}
+3221-
+3222-/* External Tools: match banner caption */
+3223-@media (min-width: 992px) {
+3224:    .utilities-block .utility-tools-toggle {
+3225-        height: 34px !important;
+3226-        min-height: 34px !important;
+3227-        min-width: 112px !important;
+3228-        padding: 0 12px 0 38px !important;
+3229-        border: 0 !important;
+3230-        border-radius: 0 !important;
+3231-        background: rgba(125, 135, 145, 0.78) !important;
+3232-        color: #fff !important;
+3233-        box-shadow: none !important;
+3234-        font-size: 12px !important;
+3235-        font-weight: 500 !important;
+3236-        transform: none !important;
+3237-    }
+3238:    .utilities-block .utility-tools-toggle::before {
+3239-        filter: brightness(0) invert(1) !important;
+3240-    }
+3241:    .utilities-block .utility-tools-toggle:hover {
+3242-        background: rgba(100, 110, 120, 0.88) !important;
+3243-        color: #fff !important;
+3244-        border: 0 !important;
+3245-        box-shadow: none !important;
+3246-        transform: none !important;
+3247-    }
+3248-}
+3249-
+3250-/* External Tools: slightly clipped banner-style corners */
+3251-@media (min-width: 992px) {
+3252:    .utilities-block .utility-tools-toggle {
+3253-        border-radius: 0 !important;
+3254-        clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%) !important;
+3255-    }
+3256-}
+3257-
+3258-
+3259-/* Super Admin controlled Head Office identity typography */
+3260-.logo-title:not(.other-office-header) .government-name-np {
+3261-    font-size: var(--government-name-np-size, 11px) !important;
+3262-}
+3263-.logo-title:not(.other-office-header) .government-name-en {
+3264-    font-size: var(--government-name-en-size, 11px) !important;
+--
+3345-    }
+3346-}
+3347-
+3348-
+3349-
+3350:/* Super Admin controlled Contact Office and homepage tab backgrounds */
+3351-#download-tabs-section .tab-content[data-office-id] {
+3352-    background: var(--theme-home-tabs-content-bg, #FFFFFF) !important;
+3353-}
+3354-
+3355-
+3356-/* Compact officer names and Nepal flag - desktop and mobile */
+3357-
+3358-.top-header .flag-wrap {
+3359-    width: 18px !important;
+3360-    max-width: 18px !important;
+3361-}
+3362-
+--
+3403-    outline: 1px solid currentColor;
+3404-    outline-offset: 2px;
+3405-}
+3406-
+3407-/* ==========================================================
+3408:   FINAL UNIFIED HOMEPAGE CONTACT OFFICERS
+3409-   Matching transparent banner frame - Head + Other Offices
+3410-   ========================================================== */
+3411-
+3412-/* Shared rounded transparent frame */
+3413-
+3414-/* Head Office blue top strip follows rounded corners */
+3415-
+3416-/* Other Office: blank banner-caption strip */
+3417-
+3418-/* Four officers: keep the caption strip slim */
+3419-
+3420-/* Other Office blank transparent bottom plate */
+--
+3438-
+3439-/* Final correction: caption strip at bottom of Other Office panel */
+3440-
+3441-
+3442-/* ==========================================================
+3443:   CENTRALIZED HOMEPAGE CONTACT OFFICERS
+3444-   Head Office + Other Office
+3445-   ========================================================== */
+3446-
+3447-
+3448-/* Shared frame */
+3449-
+3450-
+3451:.home-officers-panel > .person-block.head-office-contact-officers,
+3452-.home-officers-panel > .person-block.other-office-officers-frame {
+3453-    position: relative !important;
+3454-    display: flex !important;
+3455-    flex-direction: column !important;
+3456-    box-sizing: border-box !important;
+3457-    width: 100% !important;
+3458-    height: 280px !important;
+3459-    min-height: 280px !important;
+3460-    max-height: 280px !important;
+3461-    background: rgba(234, 244, 251, .62) !important;
+3462-    border: 1px solid rgba(109, 169, 210, .55) !important;
+3463-    border-radius: 8px !important;
+--
+3476-
+3477-
+3478-/* Head Office top strip */
+3479-
+3480-
+3481:.homepage-contact-redesign > .person-header {
+3482-    position: relative !important;
+3483-    flex: 0 0 4px !important;
+3484-    height: 4px !important;
+3485-    min-height: 4px !important;
+3486-    margin: 0 !important;
+3487-    padding: 0 !important;
+3488-    background: #eaf4fb !important;
+3489-    border-top: 3px solid #6da9d2 !important;
+3490-    border-bottom: 0 !important;
+3491-    border-radius: 8px 8px 0 0 !important;
+3492-    overflow: hidden !important;
+3493-}
+3494-
+3495-
+3496:.homepage-contact-redesign > .person-header::before,
+3497:.homepage-contact-redesign > .person-header::after {
+3498-    display: none !important;
+3499-    content: none !important;
+3500-}
+3501-
+3502-
+3503-/* Head Office main officer rows */
+3504-
+3505-
+3506:.homepage-contact-redesign > .media-block.main-officer-row {
+3507-    position: relative !important;
+3508-    display: flex !important;
+3509-    flex: 1 1 auto !important;
+3510-    align-items: flex-start !important;
+3511-    min-height: 60px !important;
+3512-    box-sizing: border-box !important;
+3513-    padding: 3px 10px 3px 72px !important;
+3514-}
+3515-
+3516-
+3517:.homepage-contact-redesign .head-office-officer-detail-link {
+3518-    display: flex !important;
+3519-    flex-direction: column !important;
+3520-    align-items: flex-start !important;
+3521-    min-width: 0 !important;
+3522-    text-decoration: none !important;
+3523-}
+3524-
+3525-
+3526:.homepage-contact-redesign .head-office-officer-designation {
+3527-    margin: 0 0 2px !important;
+3528-    color: #1769aa !important;
+3529-    font-size: 11px !important;
+3530-    font-weight: 700 !important;
+3531-    line-height: 1.2 !important;
+3532-}
+3533-
+3534-
+3535:.homepage-contact-redesign .head-office-officer-name {
+3536-    margin: 0 0 2px !important;
+3537-    color: #142d4e !important;
+3538-    font-size: 10px !important;
+3539-    font-weight: 700 !important;
+3540-    line-height: 1.2 !important;
+3541-}
+3542-
+3543-
+3544:.homepage-contact-redesign .head-office-officer-contact {
+3545-    margin: 1px 0 !important;
+3546-    color: #34485f !important;
+3547-    font-size: 9px !important;
+3548-    font-weight: 400 !important;
+3549-    line-height: 1.2 !important;
+3550-    overflow-wrap: anywhere !important;
+3551-}
+3552-
+3553-
+3554-/* Grievance row */
+3555-
+3556-
+3557:.homepage-contact-redesign > .media-block.grievance-officer-row {
+3558-    position: relative !important;
+3559-    flex: 0 0 auto !important;
+3560-    min-height: 36px !important;
+3561-    padding: 3px 10px !important;
+3562-}
+3563-
+3564-
+3565:.homepage-contact-redesign .grievance-officer-heading {
+3566-    margin: 0 0 2px !important;
+3567-    font-size: 11px !important;
+3568-    font-weight: 700 !important;
+3569-    line-height: 1.2 !important;
+3570-}
+3571-
+3572-
+3573-/* Shared 60px photo frames; top aligned with designation */
+3574-
+3575-
+3576:.homepage-contact-redesign > .media-block.main-officer-row .rounded-fig-wrap,
+3577-.other-office-officers-frame > .media-block .rounded-fig-wrap {
+3578-    position: absolute !important;
+3579-    left: 0 !important;
+3580-    width: 60px !important;
+3581-    height: 60px !important;
+3582-    margin: 0 !important;
+3583-    padding: 0 !important;
+3584-    transform: none !important;
+3585-    overflow: hidden !important;
+3586-    border-radius: 7px !important;
+3587-    box-sizing: border-box !important;
+3588-    background: transparent !important;
+3589-}
+3590-
+3591-
+3592:.homepage-contact-redesign > .media-block.main-officer-row .rounded-fig-wrap {
+3593-    top: 3px !important;
+3594-}
+3595-
+3596-
+3597-.other-office-officers-frame > .media-block .rounded-fig-wrap {
+3598-    top: 2px !important;
+3599-    width: 52px !important;
+3600-    height: 52px !important;
+3601-    background: rgba(234, 244, 251, .62) !important;
+3602-}
+3603-
+3604-
+3605:.homepage-contact-redesign .rounded-fig-wrap a,
+3606:.homepage-contact-redesign .rounded-fig-wrap img,
+3607-.other-office-officers-frame .rounded-fig-wrap a,
+3608-.other-office-officers-frame .rounded-fig-wrap img {
+3609-    display: block !important;
+3610-    width: 100% !important;
+3611-    height: 100% !important;
+3612-    margin: 0 !important;
+3613-    padding: 0 !important;
+3614-    object-fit: cover !important;
+3615-    border-radius: 7px !important;
+3616-    background: transparent !important;
+3617-}
+3618-
+--
+3720-    font-weight: 700 !important;
+3721-    line-height: 12px !important;
+3722-}
+3723-
+3724-
+3725:.other-office-officers-frame .media-desc .other-officer-contact {
+3726-    order: 3 !important;
+3727-    margin: 0 0 1px !important;
+3728-    color: #34485f !important;
+3729-    font-size: 9px !important;
+3730-    font-weight: 400 !important;
+3731-    line-height: 12px !important;
+3732-    overflow-wrap: anywhere !important;
+3733-}
+3734-
+3735-/* Keep every officer detail on one line; maximum four detail lines */
+3736-
+3737-.other-office-officers-frame .media-desc .other-officer-position,
+3738-.other-office-officers-frame .media-desc .other-officer-name,
+3739:.other-office-officers-frame .media-desc .other-officer-contact {
+3740-    display: block !important;
+3741-    width: 100% !important;
+3742-    max-width: 100% !important;
+3743-    min-width: 0 !important;
+3744-    height: 12px !important;
+3745-    max-height: 12px !important;
+3746-    margin-top: 0 !important;
+3747-    padding: 0 !important;
+3748-    box-sizing: border-box !important;
+3749-    line-height: 12px !important;
+3750-    white-space: nowrap !important;
+3751-    overflow: hidden !important;
+--
+3816-
+3817-
+3818-/* GRMS: Head Office Homepage only */
+3819-
+3820-
+3821:.homepage-contact-redesign > .grms-portal-row {
+3822-    display: flex !important;
+3823-    flex: 0 0 34px !important;
+3824-    flex-direction: column !important;
+3825-    align-items: flex-start !important;
+3826-    justify-content: center !important;
+3827-    gap: 2px !important;
+3828-    width: 100% !important;
+3829-    height: 34px !important;
+3830-    min-height: 34px !important;
+3831-    max-height: 34px !important;
+3832-    margin: 0 !important;
+3833-    padding: 1px 10px !important;
+--
+3839-    text-align: left !important;
+3840-    white-space: nowrap !important;
+3841-}
+3842-
+3843-
+3844:.homepage-contact-redesign .grms-portal-heading {
+3845-    margin: 0 !important;
+3846-    color: #fff !important;
+3847-    font-size: 10px !important;
+3848-    font-weight: 700 !important;
+3849-    line-height: 1.1 !important;
+3850-}
+3851-
+3852-
+3853:.homepage-contact-redesign .grms-portal-links {
+3854-    display: flex !important;
+3855-    flex-direction: row !important;
+3856-    align-items: center !important;
+3857-    justify-content: flex-start !important;
+3858-    gap: 10px !important;
+3859-    min-width: 0 !important;
+3860-    line-height: 1.1 !important;
+3861-    white-space: nowrap !important;
+3862-}
+3863-
+3864-
+3865:.homepage-contact-redesign .grms-portal-link,
+3866:.homepage-contact-redesign .grms-portal-email {
+3867-    display: inline-flex !important;
+3868-    align-items: center !important;
+3869-    width: auto !important;
+3870-    height: auto !important;
+3871-    margin: 0 !important;
+3872-    padding: 0 !important;
+3873-    color: #fff !important;
+3874-    font-size: 9px !important;
+3875-    font-weight: 400 !important;
+3876-    line-height: 1.1 !important;
+3877-    text-decoration: none !important;
+3878-    background: transparent !important;
+3879-}
+3880-
+3881-
+3882:.homepage-contact-redesign .grms-portal-link:hover,
+3883:.homepage-contact-redesign .grms-portal-link:focus {
+3884-    color: #fff !important;
+3885-    background: transparent !important;
+3886-    font-size: 9px !important;
+3887-    font-weight: 400 !important;
+3888-    text-decoration: underline !important;
+3889-}
+3890-
+3891-
+3892:.homepage-contact-redesign .grms-portal-email:hover {
+3893-    color: #fff !important;
+3894-    text-decoration: none !important;
+3895-}
+3896-
+3897-
+3898:.homepage-contact-redesign .grms-portal-link span {
+3899-    color: #fff !important;
+3900-    font-size: inherit !important;
+3901-}
+3902-
+3903-
+3904-/* Mobile */
+3905-
+3906-
+3907-@media (max-width: 767.98px) {
+3908-    .home-banner-officers-row .home-officers-column > .home-officers-panel {
+3909-        height: auto !important;
+3910-        min-height: 0 !important;
+3911-    }
+3912:    .home-officers-panel > .person-block.head-office-contact-officers,
+3913-    .home-officers-panel > .person-block.other-office-officers-frame {
+3914-        height: auto !important;
+3915-        min-height: 0 !important;
+3916-        max-height: none !important;
+3917-    }
+3918-    .home-officers-panel > .person-block.other-office-officers-frame {
+3919-        flex: 0 0 auto !important;
+3920-        padding: 8px 10px 24px !important;
+3921-        overflow: hidden !important;
+3922-    }
+3923-    .other-office-officers-frame[style*="--officer-count: 4"] {
+3924-        padding-top: 4px !important;
+--
+3928-        height: 28px !important;
+3929-    }
+3930-    .other-office-officers-frame[style*="--officer-count: 4"]::before {
+3931-        height: 4px !important;
+3932-    }
+3933:    .homepage-contact-redesign > .grms-portal-row {
+3934-        flex-basis: 28px !important;
+3935-        height: 28px !important;
+3936-        min-height: 28px !important;
+3937-        max-height: 28px !important;
+3938-        gap: 1px !important;
+3939-        padding: 0 8px !important;
+3940-    }
+3941:    .homepage-contact-redesign .grms-portal-heading {
+3942-        font-size: 8.5px !important;
+3943-    }
+3944:    .homepage-contact-redesign .grms-portal-link,
+3945:    .homepage-contact-redesign .grms-portal-email {
+3946-        font-size: 8px !important;
+3947-    }
+3948-}
+3949-
+3950:/* Sitemap: single final typography and colour rule */
+3951:main.main-body .sitemap-content,
+3952:main.main-body .sitemap-content *:not(.fa-facebook):not(.fa-instagram),
+3953:main.main-body .sitemap-content *:not(.fa-facebook):not(.fa-instagram)::before,
+3954:main.main-body .sitemap-content *:not(.fa-facebook):not(.fa-instagram)::after {
+3955-    color: #0099DA !important;
+3956-    -webkit-text-fill-color: #0099DA !important;
+3957-    font-size: 10px !important;
+3958-    font-weight: 400 !important;
+3959-    line-height: 1.5 !important;
+3960-}
+3961-
+3962:main.main-body .sitemap-content .fa-facebook {
+3963-    color: #1877F2 !important;
+3964-    -webkit-text-fill-color: #1877F2 !important;
+3965-}
+3966-
+3967:main.main-body .sitemap-content .fa-instagram {
+3968-    -webkit-text-fill-color: transparent !important;
+3969-}
+3970-
+3971-
+3972:/* Sitemap: restore visible Instagram gradient icon */
+3973:main.main-body .sitemap-content .fa-instagram {
+3974-    background: linear-gradient(45deg, #FEDA75, #FA7E1E, #D62976, #962FBF, #4F5BD5) !important;
+3975-    background-clip: text !important;
+3976-    -webkit-background-clip: text !important;
+3977-    color: transparent !important;
+3978-    -webkit-text-fill-color: transparent !important;
+3979-}
+3980-
+3981-/* DoR desktop three-line header layout */
+3982-@media (min-width: 992px) {
+3983-    .top-header .header-controls {
+3984-        width: 100%;
+3985-        margin: 0 0 2px;
+--
+4020-    .top-header .header-date-row .header-clock {
+4021-        display: inline-block;
+4022-        margin: 0;
+4023-        white-space: nowrap;
+4024-    }
+4025:    .top-header .header-utility-row {
+4026-        width: 100%;
+4027-        margin-top: 0;
+4028-    }
+4029-}
+4030-
+4031-
+4032-/* DoR mobile three-line header layout */
+4033-@media (max-width: 991.98px) {
+4034-    .top-header .header-controls {
+4035-        width: 100%;
+4036-        margin: 0 0 3px;
+4037-    }
+--
+4074-    .top-header .header-date-row .header-clock {
+4075-        display: inline-block;
+4076-        margin: 0;
+4077-        white-space: nowrap;
+4078-    }
+4079:    .top-header .header-utility-row {
+4080-        display: flex;
+4081-        justify-content: flex-end;
+4082-        width: 100%;
+4083-        margin: 0;
+4084-        text-align: right;
+4085-    }
+4086:    .top-header .header-utility-row > ul {
+4087-        display: flex;
+4088-        justify-content: flex-end;
+4089-        align-items: center;
+4090-        flex-wrap: nowrap;
+4091-        width: 100%;
+4092-        gap: 0;
+4093-    }
+4094:    .top-header .header-utility-row > ul > li {
+4095-        padding-left: 5px;
+4096-        padding-right: 5px;
+4097-        white-space: nowrap;
+4098-    }
+4099-}
+4100-
+4101-
+4102:/* DoR main header: unified 3D Admin, Sitemap, Contact and DoR App tabs */
+4103:.top-header .header-utility-row > ul {
+4104-    gap: 6px !important;
+4105-}
+4106:.top-header .header-utility-row > ul > li {
+4107-    margin: 0 !important;
+4108-    padding: 0 !important;
+4109-    border: 1px solid #AAB9CB !important;
+4110-    border-radius: 4px !important;
+4111-    background: linear-gradient(180deg, #FFFFFF 0%, #E5ECF4 100%) !important;
+4112-    box-shadow:
+4113-        0 2px 0 rgba(20,45,78,.24),
+4114-        0 3px 5px rgba(20,45,78,.16),
+4115-        inset 0 1px 0 rgba(255,255,255,.95) !important;
+4116-    transition: box-shadow .16s ease, transform .16s ease !important;
+4117-}
+4118:.top-header .header-utility-row > ul > li > a:not(.dropdown-item) {
+4119-    display: block !important;
+4120-    width: auto !important;
+4121-    height: auto !important;
+4122-    min-height: 0 !important;
+4123-    margin: 0 !important;
+4124-    padding: 4px 8px !important;
+4125-    border: 0 !important;
+4126-    border-radius: 3px !important;
+4127-    background: transparent !important;
+4128-    box-shadow: none !important;
+4129-    color: #142D4E !important;
+4130-    font-family: Arial, sans-serif !important;
+--
+4136-    text-transform: none !important;
+4137-    text-shadow: none !important;
+4138-    white-space: nowrap;
+4139-    box-sizing: border-box !important;
+4140-}
+4141:.top-header .header-utility-row > ul > li:hover {
+4142-    border-color: #8198B3 !important;
+4143-    background: linear-gradient(180deg, #F8FBFF 0%, #D8E4F1 100%) !important;
+4144-    box-shadow:
+4145-        0 3px 0 rgba(20,45,78,.27),
+4146-        0 5px 8px rgba(20,45,78,.19),
+4147-        inset 0 1px 0 rgba(255,255,255,1) !important;
+4148-    transform: translateY(-1px);
+4149-}
+4150:.top-header .header-utility-row > ul > li > a:not(.dropdown-item):hover,
+4151:.top-header .header-utility-row > ul > li > a:not(.dropdown-item):focus {
+4152-    color: #142D4E !important;
+4153-    background: transparent !important;
+4154-    text-decoration: none !important;
+4155-}
+4156:.top-header .header-utility-row > ul > li:active {
+4157-    transform: translateY(1px);
+4158-    box-shadow:
+4159-        0 1px 0 rgba(20,45,78,.22),
+4160-        0 2px 3px rgba(20,45,78,.13),
+4161-        inset 0 1px 2px rgba(20,45,78,.08) !important;
+4162-}
+4163-@media (max-width: 991.98px) {
+4164:    .top-header .header-utility-row > ul {
+4165-        gap: 0 !important;
+4166-    }
+4167:    .top-header .header-utility-row > ul > li {
+4168-        margin: 0 3px !important;
+4169-    }
+4170:    .top-header .header-utility-row > ul > li > a:not(.dropdown-item) {
+4171-        padding: 3px 5px !important;
+4172-        font-size: 10px !important;
+4173-    }
+4174-}
+4175-
+4176-/* Holiday indicators */
+4177-.top-header .header-date-row .header-holiday-indicator {
+4178-    display: inline-block;
+4179-    flex: 0 0 7px;
+4180-    width: 7px;
+4181-    height: 7px;
+4182-    margin: 0 1px;
 doradmin@dorweb:/var/www/dor$
