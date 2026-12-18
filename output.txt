@@ -1,51 +1,335 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-echo "===== CALENDAR CONTROLLER REMAINING ====="
-sed -n '250,360p' app/Http/Controllers/CalendarController.php
+echo "===== CALENDAR BLADE CSS / VARIABLES ====="
+sed -n '1,245p' resources/views/home/calendar.blade.php
 
-echo "===== HOLIDAY ADMIN VIEW ====="
-sed -n '1,300p' resources/views/dor_calendar/admin/holidays.blade.php
+echo "===== CALENDAR BLADE JAVASCRIPT ====="
+sed -n '455,650p' resources/views/home/calendar.blade.php
 
-echo "===== HOLIDAY MODEL ====="
-cat app/Models/DorCalendarHoliday.php
+echo "===== ADMIN HOLIDAY PAGE ====="
+sed -n '1,340p' resources/views/dor_calendar/admin/holidays.blade.php
 
-echo "===== SECOND MIGRATION ====="
-cat database/migrations/2026_12_17_143932_alter_source_reference_on_dor_calendar_holidays_table.php
+echo "===== ROLE RESTRICTION MIDDLEWARE ====="
+grep -R -n -A 65 -B 8 "class RestrictAdminRoles" app/Http
+===== CALENDAR BLADE CSS / VARIABLES =====
+@extends('layout.client.container_2021')
 
-echo "===== CALENDAR SETTINGS IMPLEMENTATION ====="
-grep -RniE 'dor_calendar_settings|saturday_color|sunday_color|public_color|regional_color|special_color|sunday_holiday' app routes resources --include='*.php' --include='*.blade.php'
-
-echo "===== PUBLIC CALENDAR ROUTE ====="
-grep -n -B 5 -A 12 "frontend.calendar" routes/web.php
-
-echo "===== CALENDAR ADMIN MENU ====="
-grep -RniE 'dor-calendar|Holiday Management|बिदा व्यवस्थापन' resources/views
-===== CALENDAR CONTROLLER REMAINING =====
-        }
-
-        return view('home.calendar', [
-            'subdomain' => $subdomain,
-                'abs_site_url' => ConfigurationController::abs_site_url(),
-                'rel_site_url' => ConfigurationController::rel_site_url(),
-                'site_name' => ConfigurationController::site_name(),
-            'type' => $type,
-            'languageId' => $languageId,
-            'calendarSettings' => $calendarSettings,
-            'calendarHolidays' => $calendarHolidays,
-            'calendarUnavailable' => false,
-            'calendarTitle' => $calendarTitle,
-            'calendarData' => [
-                'year' => $year,
-                'month' => $month,
-                'daysInMonth' => $daysInMonth,
-                'firstWeekday' => $days[0]['weekday'],
-                'today' => $today->toDateString(),
-                'days' => $days,
-            ],
-        ]);
+@section('more_css')
+<style>
+    .dor-calendar { max-width: 1050px; margin: 25px auto 40px; padding: 20px; background: #fff; border: 1px solid #e5e9ef; border-radius: 8px; }
+    .dor-calendar-heading {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        height: auto;
+        overflow: visible;
+        margin: 0 0 16px;
     }
-}
-===== HOLIDAY ADMIN VIEW =====
+    .dor-calendar-heading h2,
+    .dor-calendar h2 {
+        display: block;
+        width: 100%;
+        height: auto;
+        min-height: 24px;
+        overflow: visible;
+        white-space: normal;
+        color: #1769AA;
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.4;
+        padding: 0;
+        margin: 0 0 3px;
+    }
+    .dor-calendar-heading p { margin: 0; color: #64748b; font-size: 12px; line-height: 1.5; }
+    .dor-calendar-today-dates {
+        display:flex; align-items:stretch; flex-wrap:wrap;
+        margin-top:9px; border:1px solid #e5e9ef; border-radius:6px;
+        background:#fafbfd;
+    }
+    .dor-calendar-date {
+        flex:1 1 0; min-width:0; padding:8px 12px;
+        display:flex; flex-direction:column; gap:3px;
+    }
+    .dor-calendar-date + .dor-calendar-date { border-left:1px solid #dce3eb; }
+    .dor-calendar-date span { color:#64748b; font-size:10px; font-weight:700; }
+    .dor-calendar-date strong { color:#142D4E; font-size:12px; font-weight:600; overflow-wrap:anywhere; }
+    .dor-calendar-grid button.holiday-item {
+        width:100%; font-family:inherit; text-align:center;
+        border:0; cursor:pointer;
+    }
+    .dor-holiday-dialog {
+        width:min(440px, calc(100% - 32px)); max-width:440px;
+        padding:0; border:1px solid #dce3eb; border-radius:9px;
+        color:#263747; box-shadow:0 12px 40px rgba(15,23,42,.22);
+    }
+    .dor-holiday-dialog::backdrop { background:rgba(15,23,42,.48); }
+    .dor-holiday-dialog-inner { padding:20px; }
+    .dor-holiday-dialog h3 { margin:0 30px 8px 0; color:#142D4E; font-size:17px; }
+    .dor-holiday-dialog p { margin:8px 0; font-size:13px; line-height:1.65; white-space:pre-wrap; }
+    .dor-holiday-dialog .holiday-dialog-meta { color:#64748b; font-size:11px; }
+    .dor-holiday-dialog button {
+        display:block; margin:16px 0 0 auto; padding:7px 16px;
+        border:0; border-radius:5px; background:#1769AA; color:#fff;
+        cursor:pointer; font:inherit; font-size:12px;
+    }
+    .dor-calendar-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    .dor-calendar-nav a { color: #1769AA; text-decoration: none; font-weight: 600; padding: 8px 12px; border: 1px solid #dce5ee; border-radius: 5px; }
+    .dor-calendar-nav a:hover { background: #1769AA; color: #fff; }
+    .dor-calendar-types { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 16px; }
+    .dor-calendar-select {
+        width: 48px; min-width: 48px; max-width: 48px; height: 24px;
+        margin: 0; padding: 1px 12px 1px 2px;
+        border: 0; border-radius: 0; background: transparent;
+        color: #142D4E; box-shadow: none; font-family: inherit;
+        font-size: 10px; font-weight: 700; line-height: 1.2; cursor: pointer;
+    }
+    .dor-calendar-select:focus { outline: 1px solid rgba(23, 105, 170, .35); outline-offset: 1px; }
+    .dor-calendar-source-links {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+        margin-top: 18px; padding-top: 12px; border-top: 1px solid #e5e9ef;
+    }
+    .dor-calendar-source-links a {
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 6px 10px; border: 1px solid #e5e9ef; border-radius: 5px;
+        background: #fff; color: #1769AA; text-decoration: none;
+        font-size: 12px; font-weight: 600;
+    }
+    .dor-calendar-source-links a:hover,
+    .dor-calendar-source-links a:focus {
+        background: #f2f7fc; color: #142D4E; outline: none;
+    }
+    .dor-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid #e5e9ef; border-left: 1px solid #e5e9ef; }
+    .dor-calendar-grid > div { min-height: 72px; padding: 10px 5px; text-align: center; border-right: 1px solid #e5e9ef; border-bottom: 1px solid #e5e9ef; }
+    .dor-calendar-grid .weekday { min-height: auto; background: #f2f5f8; color: #142D4E; font-weight: 700; }
+    .dor-calendar-grid .today { background: #e8f2fc; color: #075da5; font-weight: 700; outline: 2px solid #1769AA; outline-offset: -2px; }
+    .dor-calendar-tabs { display:flex; gap:6px; margin:0 0 16px; border-bottom:1px solid #e5e9ef; }
+    .dor-calendar-tabs a {
+        padding:8px 18px; color:#1769AA; text-decoration:none; font-weight:700;
+        border:1px solid #dce5ee; border-bottom:0; border-radius:6px 6px 0 0;
+        background:linear-gradient(180deg,#fff,#f2f5f8);
+        box-shadow:0 2px 0 #d7e0e9, 0 3px 7px rgba(20,45,78,.08);
+        transition:transform .16s ease, box-shadow .16s ease, background .16s ease;
+    }
+    .dor-calendar-tabs a:hover {
+        transform:translateY(-2px);
+        box-shadow:0 4px 0 #d7e0e9, 0 6px 10px rgba(20,45,78,.12);
+        background:#f7faff;
+    }
+    .dor-calendar-tabs a.active {
+        background:linear-gradient(180deg,#287bb8,#1769AA);
+        color:#fff; border-color:#1769AA;
+        box-shadow:inset 0 1px 2px rgba(255,255,255,.2), 0 2px 0 #104f83;
+    }
+    .dor-calendar-tabs a:focus-visible { outline:2px solid #1769AA; outline-offset:3px; }
+
+    .dor-calendar-about {
+        margin-top:16px;
+        color:#475569; font-size:12px; line-height:1.7;
+    }
+    .dor-calendar-about summary {
+        color:#1769AA; font-size:14px; font-weight:700;
+        cursor:pointer; list-style:none;
+    }
+    .dor-calendar-about summary::-webkit-details-marker { display:none; }
+    .dor-calendar-about[open] summary { margin-bottom:8px; }
+    .dor-calendar-about p { margin:6px 0; }
+    .dor-calendar-about ul { margin:5px 0 8px; padding-left:19px; }
+    .dor-lnb-link {
+        padding:0; border:0; background:transparent; color:#1769AA;
+        font:inherit; font-weight:700; text-decoration:underline;
+        text-underline-offset:2px; cursor:pointer;
+    }
+    .dor-lnb-dialog { max-width:360px; }
+    .dor-lnb-dialog p { color:#475569; }
+    .dor-calendar-grid .weekend-saturday { background:#fff0ef; color:#D93025; }
+    .dor-calendar-grid .weekend-sunday { background:#fff8e8; color:#8B6508; }
+    .dor-calendar-grid .holiday-cell { background:#fff5f5; }
+    .dor-calendar-grid .holiday-item { display:block; margin-top:4px; padding:2px 3px; border-radius:3px; font-size:10px; line-height:1.3; overflow-wrap:anywhere; }
+    .dor-calendar-grid .holiday-scope { display:block; font-size:9px; font-weight:400; }
+    .dor-calendar-grid .gregorian-date { display:block; margin-top:4px; color:#64748b; font-size:10px; }
+    .dor-calendar-empty { background: #fafbfc; }
+    .dor-calendar-message { padding: 25px; background: #f7f9fb; border-left: 4px solid #1769AA; color: #394b5c; }
+    @media (max-width: 600px) {
+        .dor-calendar { margin: 12px 8px 25px; padding: 12px; }
+        .dor-calendar h2 { font-size: 16px; }
+        .dor-calendar-grid > div { min-height: 52px; padding: 7px 2px; font-size: 13px; }
+        .dor-calendar-grid .weekday { font-size: 11px; }
+
+        .dor-calendar-source-links {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 6px;
+            margin-top: 14px;
+            padding-top: 10px;
+        }
+        .dor-calendar-source-links a {
+            min-width: 0;
+            max-width: 100%;
+            box-sizing: border-box;
+            justify-content: center;
+            text-align: center;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            padding: 7px 4px;
+            gap: 4px;
+            font-size: 10px;
+            line-height: 1.4;
+        }
+        .dor-calendar-source-links a i {
+            flex: 0 0 auto;
+        }
+    }
+</style>
+@endsection
+
+@section('content')
+<main class="main-body">
+@php
+    $isBs = $type === 'bs';
+    $isNs = $type === 'ns';
+
+    $calendarSettings = $calendarSettings ?? [];
+    $setting = function ($key, $default) use ($calendarSettings) {
+        $value = $calendarSettings[$key] ?? $default;
+        return is_scalar($value) ? $value : $default;
+    };
+    $validColor = function ($value, $default) {
+        return is_string($value) && preg_match('/^#[0-9a-fA-F]{6}$/', $value) ? $value : $default;
+    };
+
+    $saturdayColor = $validColor($setting('saturday_color', '#D93025'), '#D93025');
+    $sundayColor = $validColor($setting('sunday_color', '#B8860B'), '#B8860B');
+    $publicColor = $validColor($setting('public_color', '#D93025'), '#D93025');
+    $regionalColor = $validColor($setting('regional_color', '#E67E22'), '#E67E22');
+    $specialColor = $validColor($setting('special_color', '#8E44AD'), '#8E44AD');
+    $sundayIsHoliday = filter_var($setting('sunday_holiday', true), FILTER_VALIDATE_BOOLEAN);
+    $holidayColors = [
+        'public' => $publicColor,
+        'regional' => $regionalColor,
+        'special' => $specialColor,
+    ];
+    $calendarHolidays = $calendarHolidays ?? collect();
+
+    $bsMonthsNe = ['बैशाख', 'जेठ', 'असार', 'साउन', 'भदौ', 'असोज', 'कार्तिक', 'मंसिर', 'पुष', 'माघ', 'फागुन', 'चैत'];
+    $bsMonthsEn = ['Baisakh', 'Jestha', 'Ashadh', 'Shrawan', 'Bhadra', 'Ashwin', 'Kartik', 'Mangsir', 'Poush', 'Magh', 'Falgun', 'Chaitra'];
+    $adMonthsEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    $adMonthsNe = ['जनवरी', 'फेब्रुअरी', 'मार्च', 'अप्रिल', 'मे', 'जुन', 'जुलाई', 'अगस्ट', 'सेप्टेम्बर', 'अक्टोबर', 'नोभेम्बर', 'डिसेम्बर'];
+
+    $weekdaysEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    $weekdaysNe = ['आइत', 'सोम', 'मङ्गल', 'बुध', 'बिहि', 'शुक्र', 'शनि'];
+
+    $calendarMonth = $calendarData['month'] ?? 1;
+    $calendarYear = $calendarData['year'] ?? now('Asia/Kathmandu')->year;
+    $calendarFirstWeekday = $calendarData['firstWeekday'] ?? 0;
+
+    $nsMonthsNe = ['कछलाथ्व', 'थिंलाथ्व', 'प्वन्हेलाथ्व', 'सिल्लाथ्व', 'चिल्लाथ्व', 'चौलाथ्व', 'बछलाथ्व', 'तछलाथ्व', 'दिल्लाथ्व', 'गुंलाथ्व', 'यँलाथ्व', 'कौलाथ्व'];
+    $nsMonthsEn = ['Kachhalā', 'Thinlā', 'Pwanhelā', 'Sillā', 'Chillā', 'Chaulā', 'Bachhalā', 'Tachhalā', 'Dillā', 'Gunlā', 'Yanlā', 'Kaulā'];
+
+    $monthName = $isNs
+        ? ($languageId === 1 ? $nsMonthsNe[$calendarMonth - 1] : $nsMonthsEn[$calendarMonth - 1])
+        : ($isBs
+            ? ($languageId === 1 ? $bsMonthsNe[$calendarMonth - 1] : $bsMonthsEn[$calendarMonth - 1])
+            : ($languageId === 1 ? $adMonthsNe[$calendarMonth - 1] : $adMonthsEn[$calendarMonth - 1]));
+
+    $displayYear = $languageId === 1
+        ? strtr((string) $calendarYear, ['0'=>'०','1'=>'१','2'=>'२','3'=>'३','4'=>'४','5'=>'५','6'=>'६','7'=>'७','8'=>'८','9'=>'९'])
+        : $calendarYear;
+
+    if ($isNs) {
+        $previousYear = $calendarMonth === 1 ? $calendarYear - 1 : $calendarYear;
+        $previousMonth = $calendarMonth === 1 ? 12 : $calendarMonth - 1;
+        $nextYear = $calendarMonth === 12 ? $calendarYear + 1 : $calendarYear;
+        $nextMonth = $calendarMonth === 12 ? 1 : $calendarMonth + 1;
+        $canPrevious = $calendarYear > 1063 || ($calendarYear === 1063 && $calendarMonth > 6);
+        $canNext = $calendarYear < 1154 || ($calendarYear === 1154 && $calendarMonth < 6);
+    } else {
+        $previous = \Carbon\Carbon::create($calendarYear, $calendarMonth, 1)->subMonth();
+        $next = \Carbon\Carbon::create($calendarYear, $calendarMonth, 1)->addMonth();
+        $canPrevious = $type === 'ad' || $previous->year >= 2000;
+        $canNext = $type === 'ad' || $next->year <= 2089;
+    }
+@endphp
+
+<div class="container">
+    <div class="dor-calendar">
+        @php
+            $digitMap = ['0'=>'०','1'=>'१','2'=>'२','3'=>'३','4'=>'४','5'=>'५','6'=>'६','7'=>'७','8'=>'८','9'=>'९'];
+            $reverseDigitMap = array_flip($digitMap);
+
+            $todayBsMonthNo = (int) strtr((string) ($todayBsForHeader['nepali_month'] ?? '०१'), $reverseDigitMap);
+===== CALENDAR BLADE JAVASCRIPT =====
+    </div>
+</dialog>
+
+<dialog class="dor-holiday-dialog dor-lnb-dialog" id="dorCalendarLnbDialog">
+    <div class="dor-holiday-dialog-inner">
+        <h3>LNB</h3>
+        <p>{{ $languageId === 1
+            ? 'DoR Calendar को अवधारणा, डिजाइन तथा विकासमा योगदान।'
+            : 'Contributed to the concept, design and development of DoR Calendar.' }}</p>
+        <p class="holiday-dialog-meta">LNB — {{ $languageId === 1 ? 'अवधारणा तथा डिजाइन' : 'Calendar Concept & Design' }}</p>
+        <button type="button" id="dorCalendarLnbClose">{{ $languageId === 1 ? 'बन्द गर्नुहोस्' : 'Close' }}</button>
+    </div>
+</dialog>
+
+<script>
+(function () {
+    const dialog = document.getElementById('dorHolidayDialog');
+    if (!dialog || dialog.dataset.ready === '1') return;
+    dialog.dataset.ready = '1';
+
+    const fields = {
+        title: document.getElementById('dorHolidayTitle'),
+        date: document.getElementById('dorHolidayDate'),
+        scope: document.getElementById('dorHolidayScope'),
+        description: document.getElementById('dorHolidayDescription')
+    };
+
+    document.addEventListener('click', function (event) {
+        const item = event.target.closest('.holiday-item[data-title]');
+        if (!item) return;
+
+        fields.title.textContent = item.dataset.title || '';
+        fields.date.textContent = item.dataset.date || '';
+        fields.scope.textContent = item.dataset.scope || '';
+        fields.description.textContent = item.dataset.description || '';
+        fields.scope.hidden = !fields.scope.textContent;
+        fields.description.hidden = !fields.description.textContent;
+
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+    });
+
+    document.getElementById('dorHolidayClose').addEventListener('click', function () {
+        dialog.close();
+    });
+
+    dialog.addEventListener('click', function (event) {
+        if (event.target === dialog) dialog.close();
+    });
+})();
+
+(function () {
+    const dialog = document.getElementById('dorCalendarLnbDialog');
+    if (!dialog) return;
+
+    document.addEventListener('click', function (event) {
+        if (!event.target.closest('[data-open-lnb]')) return;
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+    });
+
+    const close = document.getElementById('dorCalendarLnbClose');
+    if (close) close.addEventListener('click', function () { dialog.close(); });
+
+    dialog.addEventListener('click', function (event) {
+        if (event.target === dialog) dialog.close();
+    });
+})();
+</script>
+
+</main>
+
+@endsection
+===== ADMIN HOLIDAY PAGE =====
 @extends('layout.admin.masters')
 
 @section('content')
@@ -319,367 +603,579 @@ grep -RniE 'dor-calendar|Holiday Management|बिदा व्यवस्थ�
     </div>
 </div>
 @endsection
-===== HOLIDAY MODEL =====
-<?php
-
-namespace App\Models;
-
-use Illuminate\Database\Eloquent\Model;
-
-class DorCalendarHoliday extends Model
-{
-    protected $table = 'dor_calendar_holidays';
-
-    protected $fillable = [
-        'title_ne',
-        'title_en',
-        'description_ne',
-        'description_en',
-        'start_date',
-        'end_date',
-        'category',
-        'scope_type',
-        'scope_description_ne',
-        'scope_description_en',
-        'source_reference',
-        'is_active',
-        'created_by',
-        'updated_by',
-    ];
-
-    protected $casts = [
-        'start_date' => 'date',
-        'end_date' => 'date',
-        'is_active' => 'boolean',
-    ];
-}
-===== SECOND MIGRATION =====
-<?php
-
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Support\Facades\DB;
-
-return new class extends Migration
-{
-    public function up(): void
-    {
-        DB::statement(
-            'ALTER TABLE `' . DB::getTablePrefix() . 'dor_calendar_holidays`
-             MODIFY `source_reference` TEXT NULL'
-        );
-    }
-
-    public function down(): void
-    {
-        DB::statement(
-            'ALTER TABLE `' . DB::getTablePrefix() . 'dor_calendar_holidays`
-             MODIFY `source_reference` VARCHAR(255) NULL'
-        );
-    }
-};
-===== CALENDAR SETTINGS IMPLEMENTATION =====
-app/Http/Controllers/CalendarController.php:36:        $calendarSettings = DB::table('dor_calendar_settings')
-resources/views/home/calendar.blade.php:67:    $saturdayColor = $validColor($setting('saturday_color', '#D93025'), '#D93025');
-resources/views/home/calendar.blade.php:68:    $sundayColor = $validColor($setting('sunday_color', '#B8860B'), '#B8860B');
-resources/views/home/calendar.blade.php:69:    $publicColor = $validColor($setting('public_color', '#D93025'), '#D93025');
-resources/views/home/calendar.blade.php:70:    $regionalColor = $validColor($setting('regional_color', '#E67E22'), '#E67E22');
-resources/views/home/calendar.blade.php:71:    $specialColor = $validColor($setting('special_color', '#8E44AD'), '#8E44AD');
-resources/views/home/calendar.blade.php:72:    $sundayIsHoliday = filter_var($setting('sunday_holiday', true), FILTER_VALIDATE_BOOLEAN);
-===== PUBLIC CALENDAR ROUTE =====
-1036-//public routes
-1037-
-1038-Route::view('/install', 'pwa.install')->name('pwa.install');
-1039-Route::get('/', ['as' => 'root', 'uses' => 'HomeController@getHome']);
-1040-Route::get('{subdomain}/banner/{id}', 'HomeController@getBannerDetail')->whereNumber('id');
-1041:Route::get('{subdomain}/calendar/{type}', 'CalendarController@index')->where('type', 'bs|ad|ns')->name('frontend.calendar');
-1042-Route::post('chatbot/{subdomain}/message', [
-1043-    \App\Http\Controllers\PublicChatbotController::class,
-1044-    'message'
-1045-])->middleware('throttle:12,1')->name('public.chatbot.message');
-1046-
-1047-Route::post('chatbot/{subdomain}/external-consent', [
-1048-    \App\Http\Controllers\PublicChatbotController::class,
-1049-    'externalConsent'
-1050-])->middleware('throttle:5,1')->name('public.chatbot.external-consent');
-1051-
-1052-Route::get('/chatbot', [
-1053-    \App\Http\Controllers\ChatbotPageController::class,
-===== CALENDAR ADMIN MENU =====
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:5:    .dor-calendar { max-width: 1050px; margin: 25px auto 40px; padding: 20px; background: #fff; border: 1px solid #e5e9ef; border-radius: 8px; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:6:    .dor-calendar h2 { color: #142D4E; font-size: 24px; margin: 0 0 18px; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:7:    .dor-calendar-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:8:    .dor-calendar-nav a, .dor-calendar-types a { color: #1769AA; text-decoration: none; font-weight: 600; padding: 8px 12px; border: 1px solid #dce5ee; border-radius: 5px; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:9:    .dor-calendar-nav a:hover, .dor-calendar-types a:hover, .dor-calendar-types a.active { background: #1769AA; color: #fff; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:10:    .dor-calendar-types { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:11:    .dor-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid #e5e9ef; border-left: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:12:    .dor-calendar-grid > div { min-height: 72px; padding: 10px 5px; text-align: center; border-right: 1px solid #e5e9ef; border-bottom: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:13:    .dor-calendar-grid .weekday { min-height: auto; background: #f2f5f8; color: #142D4E; font-weight: 700; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:14:    .dor-calendar-grid .today { background: #e8f2fc; color: #075da5; font-weight: 700; outline: 2px solid #1769AA; outline-offset: -2px; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:15:    .dor-calendar-empty { background: #fafbfc; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:16:    .dor-calendar-message { padding: 25px; background: #f7f9fb; border-left: 4px solid #1769AA; color: #394b5c; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:18:        .dor-calendar { margin: 12px 8px 25px; padding: 12px; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:19:        .dor-calendar h2 { font-size: 20px; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:20:        .dor-calendar-grid > div { min-height: 52px; padding: 7px 2px; font-size: 13px; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:21:        .dor-calendar-grid .weekday { font-size: 11px; }
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:58:    <div class="dor-calenda">
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:61:        <div class="dor-calendar-types">
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:68:            <div class="dor-calendar-message">
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:74:            <div class="dor-calendar-nav">
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:90:            <div class="dor-calendar-grid">
-resources/views/home/calendar.blade.php.before-ns-display-20261117-155024:96:                    <div class="dor-calendar-empty"></div>
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:5:    .dor-calendar { max-width: 1050px; margin: 25px auto 40px; padding: 20px; background: #fff; border: 1px solid #e5e9ef; border-radius: 8px; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:6:    .dor-calendar h2 { color: #142D4E; font-size: 24px; margin: 0 0 18px; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:7:    .dor-calendar-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:8:    .dor-calendar-nav a, .dor-calenda-types a { color: #1769AA; text-decoration: none; font-weight: 600; padding: 8px 12px; border: 1px solid #dce5ee; border-radius: 5px; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:9:    .dor-calendar-nav a:hover, .dor-calendar-types a:hover, .dor-calendar-types a.active { background: #1769AA; color: #fff; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:10:    .dor-calendar-types { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:11:    .dor-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid #e5e9ef; border-left: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:12:    .dor-calendar-grid > div { min-height: 72px; padding: 10px 5px; text-align: center; border-right: 1px solid #e5e9ef; border-bottom: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:13:    .dor-calendar-grid .weekday { min-height: auto; background: #f2f5f8; color: #142D4E; font-weight: 700; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:14:    .dor-calendar-grid .today { background: #e8f2fc; color: #075da5; font-weight: 700; outline: 2px solid #1769AA; outline-offset: -2px; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:15:    .dor-calendar-empty { background: #fafbfc; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:16:    .dor-calendar-message { padding: 25px; background: #f7f9fb; border-left: 4px solid #1769AA; color: #394b5c; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:18:        .dor-calendar { margin: 12px 8px 25px; padding: 12px; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:19:        .dor-calendar h2 { font-size: 20px; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:20:        .dor-calendar-grid > div { min-height: 52px; padding: 7px 2px; font-size: 13px; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:21:        .dor-calendar-grid .weekday { font-size: 11px; }
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:54:    <div class="dor-calendar">
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:57:        <div class="dor-calendar-types">
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:64:            <div class="dor-calendar-message">
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:70:            <div class="dor-calendar-nav">
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:86:            <div class="dor-calendar-grid">
-resources/views/home/calendar.blade.php.before-ns-empty-data-fix:92:                    <div class="dor-calendar-empty"></div>
-resources/views/home/calendar.blade.php.paste-backup:5:    .dor-calendar { max-width: 1050px; margin: 25px auto 40px; padding: 20px; background: #fff; border: 1px solid #e5e9ef; border-radius: 8px; }
-resources/views/home/calendar.blade.php.paste-backup:6:    .dor-calendar h2 { color: #142D4E; font-size: 24px; margin: 0 0 18px; }
-resources/views/home/calendar.blade.php.paste-backup:7:    .dor-calendar-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
-resources/views/home/calendar.blade.php.paste-backup:8:    .dor-calendar-nav a, .dor-calendar-types a { color: #1769AA; text-decoration: none; font-weight: 600; padding: 8px 12px; border: 1px solid #dce5ee; border-radius: 5px; }
-resources/views/home/calendar.blade.php.paste-backup:9:    .dor-calendar-nav a:hover, .dor-calendar-types a:hover, .dor-calendar-types a.active { background: #1769AA; color: #fff; }
-resources/views/home/calendar.blade.php.paste-backup:10:    .dor-calendar-types { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
-resources/views/home/calendar.blade.php.paste-backup:11:    .dor-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid #e5e9ef; border-left: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.paste-backup:12:    .dor-calendar-grid > div { min-height: 72px; padding: 10px 5px; text-align: center; border-right: 1px solid #e5e9ef; border-bottom: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.paste-backup:13:    .dor-calendar-grid .weekday { min-height: auto; background: #f2f5f8; color: #142D4E; font-weight: 700; }
-resources/views/home/calendar.blade.php.paste-backup:14:    .dor-calendar-grid .today { background: #e8f2fc; color: #075da5; font-weight: 700; outline: 2px solid #1769AA; outline-offset: -2px; }
-resources/views/home/calendar.blade.php.paste-backup:15:    .dor-calendar-empty { background: #fafbfc; }
-resources/views/home/calendar.blade.php.paste-backup:16:    .dor-calendar-message { padding: 25px; background: #f7f9fb; border-left: 4px solid #1769AA; color: #394b5c; }
-resources/views/home/calendar.blade.php.paste-backup:18:        .dor-calendar { margin: 12px 8px 25px; padding: 12px; }
-resources/views/home/calendar.blade.php.paste-backup:19:        .dor-calendar h2 { font-size: 20px; }
-resources/views/home/calendar.blade.php.paste-backup:20:        .dor-calendar-grid > div { min-height: 52px; padding: 7px 2px; font-size: 13px; }
-resources/views/home/calendar.blade.php.paste-backup:21:        .dor-calendar-grid .weekday { font-size: 11px; }
-resources/views/home/calendar.blade.php.paste-backup:54:    <div class="dor-calendar">
-resources/views/home/calendar.blade.php.paste-backup:57:        <div class="dor-calendar-types">
-resources/views/home/calendar.blade.php.paste-backup:64:            <div class="dor-calendar-message">
-resources/views/home/calendar.blade.php.paste-backup:70:            <div class="dor-calendar-nav">
-resources/views/home/calendar.blade.php.paste-backup:86:            <div class="dor-calendar-grid">
-resources/views/home/calendar.blade.php.paste-backup:92:                    <div class="dor-calendar-empty"></div>
-resources/views/home/calendar.blade.php:5:    .dor-calendar { max-width: 1050px; margin: 25px auto 40px; padding: 20px; background: #fff; border: 1px solid #e5e9ef; border-radius: 8px; }
-resources/views/home/calendar.blade.php:6:    .dor-calendar h2 { color: #142D4E; font-size: 24px; margin: 0 0 18px; }
-resources/views/home/calendar.blade.php:7:    .dor-calendar-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
-resources/views/home/calendar.blade.php:8:    .dor-calendar-nav a { color: #1769AA; text-decoration: none; font-weight: 600; padding: 8px 12px; border: 1px solid #dce5ee; border-radius: 5px; }
-resources/views/home/calendar.blade.php:9:    .dor-calendar-nav a:hover { background: #1769AA; color: #fff; }
-resources/views/home/calendar.blade.php:10:    .dor-calendar-types { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 16px; }
-resources/views/home/calendar.blade.php:11:    .dor-calendar-select {
-resources/views/home/calendar.blade.php:18:    .dor-calendar-select:focus { outline: 1px solid rgba(23, 105, 170, .35); outline-offset: 1px; }
-resources/views/home/calendar.blade.php:19:    .dor-calendar-source-links { display: inline-flex; align-items: center; gap: 3px; }
-resources/views/home/calendar.blade.php:20:    .dor-calendar-source-links a {
-resources/views/home/calendar.blade.php:26:    .dor-calendar-source-links a:hover, .dor-calendar-source-links a:focus {
-resources/views/home/calendar.blade.php:29:    .dor-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid #e5e9ef; border-left: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php:30:    .dor-calendar-grid > div { min-height: 72px; padding: 10px 5px; text-align: center; border-right: 1px solid #e5e9ef; border-bottom: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php:31:    .dor-calendar-grid .weekday { min-height: auto; background: #f2f5f8; color: #142D4E; font-weight: 700; }
-resources/views/home/calendar.blade.php:32:    .dor-calendar-grid .today { background: #e8f2fc; color: #075da5; font-weight: 700; outline: 2px solid #1769AA; outline-offset: -2px; }
-resources/views/home/calendar.blade.php:33:    .dor-calendar-tabs { display:flex; gap:6px; margin:0 0 16px; border-bottom:1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php:34:    .dor-calendar-tabs a { padding:8px 18px; color:#1769AA; text-decoration:none; font-weight:700; border:1px solid #e5e9ef; border-bottom:0; border-radius:6px 6px 0 0; }
-resources/views/home/calendar.blade.php:35:    .dor-calendar-tabs a.active { background:#1769AA; color:#fff; border-color:#1769AA; }
-resources/views/home/calendar.blade.php:36:    .dor-calendar-grid .weekend-saturday { background:#fff0ef; color:#D93025; }
-resources/views/home/calendar.blade.php:37:    .dor-calendar-grid .weekend-sunday { background:#fff8e8; color:#8B6508; }
-resources/views/home/calendar.blade.php:38:    .dor-calendar-grid .holiday-cell { background:#fff5f5; }
-resources/views/home/calendar.blade.php:39:    .dor-calendar-grid .holiday-item { display:block; margin-top:4px; padding:2px 3px; border-radius:3px; font-size:10px; line-height:1.3; overflow-wrap:anywhere; }
-resources/views/home/calendar.blade.php:40:    .dor-calendar-grid .holiday-scope { display:block; font-size:9px; font-weight:400; }
-resources/views/home/calendar.blade.php:41:    .dor-calendar-grid .gregorian-date { display:block; margin-top:4px; color:#64748b; font-size:10px; }
-resources/views/home/calendar.blade.php:42:    .dor-calendar-empty { background: #fafbfc; }
-resources/views/home/calendar.blade.php:43:    .dor-calendar-message { padding: 25px; background: #f7f9fb; border-left: 4px solid #1769AA; color: #394b5c; }
-resources/views/home/calendar.blade.php:45:        .dor-calendar { margin: 12px 8px 25px; padding: 12px; }
-resources/views/home/calendar.blade.php:46:        .dor-calendar h2 { font-size: 20px; }
-resources/views/home/calendar.blade.php:47:        .dor-calendar-grid > div { min-height: 52px; padding: 7px 2px; font-size: 13px; }
-resources/views/home/calendar.blade.php:48:        .dor-calendar-grid .weekday { font-size: 11px; }
-resources/views/home/calendar.blade.php:121:    <div class="dor-calendar">
-resources/views/home/calendar.blade.php:124:        <div class="dor-calendar-types">
-resources/views/home/calendar.blade.php:125:            <nav class="dor-calendar-tabs" aria-label="{{ $languageId === 1 ? 'मिति प्रणाली' : 'Calendar systems' }}">
-resources/views/home/calendar.blade.php:130:            <span class="dor-calendar-source-links" aria-label="{{ $languageId === 1 ? 'बाह्य पात्रो स्रोतहरू' : 'External calendar references' }}">
-resources/views/home/calendar.blade.php:138:            <div class="dor-calendar-message">
-resources/views/home/calendar.blade.php:144:            <div class="dor-calendar-nav">
-resources/views/home/calendar.blade.php:160:            <div class="dor-calendar-grid">
-resources/views/home/calendar.blade.php:166:                    <div class="dor-calendar-empty"></div>
-resources/views/home/calendar.blade.php:243:                <div class="dor-calendar-message" style="margin-top:16px;">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:5:    .dor-calendar { max-width: 1050px; margin: 25px auto 40px; padding: 20px; background: #fff; border: 1px solid #e5e9ef; border-radius: 8px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:6:    .dor-calendar h2 { color: #142D4E; font-size: 24px; margin: 0 0 18px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:7:    .dor-calendar-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:8:    .dor-calendar-nav a { color: #1769AA; text-decoration: none; font-weight: 600; padding: 8px 12px; border: 1px solid #dce5ee; border-radius: 5px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:9:    .dor-calendar-nav a:hover { background: #1769AA; color: #fff; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:10:    .dor-calendar-types { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 16px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:11:    .dor-calendar-select { min-width: 190px; max-width: 100%; padding: 7px 30px 7px 10px; border: 1px solid #dce5ee; border-radius: 5px; background: #fff; color: #142D4E; font: inherit; font-size: 14px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:12:    .dor-calendar-source-links { display: inline-flex; align-items: center; gap: 4px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:13:    .dor-calendar-source-links a { display: inline-flex; align-items: center; justify-content: center; width: 27px; height: 27px; border: 1px solid #dce5ee; border-radius: 5px; color: #1769AA; text-decoration: none; font-size: 16px; line-height: 1; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:14:    .dor-calendar-source-links a:hover, .dor-calendar-source-links a:focus { background: #1769AA; border-color: #1769AA; color: #fff; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:15:    .dor-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid #e5e9ef; border-left: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:16:    .dor-calendar-grid > div { min-height: 72px; padding: 10px 5px; text-align: center; border-right: 1px solid #e5e9ef; border-bottom: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:17:    .dor-calendar-grid .weekday { min-height: auto; background: #f2f5f8; color: #142D4E; font-weight: 700; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:18:    .dor-calendar-grid .today { background: #e8f2fc; color: #075da5; font-weight: 700; outline: 2px solid #1769AA; outline-offset: -2px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:19:    .dor-calendar-empty { background: #fafbfc; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:20:    .dor-calendar-message { padding: 25px; background: #f7f9fb; border-left: 4px solid #1769AA; color: #394b5c; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:22:        .dor-calendar { margin: 12px 8px 25px; padding: 12px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:23:        .dor-calendar h2 { font-size: 20px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:24:        .dor-calendar-grid > div { min-height: 52px; padding: 7px 2px; font-size: 13px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:25:        .dor-calendar-grid .weekday { font-size: 11px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:76:    <div class="dor-calendar">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:79:        <div class="dor-calendar-types">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:80:            <select class="dor-calendar-select" aria-label="{{ $languageId === 1 ? 'मिति प्रणाली छान्नुहोस्' : 'Choose calendar system' }}" onchange="if (this.value) window.location.href = this.value">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:85:            <span class="dor-calendar-source-links" aria-label="{{ $languageId === 1 ? 'बाह्य पात्रो स्रोतहरू' : 'External calendar references' }}">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:93:            <div class="dor-calendar-message">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:99:            <div class="dor-calendar-nav">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:115:            <div class="dor-calendar-grid">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160825:121:                    <div class="dor-calendar-empty"></div>
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:5:    .dor-calendar { max-width: 1050px; margin: 25px auto 40px; padding: 20px; background: #fff; border: 1px solid #e5e9ef; border-radius: 8px; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:6:    .dor-calendar h2 { color: #142D4E; font-size: 24px; margin: 0 0 18px; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:7:    .dor-calendar-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:8:    .dor-calendar-nav a { color: #1769AA; text-decoration: none; font-weight: 600; padding: 8px 12px; border: 1px solid #dce5ee; border-radius: 5px; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:9:    .dor-calendar-nav a:hover { background: #1769AA; color: #fff; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:10:    .dor-calendar-types { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 16px; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:11:    .dor-calendar-select {
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:18:    .dor-calendar-select:focus { outline: 1px solid rgba(23, 105, 170, .35); outline-offset: 1px; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:19:    .dor-calendar-source-links { display: inline-flex; align-items: center; gap: 3px; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:20:    .dor-calendar-source-links a {
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:26:    .dor-calendar-source-links a:hover, .dor-calendar-source-links a:focus {
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:29:    .dor-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid #e5e9ef; border-left: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:30:    .dor-calendar-grid > div { min-height: 72px; padding: 10px 5px; text-align: center; border-right: 1px solid #e5e9ef; border-bottom: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:31:    .dor-calendar-grid .weekday { min-height: auto; background: #f2f5f8; color: #142D4E; font-weight: 700; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:32:    .dor-calendar-grid .today { background: #e8f2fc; color: #075da5; font-weight: 700; outline: 2px solid #1769AA; outline-offset: -2px; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:33:    .dor-calendar-empty { background: #fafbfc; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:34:    .dor-calendar-message { padding: 25px; background: #f7f9fb; border-left: 4px solid #1769AA; color: #394b5c; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:36:        .dor-calendar { margin: 12px 8px 25px; padding: 12px; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:37:        .dor-calendar h2 { font-size: 20px; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:38:        .dor-calendar-grid > div { min-height: 52px; padding: 7px 2px; font-size: 13px; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:39:        .dor-calendar-grid .weekday { font-size: 11px; }
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:90:    <div class="dor-calendar">
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:93:        <div class="dor-calendar-types">
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:94:            <select class="dor-calendar-select" aria-label="{{ $languageId === 1 ? 'मिति प्रणाली छान्नुहोस्' : 'Choose calendar system' }}" onchange="if (this.value) window.location.href = this.value">
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:99:            <span class="dor-calendar-source-links" aria-label="{{ $languageId === 1 ? 'बाह्य पात्रो स्रोतहरू' : 'External calendar references' }}">
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:107:            <div class="dor-calendar-message">
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:113:            <div class="dor-calendar-nav">
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:129:            <div class="dor-calendar-grid">
-resources/views/home/calendar.blade.php.before-calendar-link-icons-20261117-163649:135:                    <div class="dor-calendar-empty"></div>
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:5:    .dor-calendar { max-width: 1050px; margin: 25px auto 40px; padding: 20px; background: #fff; border: 1px solid #e5e9ef; border-radius: 8px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:6:    .dor-calendar h2 { color: #142D4E; font-size: 24px; margin: 0 0 18px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:7:    .dor-calendar-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:8:    .dor-calendar-nav a { color: #1769AA; text-decoration: none; font-weight: 600; padding: 8px 12px; border: 1px solid #dce5ee; border-radius: 5px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:9:    .dor-calendar-nav a:hover { background: #1769AA; color: #fff; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:10:    .dor-calendar-types { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 16px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:11:    .dor-calendar-select { min-width: 190px; max-width: 100%; padding: 7px 30px 7px 10px; border: 1px solid #dce5ee; border-radius: 5px; background: #fff; color: #142D4E; font: inherit; font-size: 14px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:12:    .dor-calendar-source-links { display: inline-flex; align-items: center; gap: 4px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:13:    .dor-calendar-source-links a { display: inline-flex; align-items: center; justify-content: center; width: 27px; height: 27px; border: 1px solid #dce5ee; border-radius: 5px; color: #1769AA; text-decoration: none; font-size: 16px; line-height: 1; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:14:    .dor-calendar-source-links a:hover, .dor-calendar-source-links a:focus { background: #1769AA; border-color: #1769AA; color: #fff; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:15:    .dor-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid #e5e9ef; border-left: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:16:    .dor-calendar-grid > div { min-height: 72px; padding: 10px 5px; text-align: center; border-right: 1px solid #e5e9ef; border-bottom: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:17:    .dor-calendar-grid .weekday { min-height: auto; background: #f2f5f8; color: #142D4E; font-weight: 700; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:18:    .dor-calendar-grid .today { background: #e8f2fc; color: #075da5; font-weight: 700; outline: 2px solid #1769AA; outline-offset: -2px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:19:    .dor-calendar-empty { background: #fafbfc; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:20:    .dor-calendar-message { padding: 25px; background: #f7f9fb; border-left: 4px solid #1769AA; color: #394b5c; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:22:        .dor-calendar { margin: 12px 8px 25px; padding: 12px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:23:        .dor-calendar h2 { font-size: 20px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:24:        .dor-calendar-grid > div { min-height: 52px; padding: 7px 2px; font-size: 13px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:25:        .dor-calendar-grid .weekday { font-size: 11px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:76:    <div class="dor-calendar">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:79:        <div class="dor-calendar-types">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:80:            <select class="dor-calendar-select" aria-label="{{ $languageId === 1 ? 'मिति प्रणाली छान्नुहोस्' : 'Choose calendar system' }}" onchange="if (this.value) window.location.href = this.value">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:85:            <span class="dor-calendar-source-links" aria-label="{{ $languageId === 1 ? 'बाह्य पात्रो स्रोतहरू' : 'External calendar references' }}">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:93:            <div class="dor-calendar-message">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:99:            <div class="dor-calendar-nav">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:115:            <div class="dor-calendar-grid">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-163417:121:                    <div class="dor-calendar-empty"></div>
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:5:    .dor-calendar { max-width: 1050px; margin: 25px auto 40px; padding: 20px; background: #fff; border: 1px solid #e5e9ef; border-radius: 8px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:6:    .dor-calendar h2 { color: #142D4E; font-size: 24px; margin: 0 0 18px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:7:    .dor-calendar-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:8:    .dor-calendar-nav a { color: #1769AA; text-decoration: none; font-weight: 600; padding: 8px 12px; border: 1px solid #dce5ee; border-radius: 5px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:9:    .dor-calendar-nav a:hover { background: #1769AA; color: #fff; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:10:    .dor-calendar-types { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 16px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:11:    .dor-calendar-select { min-width: 190px; max-width: 100%; padding: 7px 30px 7px 10px; border: 1px solid #dce5ee; border-radius: 5px; background: #fff; color: #142D4E; font: inherit; font-size: 14px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:12:    .dor-calendar-source-links { display: inline-flex; align-items: center; gap: 4px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:13:    .dor-calendar-source-links a { display: inline-flex; align-items: center; justify-content: center; width: 27px; height: 27px; border: 1px solid #dce5ee; border-radius: 5px; color: #1769AA; text-decoration: none; font-size: 16px; line-height: 1; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:14:    .dor-calendar-source-links a:hover, .dor-calendar-source-links a:focus { background: #1769AA; border-color: #1769AA; color: #fff; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:15:    .dor-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid #e5e9ef; border-left: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:16:    .dor-calendar-grid > div { min-height: 72px; padding: 10px 5px; text-align: center; border-right: 1px solid #e5e9ef; border-bottom: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:17:    .dor-calendar-grid .weekday { min-height: auto; background: #f2f5f8; color: #142D4E; font-weight: 700; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:18:    .dor-calendar-grid .today { background: #e8f2fc; color: #075da5; font-weight: 700; outline: 2px solid #1769AA; outline-offset: -2px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:19:    .dor-calendar-empty { background: #fafbfc; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:20:    .dor-calendar-message { padding: 25px; background: #f7f9fb; border-left: 4px solid #1769AA; color: #394b5c; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:22:        .dor-calendar { margin: 12px 8px 25px; padding: 12px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:23:        .dor-calendar h2 { font-size: 20px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:24:        .dor-calendar-grid > div { min-height: 52px; padding: 7px 2px; font-size: 13px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:25:        .dor-calendar-grid .weekday { font-size: 11px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:76:    <div class="dor-calendar">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:79:        <div class="dor-calendar-types">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:80:            <select class="dor-calendar-select" aria-label="{{ $languageId === 1 ? 'मिति प्रणाली छान्नुहोस्' : 'Choose calendar system' }}" onchange="if (this.value) window.location.href = this.value">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:85:            <span class="dor-calendar-source-links" aria-label="{{ $languageId === 1 ? 'बाह्य पात्रो स्रोतहरू' : 'External calendar references' }}">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:93:            <div class="dor-calendar-message">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:99:            <div class="dor-calendar-nav">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:115:            <div class="dor-calendar-grid">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160845:121:                    <div class="dor-calendar-empty"></div>
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:5:    .dor-calendar { max-width: 1050px; margin: 25px auto 40px; padding: 20px; background: #fff; border: 1px solid #e5e9ef; border-radius: 8px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:6:    .dor-calendar h2 { color: #142D4E; font-size: 24px; margin: 0 0 18px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:7:    .dor-calendar-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:8:    .dor-calendar-nav a, .dor-calendar-types a { color: #1769AA; text-decoration: none; font-weight: 600; padding: 8px 12px; border: 1px solid #dce5ee; border-radius: 5px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:9:    .dor-calendar-nav a:hover, .dor-calendar-types a:hover, .dor-calendar-types a.active { background: #1769AA; color: #fff; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:10:    .dor-calendar-types { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:11:    .dor-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid #e5e9ef; border-left: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:12:    .dor-calendar-grid > div { min-height: 72px; padding: 10px 5px; text-align: center; border-right: 1px solid #e5e9ef; border-bottom: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:13:    .dor-calendar-grid .weekday { min-height: auto; background: #f2f5f8; color: #142D4E; font-weight: 700; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:14:    .dor-calendar-grid .today { background: #e8f2fc; color: #075da5; font-weight: 700; outline: 2px solid #1769AA; outline-offset: -2px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:15:    .dor-calendar-empty { background: #fafbfc; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:16:    .dor-calendar-message { padding: 25px; background: #f7f9fb; border-left: 4px solid #1769AA; color: #394b5c; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:18:        .dor-calendar { margin: 12px 8px 25px; padding: 12px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:19:        .dor-calendar h2 { font-size: 20px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:20:        .dor-calendar-grid > div { min-height: 52px; padding: 7px 2px; font-size: 13px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:21:        .dor-calendar-grid .weekday { font-size: 11px; }
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:72:    <div class="dor-calendar">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:75:        <div class="dor-calendar-types">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:82:            <div class="dor-calendar-message">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:88:            <div class="dor-calendar-nav">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:104:            <div class="dor-calendar-grid">
-resources/views/home/calendar.blade.php.before-compact-calendar-dropdown-20261117-160456:110:                    <div class="dor-calendar-empty"></div>
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:5:    .dor-calendar { max-width: 1050px; margin: 25px auto 40px; padding: 20px; background: #fff; border: 1px solid #e5e9ef; border-radius: 8px; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:6:    .dor-calendar h2 { color: #142D4E; font-size: 24px; margin: 0 0 18px; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:7:    .dor-calendar-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:8:    .dor-calendar-nav a { color: #1769AA; text-decoration: none; font-weight: 600; padding: 8px 12px; border: 1px solid #dce5ee; border-radius: 5px; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:9:    .dor-calendar-nav a:hover { background: #1769AA; color: #fff; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:10:    .dor-calendar-types { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 16px; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:11:    .dor-calendar-select {
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:18:    .dor-calendar-select:focus { outline: 1px solid rgba(23, 105, 170, .35); outline-offset: 1px; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:19:    .dor-calendar-source-links { display: inline-flex; align-items: center; gap: 3px; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:20:    .dor-calendar-source-links a {
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:26:    .dor-calendar-source-links a:hover, .dor-calendar-source-links a:focus {
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:29:    .dor-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid #e5e9ef; border-left: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:30:    .dor-calendar-grid > div { min-height: 72px; padding: 10px 5px; text-align: center; border-right: 1px solid #e5e9ef; border-bottom: 1px solid #e5e9ef; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:31:    .dor-calendar-grid .weekday { min-height: auto; background: #f2f5f8; color: #142D4E; font-weight: 700; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:32:    .dor-calendar-grid .today { background: #e8f2fc; color: #075da5; font-weight: 700; outline: 2px solid #1769AA; outline-offset: -2px; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:33:    .dor-calendar-empty { background: #fafbfc; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:34:    .dor-calendar-message { padding: 25px; background: #f7f9fb; border-left: 4px solid #1769AA; color: #394b5c; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:36:        .dor-calendar { margin: 12px 8px 25px; padding: 12px; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:37:        .dor-calendar h2 { font-size: 20px; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:38:        .dor-calendar-grid > div { min-height: 52px; padding: 7px 2px; font-size: 13px; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:39:        .dor-calendar-grid .weekday { font-size: 11px; }
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:90:    <div class="dor-calendar">
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:93:        <div class="dor-calendar-types">
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:94:            <select class="dor-calendar-select" aria-label="{{ $languageId === 1 ? 'मिति प्रणाली छान्नुहोस्' : 'Choose calendar system' }}" onchange="if (this.value) window.location.href = this.value">
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:99:            <span class="dor-calendar-source-links" aria-label="{{ $languageId === 1 ? 'बाह्य पात्रो स्रोतहरू' : 'External calendar references' }}">
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:107:            <div class="dor-calendar-message">
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:113:            <div class="dor-calendar-nav">
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:129:            <div class="dor-calendar-grid">
-resources/views/home/calendar.blade.php.before-date-display-20261117-171848:135:                    <div class="dor-calendar-empty"></div>
-resources/views/layout/admin/sidebar.blade.php:67:            <li id="dor-calendar-holidays" class="{{ request()->routeIs('admin.dor-calendar.holidays.*') ? 'active' : '' }}">
-resources/views/layout/admin/sidebar.blade.php:68:                <a href="{{ route('admin.dor-calendar.holidays.index') }}">
-resources/views/layout/admin/sidebar.blade.php:184:            <li id="dor-calendar-holidays" class="{{ request()->routeIs('admin.dor-calendar.holidays.*') ? 'active' : '' }}">
-resources/views/layout/admin/sidebar.blade.php:185:                <a href="{{ route('admin.dor-calendar.holidays.index') }}">
-resources/views/dor_calendar/admin/holidays.blade.php:73:        <h3>DoR Calendar - Holiday Management</h3>
-resources/views/dor_calendar/admin/holidays.blade.php:91:                <form method="POST" action="{{ route('admin.dor-calendar.holidays.store') }}">
-resources/views/dor_calendar/admin/holidays.blade.php:184:                            <form method="POST" action="{{ route('admin.dor-calendar.holidays.destroy', $holiday->id) }}"
-resources/views/dor_calendar/admin/holidays.blade.php:194:                            <form method="POST" action="{{ route('admin.dor-calendar.holidays.update', $holiday->id) }}">
+===== ROLE RESTRICTION MIDDLEWARE =====
+app/Http/Middleware/RestrictAdminRoles.php-3-namespace App\Http\Middleware;
+app/Http/Middleware/RestrictAdminRoles.php-4-
+app/Http/Middleware/RestrictAdminRoles.php-5-use Closure;
+app/Http/Middleware/RestrictAdminRoles.php-6-use Illuminate\Http\Request;
+app/Http/Middleware/RestrictAdminRoles.php-7-use Illuminate\Support\Facades\Auth;
+app/Http/Middleware/RestrictAdminRoles.php-8-use Illuminate\Support\Facades\DB;
+app/Http/Middleware/RestrictAdminRoles.php-9-use Symfony\Component\HttpFoundation\Response;
+app/Http/Middleware/RestrictAdminRoles.php-10-
+app/Http/Middleware/RestrictAdminRoles.php:11:class RestrictAdminRoles
+app/Http/Middleware/RestrictAdminRoles.php-12-{
+app/Http/Middleware/RestrictAdminRoles.php-13-    public function handle(Request $request, Closure $next): Response
+app/Http/Middleware/RestrictAdminRoles.php-14-    {
+app/Http/Middleware/RestrictAdminRoles.php-15-        if (!Auth::check()) {
+app/Http/Middleware/RestrictAdminRoles.php-16-            return redirect()->route('admin.login');
+app/Http/Middleware/RestrictAdminRoles.php-17-        }
+app/Http/Middleware/RestrictAdminRoles.php-18-
+app/Http/Middleware/RestrictAdminRoles.php-19-        $roleId = (int) Auth::user()->user_type_id;
+app/Http/Middleware/RestrictAdminRoles.php-20-
+app/Http/Middleware/RestrictAdminRoles.php-21-        // Employee accounts must use the separate Employee Portal, never Admin routes.
+app/Http/Middleware/RestrictAdminRoles.php-22-        abort_if(
+app/Http/Middleware/RestrictAdminRoles.php-23-            $roleId === 19,
+app/Http/Middleware/RestrictAdminRoles.php-24-            403,
+app/Http/Middleware/RestrictAdminRoles.php-25-            'Employee accounts cannot access the Admin Portal.'
+app/Http/Middleware/RestrictAdminRoles.php-26-        );
+app/Http/Middleware/RestrictAdminRoles.php-27-
+app/Http/Middleware/RestrictAdminRoles.php-28-        // Legacy ACL, User Type and Module administration is Super Admin only.
+app/Http/Middleware/RestrictAdminRoles.php-29-        $adminPath = trim($request->path(), '/');
+app/Http/Middleware/RestrictAdminRoles.php-30-        $superAdminOnlyPaths = [
+app/Http/Middleware/RestrictAdminRoles.php-31-            'admin/access-control',
+app/Http/Middleware/RestrictAdminRoles.php-32-            'admin/access-control-user',
+app/Http/Middleware/RestrictAdminRoles.php-33-            'admin/acess-control',
+app/Http/Middleware/RestrictAdminRoles.php-34-            'admin/acess-control-user',
+app/Http/Middleware/RestrictAdminRoles.php-35-            'admin/usertypes',
+app/Http/Middleware/RestrictAdminRoles.php-36-            'admin/usertype',
+app/Http/Middleware/RestrictAdminRoles.php-37-            'admin/module',
+app/Http/Middleware/RestrictAdminRoles.php-38-        ];
+app/Http/Middleware/RestrictAdminRoles.php-39-
+app/Http/Middleware/RestrictAdminRoles.php-40-        foreach ($superAdminOnlyPaths as $restrictedPath) {
+app/Http/Middleware/RestrictAdminRoles.php-41-            if (
+app/Http/Middleware/RestrictAdminRoles.php-42-                $adminPath === $restrictedPath ||
+app/Http/Middleware/RestrictAdminRoles.php-43-                str_starts_with($adminPath, $restrictedPath . '/')
+app/Http/Middleware/RestrictAdminRoles.php-44-            ) {
+app/Http/Middleware/RestrictAdminRoles.php-45-                abort_unless(
+app/Http/Middleware/RestrictAdminRoles.php-46-                    $roleId === 2,
+app/Http/Middleware/RestrictAdminRoles.php-47-                    403,
+app/Http/Middleware/RestrictAdminRoles.php-48-                    'You are not authorized to manage legacy access controls.'
+app/Http/Middleware/RestrictAdminRoles.php-49-                );
+app/Http/Middleware/RestrictAdminRoles.php-50-            }
+app/Http/Middleware/RestrictAdminRoles.php-51-        }
+app/Http/Middleware/RestrictAdminRoles.php-52-
+app/Http/Middleware/RestrictAdminRoles.php-53-        // Dedicated Contact Directory Admin: allow Directory routes only.
+app/Http/Middleware/RestrictAdminRoles.php-54-        if ($roleId === 18) {
+app/Http/Middleware/RestrictAdminRoles.php-55-            $user = Auth::user();
+app/Http/Middleware/RestrictAdminRoles.php-56-
+app/Http/Middleware/RestrictAdminRoles.php-57-            abort_unless(
+app/Http/Middleware/RestrictAdminRoles.php-58-                (string) $user->is_active === '1' && $user->deleted_at === null,
+app/Http/Middleware/RestrictAdminRoles.php-59-                403,
+app/Http/Middleware/RestrictAdminRoles.php-60-                'This account is inactive.'
+app/Http/Middleware/RestrictAdminRoles.php-61-            );
+app/Http/Middleware/RestrictAdminRoles.php-62-
+app/Http/Middleware/RestrictAdminRoles.php-63-            $route = $request->route();
+app/Http/Middleware/RestrictAdminRoles.php-64-            $routeName = $route ? $route->getName() : null;
+app/Http/Middleware/RestrictAdminRoles.php-65-
+app/Http/Middleware/RestrictAdminRoles.php-66-            $isEmployeePhotoStudioRoute = $route
+app/Http/Middleware/RestrictAdminRoles.php-67-                && in_array($routeName, [
+app/Http/Middleware/RestrictAdminRoles.php-68-                    'admin.photo-studio.create',
+app/Http/Middleware/RestrictAdminRoles.php-69-                    'admin.photo-studio.preview',
+app/Http/Middleware/RestrictAdminRoles.php-70-                    'admin.photo-studio.download',
+app/Http/Middleware/RestrictAdminRoles.php-71-                    'admin.photo-studio.existing-download',
+app/Http/Middleware/RestrictAdminRoles.php-72-                    'admin.photo-studio.reject',
+app/Http/Middleware/RestrictAdminRoles.php-73-                ], true)
+app/Http/Middleware/RestrictAdminRoles.php-74-                && $route->parameter('type') === 'employee';
+app/Http/Middleware/RestrictAdminRoles.php-75-
+app/Http/Middleware/RestrictAdminRoles.php-76-            $isLegacyEmployeeList = $routeName === 'admin.staffs'
+--
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-2-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-3-namespace App\Http\Middleware;
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-4-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-5-use Closure;
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-6-use Illuminate\Http\Request;
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-7-use Illuminate\Support\Facades\Auth;
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-8-use Symfony\Component\HttpFoundation\Response;
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-9-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651:10:class RestrictAdminRoles
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-11-{
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-12-    public function handle(Request $request, Closure $next): Response
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-13-    {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-14-        if (!Auth::check()) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-15-            return redirect()->route('admin.login');
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-16-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-17-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-18-        $roleId = (int) Auth::user()->user_type_id;
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-19-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-20-        // Super Admin and other existing roles retain their current rules.
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-21-        if (!in_array($roleId, [12, 13], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-22-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-23-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-24-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-25-        $route = $request->route();
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-26-        $routeName = $route ? $route->getName() : null;
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-27-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-28-        $commonAllowed = [
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-29-            'dashboard',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-30-            'admin.logout',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-31-            'admin.change.password',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-32-            'admin.change.password.post',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-33-            'admin.circulars',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-34-            'admin.circular.view',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-35-        ];
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-36-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-37-        if (in_array($routeName, $commonAllowed, true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-38-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-39-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-40-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-41-        // Permit the unnamed /admin landing route as well.
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-43-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-44-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-45-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-46-        if ($roleId === 12) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-49-                return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-50-            }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-51-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-52-            // OfficeController enforces ownership of the Office Profile.
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-54-                return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-55-            }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-56-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-57-            // These modules are not granted to Role 12 in group_access_list.
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-58-            $restrictedRoutePrefixes = [
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-59-                'admin.users',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-60-                'admin.user.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-61-                'admin.usertypes',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-62-                'admin.usertype.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-63-                'admin.offices',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-64-                'admin.office.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-65-                'admin.access.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-66-                'admin.module.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-67-            ];
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-68-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-69-            foreach ($restrictedRoutePrefixes as $prefix) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-70-                if ($routeName && str_starts_with($routeName, $prefix)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-71-                    abort(403, 'You are not authorized to access this administrative section.');
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-72-                }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-73-            }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-74-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-content-access-20261116-195651-75-            // Also protect ACL routes that do not have route names.
+--
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-2-
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-3-namespace App\Http\Middleware;
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-4-
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-5-use Closure;
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-6-use Illuminate\Http\Request;
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-7-use Illuminate\Support\Facades\Auth;
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-8-use Symfony\Component\HttpFoundation\Response;
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-9-
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718:10:class RestrictAdminRoles
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-11-{
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-12-    public function handle(Request $request, Closure $next): Response
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-13-    {
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-14-        if (!Auth::check()) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-15-            return redirect()->route('admin.login');
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-16-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-17-
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-18-        $roleId = (int) Auth::user()->user_type_id;
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-19-
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-20-        // Super Admin and other existing roles retain their current rules.
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-21-        if (!in_array($roleId, [12, 13], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-22-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-23-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-24-
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-25-        $route = $request->route();
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-26-        $routeName = $route ? $route->getName() : null;
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-27-
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-28-        $commonAllowed = [
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-29-            'dashboard',
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-30-            'admin.logout',
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-31-            'admin.change.password',
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-32-            'admin.change.password.post',
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-33-            'admin.circulars',
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-34-            'admin.circular.view',
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-35-        ];
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-36-
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-37-        if (in_array($routeName, $commonAllowed, true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-38-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-39-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-40-
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-41-        // Permit the unnamed /admin landing route as well.
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-43-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-44-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-45-
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-46-        if ($roleId === 12) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-49-                return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-50-            }
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-51-
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-52-            // OfficeController enforces ownership of the Office Profile.
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-54-                return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-55-            }
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-56-
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-57-            // These modules are not granted to Role 12 in group_access_list.
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-58-            $restrictedRoutePrefixes = [
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-59-                'admin.users',
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-60-                'admin.user.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-61-                'admin.usertypes',
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-62-                'admin.usertype.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-63-                'admin.offices',
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-64-                'admin.office.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-65-                'admin.access.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-66-                'admin.module.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-67-            ];
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-68-
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-69-            foreach ($restrictedRoutePrefixes as $prefix) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-70-                if ($routeName && str_starts_with($routeName, $prefix)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-71-                    abort(403, 'You are not authorized to access this administrative section.');
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-72-                }
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-73-            }
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-74-
+app/Http/Middleware/RestrictAdminRoles.php.bak-office-sortorder-20261116-195718-75-            // Also protect ACL routes that do not have route names.
+--
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-2-
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-3-namespace App\Http\Middleware;
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-4-
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-5-use Closure;
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-6-use Illuminate\Http\Request;
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-7-use Illuminate\Support\Facades\Auth;
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-8-use Symfony\Component\HttpFoundation\Response;
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-9-
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912:10:class RestrictAdminRoles
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-11-{
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-12-    public function handle(Request $request, Closure $next): Response
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-13-    {
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-14-        if (!Auth::check()) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-15-            return redirect()->route('admin.login');
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-16-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-17-
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-18-        $roleId = (int) Auth::user()->user_type_id;
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-19-
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-20-        // Super Admin and other existing roles retain their current rules.
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-21-        if (!in_array($roleId, [12, 13], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-22-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-23-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-24-
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-25-        $route = $request->route();
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-26-        $routeName = $route ? $route->getName() : null;
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-27-
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-28-        $commonAllowed = [
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-29-            'dashboard',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-30-            'admin.logout',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-31-            'admin.change.password',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-32-            'admin.change.password.post',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-33-            'admin.circulars',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-34-            'admin.circular.view',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-35-        ];
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-36-
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-37-        if (in_array($routeName, $commonAllowed, true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-38-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-39-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-40-
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-41-        // Permit the unnamed /admin landing route as well.
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-43-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-44-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-45-
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-46-        if ($roleId === 12) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-49-                return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-50-            }
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-51-
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-52-            // OfficeController enforces ownership of the Office Profile.
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-54-                return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-55-            }
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-56-
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-57-            // These modules are not granted to Role 12 in group_access_list.
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-58-            $restrictedRoutePrefixes = [
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-59-                'admin.users',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-60-                'admin.user.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-61-                'admin.usertypes',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-62-                'admin.usertype.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-63-                'admin.offices',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-64-                'admin.office.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-65-                'office.sortorder',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-66-                'admin.circular.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-67-                'admin.access.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-68-                'admin.module.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-69-            ];
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-70-
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-71-            foreach ($restrictedRoutePrefixes as $prefix) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-72-                if ($routeName && str_starts_with($routeName, $prefix)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-73-                    abort(403, 'You are not authorized to access this administrative section.');
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-74-                }
+app/Http/Middleware/RestrictAdminRoles.php.bak-global-settings-restriction-20261116-195912-75-            }
+--
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-2-
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-3-namespace App\Http\Middleware;
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-4-
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-5-use Closure;
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-6-use Illuminate\Http\Request;
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-7-use Illuminate\Support\Facades\Auth;
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-8-use Symfony\Component\HttpFoundation\Response;
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-9-
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final:10:class RestrictAdminRoles
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-11-{
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-12-    public function handle(Request $request, Closure $next): Response
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-13-    {
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-14-        if (!Auth::check()) {
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-15-            return redirect()->route('admin.login');
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-16-        }
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-17-
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-18-        $roleId = (int) Auth::user()->user_type_id;
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-19-
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-20-        // Super Admin, Project Admin and other existing roles retain their current rules.
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-21-        if (!in_array($roleId, [12, 13], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-22-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-23-        }
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-24-
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-25-        $route = $request->route();
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-26-        $routeName = $route ? $route->getName() : null;
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-27-
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-28-        $commonAllowed = [
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-29-            'dashboard',
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-30-            'admin.logout',
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-31-            'admin.change.password',
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-32-            'admin.change.password.post',
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-33-            'admin.circulars',
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-34-            'admin.circular.view',
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-35-        ];
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-36-
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-37-        if (in_array($routeName, $commonAllowed, true)) {
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-38-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-39-        }
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-40-
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-41-        // Permit the unnamed /admin landing route as well.
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-43-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-44-        }
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-45-
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-46-        if ($roleId === 12) {
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-49-                return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-50-            }
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-51-
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-52-            // OfficeController separately enforces ownership of the Office Profile.
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-54-                return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-55-            }
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-56-        }
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-57-
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-58-        abort(403, 'You are not authorized to access this administrative section.');
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-59-    }
+app/Http/Middleware/RestrictAdminRoles.php.before-role12-restore-final-60-}
+--
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-2-
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-3-namespace App\Http\Middleware;
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-4-
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-5-use Closure;
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-6-use Illuminate\Http\Request;
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-7-use Illuminate\Support\Facades\Auth;
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-8-use Symfony\Component\HttpFoundation\Response;
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-9-
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500:10:class RestrictAdminRoles
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-11-{
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-12-    public function handle(Request $request, Closure $next): Response
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-13-    {
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-14-        if (!Auth::check()) {
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-15-            return redirect()->route('admin.login');
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-16-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-17-
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-18-        $roleId = (int) Auth::user()->user_type_id;
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-19-
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-20-        // Super Admin and other existing roles retain their current rules.
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-21-        if (!in_array($roleId, [12, 13], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-22-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-23-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-24-
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-25-        $route = $request->route();
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-26-        $routeName = $route ? $route->getName() : null;
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-27-
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-28-        $commonAllowed = [
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-29-            'dashboard',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-30-            'admin.logout',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-31-            'admin.change.password',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-32-            'admin.change.password.post',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-33-            'admin.circulars',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-34-            'admin.circular.view',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-35-        ];
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-36-
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-37-        if (in_array($routeName, $commonAllowed, true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-38-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-39-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-40-
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-41-        // Permit the unnamed /admin landing route as well.
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-43-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-44-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-45-
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-46-        if ($roleId === 12) {
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-49-                return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-50-            }
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-51-
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-52-            // OfficeController enforces ownership of the Office Profile.
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-54-                return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-55-            }
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-56-
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-57-            // These modules are not granted to Role 12 in group_access_list.
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-58-            $restrictedRoutePrefixes = [
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-59-                'admin.users',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-60-                'admin.user.',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-61-                'admin.usertypes',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-62-                'admin.usertype.',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-63-                'admin.offices',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-64-                'admin.office.',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-65-                'office.sortorder',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-66-                'admin.circular.',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-67-                'admin.website-theme.',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-68-                'admin.website-identity.',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-69-                'admin.access.',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-70-                'admin.module.',
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-71-            ];
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-72-
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-73-            foreach ($restrictedRoutePrefixes as $prefix) {
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-74-                if ($routeName && str_starts_with($routeName, $prefix)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak.20261202_125500-75-                    abort(403, 'You are not authorized to access this administrative section.');
+--
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-2-
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-3-namespace App\Http\Middleware;
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-4-
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-5-use Closure;
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-6-use Illuminate\Http\Request;
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-7-use Illuminate\Support\Facades\Auth;
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-8-use Symfony\Component\HttpFoundation\Response;
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-9-
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816:10:class RestrictAdminRoles
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-11-{
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-12-    public function handle(Request $request, Closure $next): Response
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-13-    {
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-14-        if (!Auth::check()) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-15-            return redirect()->route('admin.login');
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-16-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-17-
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-18-        $roleId = (int) Auth::user()->user_type_id;
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-19-
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-20-        // Super Admin and other existing roles retain their current rules.
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-21-        if (!in_array($roleId, [12, 13], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-22-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-23-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-24-
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-25-        $route = $request->route();
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-26-        $routeName = $route ? $route->getName() : null;
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-27-
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-28-        $commonAllowed = [
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-29-            'dashboard',
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-30-            'admin.logout',
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-31-            'admin.change.password',
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-32-            'admin.change.password.post',
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-33-            'admin.circulars',
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-34-            'admin.circular.view',
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-35-        ];
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-36-
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-37-        if (in_array($routeName, $commonAllowed, true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-38-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-39-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-40-
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-41-        // Permit the unnamed /admin landing route as well.
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-42-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-43-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-44-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-45-
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-46-        if ($roleId === 12) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-47-            // Office Admin may manage Circular Admin accounts through dedicated routes.
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-48-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-49-                return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-50-            }
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-51-
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-52-            // OfficeController enforces ownership of the Office Profile.
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-53-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-54-                return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-55-            }
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-56-
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-57-            // These modules are not granted to Role 12 in group_access_list.
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-58-            $restrictedRoutePrefixes = [
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-59-                'admin.users',
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-60-                'admin.user.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-61-                'admin.usertypes',
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-62-                'admin.usertype.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-63-                'admin.offices',
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-64-                'admin.office.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-65-                'office.sortorder',
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-66-                'admin.access.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-67-                'admin.module.',
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-68-            ];
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-69-
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-70-            foreach ($restrictedRoutePrefixes as $prefix) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-71-                if ($routeName && str_starts_with($routeName, $prefix)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-72-                    abort(403, 'You are not authorized to access this administrative section.');
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-73-                }
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-74-            }
+app/Http/Middleware/RestrictAdminRoles.php.bak-circular-add-restriction-20261116-195816-75-
+--
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-2-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-3-namespace App\Http\Middleware;
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-4-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-5-use Closure;
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-6-use Illuminate\Http\Request;
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-7-use Illuminate\Support\Facades\Auth;
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-8-use Symfony\Component\HttpFoundation\Response;
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-9-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512:10:class RestrictAdminRoles
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-11-{
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-12-    public function handle(Request $request, Closure $next): Response
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-13-    {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-14-        if (!Auth::check()) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-15-            return redirect()->route('admin.login');
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-16-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-17-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-18-        $roleId = (int) Auth::user()->user_type_id;
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-19-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-20-        // Restore Office Admin's previous authenticated admin route access.
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-21-        if ($roleId === 12) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-22-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-23-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-24-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-25-        // Super Admin, Project Admin and other existing roles retain their current rules.
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-26-        if (!in_array($roleId, [12, 13], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-27-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-28-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-29-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-30-        $route = $request->route();
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-31-        $routeName = $route ? $route->getName() : null;
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-32-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-33-        $commonAllowed = [
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-34-            'dashboard',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-35-            'admin.logout',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-36-            'admin.change.password',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-37-            'admin.change.password.post',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-38-            'admin.circulars',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-39-            'admin.circular.view',
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-40-        ];
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-41-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-42-        if (in_array($routeName, $commonAllowed, true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-43-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-44-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-45-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-46-        // Permit the unnamed /admin landing route as well.
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-47-        if (in_array(trim($request->path(), '/'), ['admin', 'admin/home'], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-48-            return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-49-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-50-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-51-        if ($roleId === 12) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-52-            // Office Admin may manage Circular Admin accounts through dedicated routes.
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-53-            if ($routeName && str_starts_with($routeName, 'admin.circular-admin.')) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-54-                return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-55-            }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-56-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-57-            // OfficeController separately enforces ownership of the Office Profile.
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-58-            if (in_array($routeName, ['admin.office.edit', 'admin.office.update'], true)) {
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-59-                return $next($request);
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-60-            }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-61-        }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-62-
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-63-        abort(403, 'You are not authorized to access this administrative section.');
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-64-    }
+app/Http/Middleware/RestrictAdminRoles.php.bak-role12-scope-20261116-195512-65-}
 doradmin@dorweb:/var/www/dor$
