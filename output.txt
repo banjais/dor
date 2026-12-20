@@ -1,1518 +1,2694 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
+php artisan tinker --execute='
+foreach ([
+    "employees",
+    "employee_transfer_requests",
+    "employee_office_assignments",
+    "employee_transfer_review_steps",
+    "employee_audit_logs"
+] as $table) {
+    echo PHP_EOL."===== ".$table." =====".PHP_EOL;
+    dump(Schema::getColumnListing($table));
+}
 
-echo "===== HOME MODEL: REMAINING METHODS ====="
-sed -n '240,520p' app/Models/Home.php
+echo PHP_EOL."===== ALL TRANSFER RECORDS =====".PHP_EOL;
+dump(DB::table("employee_transfer_requests as tr")
+    ->leftJoin("employees as e", "e.id", "=", "tr.employee_master_id")
+    ->orderBy("tr.id")
+    ->get([
+        "tr.id", "tr.employee_master_id", "e.employee_id",
+        "tr.from_assignment_id", "tr.from_office_id",
+        "tr.to_office_id", "tr.proposed_designation",
+        "tr.effective_date", "tr.status", "tr.approved_by",
+        "tr.executed_at"
+    ]));
 
-echo "===== EMPLOYEE MASTER CONTROLLER: INDEX AND REMAINING METHODS ====="
-sed -n '220,620p' app/Http/Controllers/Admin/EmployeeMasterController.php
+echo PHP_EOL."===== ACTIVE PRIMARY ASSIGNMENTS =====".PHP_EOL;
+dump(DB::table("employee_office_assignments")
+    ->where("is_primary", 1)
+    ->whereNull("valid_to")
+    ->orderBy("employee_master_id")
+    ->get([
+        "id", "employee_master_id", "office_id",
+        "designation", "valid_from", "source_transfer_request_id"
+    ]));
+'
 
-echo "===== EMPLOYEE MASTER MIGRATION ====="
-sed -n '1,430p' database/migrations/2026_12_01_231856_create_employee_master_tables.php
+===== employees =====
+array:13 [
+  0 => "id"
+  1 => "employee_id"
+  2 => "photo_path"
+  3 => "date_of_birth"
+  4 => "employment_status"
+  5 => "contact_status_master_id"
+  6 => "retirement_date"
+  7 => "is_verified"
+  8 => "verified_by"
+  9 => "verified_at"
+  10 => "created_at"
+  11 => "updated_at"
+  12 => "deleted_at"
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
 
-echo "===== HOME OFFICER DISPLAY DATA SOURCES ====="
-grep -RniE "homeDirectorGeneral|homeInformationOfficer|homeGrievanceOfficer|homespokeperson|getHomePageSpokeperson" app resources/views --exclude='*.bak*' | head -180
+===== employee_transfer_requests =====
+array:17 [
+  0 => "id"
+  1 => "employee_master_id"
+  2 => "from_assignment_id"
+  3 => "from_office_id"
+  4 => "to_office_id"
+  5 => "proposed_designation"
+  6 => "effective_date"
+  7 => "transfer_reason"
+  8 => "decision_reference"
+  9 => "attachment_path"
+  10 => "status"
+  11 => "requested_by"
+  12 => "approved_by"
+  13 => "approved_at"
+  14 => "executed_at"
+  15 => "created_at"
+  16 => "updated_at"
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
 
-echo "===== SIDEBAR ROLE SECTIONS ====="
-sed -n '1,205p' resources/views/layout/admin/sidebar.blade.php
+===== employee_office_assignments =====
+array:18 [
+  0 => "id"
+  1 => "employee_master_id"
+  2 => "office_id"
+  3 => "designation"
+  4 => "designation_id"
+  5 => "designation_master_id"
+  6 => "assignment_type"
+  7 => "is_primary"
+  8 => "valid_from"
+  9 => "valid_to"
+  10 => "source_reference"
+  11 => "source_transfer_request_id"
+  12 => "remarks"
+  13 => "created_by"
+  14 => "verified_by"
+  15 => "created_at"
+  16 => "updated_at"
+  17 => "active_primary_employee_id"
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
 
-echo "===== EMPLOYEE MASTER ROUTES ====="
-sed -n '285,335p' routes/web.php
-===== HOME MODEL: REMAINING METHODS =====
-     * @param int $langId
-     * @return object
-     */
-    public static function getHomePageSpokeperson($showIn, $officeId, $langId)
-    {
-        $result = Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
-            ->select(
-                'home.id',
-                'home.office_id',
-                'home.home_url',
-                'home.home_attachment',
-                'home_detail.home_heading',
-                'home_detail.home_description',
-                'home_detail.home_page_title',
-                'home.home_meta_tags',
-                'home.home_meta_description',
-                'home.data_1',
-                'home.data_2',
-                'home.data_3',
-                'home.data_4'
-            )
-            ->where('home.office_id', $officeId)
-            ->where('home.show_in', $showIn)
-            ->where('home_detail.language_id', $langId)
-            ->where('home.home_url', 'dor-spoke-person')
-            ->where('home.is_active', '1')
-            ->where('home.is_deleted', '0')
-            ->first();
-        // dd($result);
-        return $result;
+===== employee_transfer_review_steps =====
+array:10 [
+  0 => "id"
+  1 => "transfer_request_id"
+  2 => "review_stage"
+  3 => "review_round"
+  4 => "office_id"
+  5 => "reviewer_user_id"
+  6 => "status"
+  7 => "remarks"
+  8 => "reviewed_at"
+  9 => "step_order"
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
+
+===== employee_audit_logs =====
+array:12 [
+  0 => "id"
+  1 => "employee_master_id"
+  2 => "user_id"
+  3 => "action"
+  4 => "table_name"
+  5 => "record_id"
+  6 => "old_values"
+  7 => "new_values"
+  8 => "change_reason"
+  9 => "ip_address"
+  10 => "user_agent"
+  11 => "created_at"
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
+
+===== ALL TRANSFER RECORDS =====
+Illuminate\Support\Collection^ {#7262
+  #items: array:1 [
+    0 => {#7257
+      +"id": 1
+      +"employee_master_id": 110
+      +"employee_id": null
+      +"from_assignment_id": 110
+      +"from_office_id": 268
+      +"to_office_id": 119
+      +"proposed_designation": null
+      +"effective_date": "2026-12-11"
+      +"status": "executed"
+      +"approved_by": 361
+      +"executed_at": "2026-12-13 00:40:37"
     }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
 
-    /**
-     * get home page setions data
-     * @param int $showIn
-     * @param int $officeId
-     * @param int $langId
-     * @return object
-     */
-    public static function getHomePageInformationOfficer($showIn, $officeId, $langId)
-    {
-        $result = Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
-            ->select(
-                'home.id',
-                'home.office_id',
-                'home.home_url',
-                'home.home_attachment',
-                'home_detail.home_heading',
-                'home_detail.home_description',
-                'home_detail.home_page_title',
-                'home.home_meta_tags',
-                'home.home_meta_description',
-                'home.data_1',
-                'home.data_2',
-                'home.data_3',
-                'home.data_4'
-            )
-            ->where('home.office_id', $officeId)
-            ->where('home.show_in', $showIn)
-            ->where('home_detail.language_id', $langId)
-            ->where('home.home_url', 'information-officer')
-            ->where('home.is_active', '1')
-            ->where('home.is_deleted', '0')
-            ->first();
-        // dd($result);
-        return $result;
+===== ACTIVE PRIMARY ASSIGNMENTS =====
+Illuminate\Support\Collection^ {#7257
+  #items: array:2265 [
+    0 => {#7253
+      +"id": 1
+      +"employee_master_id": 1
+      +"office_id": 79
+      +"designation": "Senior Division Engineer"
+      +"valid_from": "2025-09-25"
+      +"source_transfer_request_id": null
     }
-
-    public static function getHomePageDirectorGeneral($showIn, $officeId, $langId)
-    {
-        $result = Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
-            ->select(
-                'home.id',
-                'home.office_id',
-                'home.home_url',
-                'home.home_attachment',
-                'home_detail.home_heading',
-                'home_detail.home_description',
-                'home_detail.home_page_title',
-                'home.home_meta_tags',
-                'home.home_meta_description',
-                'home.data_1',
-                'home.data_2',
-                'home.data_3',
-                'home.data_4'
-            )
-            ->where('home.office_id', $officeId)
-            // ->where('home.show_in', $showIn)
-            ->where('home_detail.language_id', $langId)
-            ->where('home.home_url', 'message-from-director-general')
-            ->where('home.is_active', '1')
-            ->where('home.is_deleted', '0')
-            ->first();
-        // dd($result);
-        return $result;
+    1 => {#7263
+      +"id": 2
+      +"employee_master_id": 2
+      +"office_id": 74
+      +"designation": "Chief Account Officer"
+      +"valid_from": "2025-09-24"
+      +"source_transfer_request_id": null
     }
-
-    /**
-     * get home page setions data
-     * @param int $showIn
-     * @param int $officeId
-     * @param int $langId
-     * @return object
-     */
-    public static function getHomePageGrievanceOfficer($showIn, $officeId, $langId)
-    {
-        return Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
-            ->select(
-                'home.id',
-                'home.office_id',
-                'home.home_url',
-                'home.home_attachment',
-                'home_detail.home_heading',
-                'home_detail.home_description',
-                'home_detail.home_page_title',
-                'home.home_meta_tags',
-                'home.home_meta_description',
-                'home.data_1',
-                'home.data_2',
-                'home.data_3',
-                'home.data_4'
-            )
-            ->where('home.office_id', $officeId)
-            ->where('home.show_in', $showIn)
-            ->where('home_detail.language_id', $langId)
-            ->where('home.home_url', 'grievance-hearing-officer')
-            ->where('home.is_active', '1')
-            ->where('home.is_deleted', '0')
-            ->first();
+    2 => {#7267
+      +"id": 3
+      +"employee_master_id": 3
+      +"office_id": 77
+      +"designation": "Senior Division Engineer"
+      +"valid_from": "2025-09-24"
+      +"source_transfer_request_id": null
     }
-
-    public static function getHomePageWorkingarea($showIn, $officeId, $langId)
-    {
-        $result = Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
-            ->select(
-                'home.id',
-                'home.office_id',
-                'home.home_url',
-                'home.home_attachment',
-                'home_detail.home_heading',
-                'home_detail.home_description'
-            )
-            ->where('home.office_id', $officeId)
-            ->where('home.show_in', $showIn)
-            ->where('home_detail.language_id', $langId)
-            ->where('home.home_url', 'working-area')
-            ->where('home.is_active', '1')
-            ->where('home.is_deleted', '0')
-            ->first();
-        return $result;
+    3 => {#7265
+      +"id": 4
+      +"employee_master_id": 4
+      +"office_id": 85
+      +"designation": "Engineer"
+      +"valid_from": "2024-11-11"
+      +"source_transfer_request_id": null
     }
-    /**
-     * get home page setions data
-     * @param int $showIn
-     * @param int $officeId
-     * @param int $langId
-     * @return object
-     */
-    public static function getHomePageGeneralInfo($showIn, $officeId, $langId)
-    {
-        $result = Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
-            ->select(
-                'home.id',
-                'home.office_id',
-                'home.home_url',
-                'home.home_attachment',
-                'home_detail.home_heading',
-                'home_detail.home_description'
-            )
-            ->where('home.office_id', $officeId)
-            ->where('home.show_in', $showIn)
-            ->where('home_detail.language_id', $langId)
-            ->where('home.home_url', 'general-info')
-            ->where('home.is_active', '1')
-            ->where('home.is_deleted', '0')
-            ->first();
-        return $result;
+    4 => {#7254
+      +"id": 5
+      +"employee_master_id": 5
+      +"office_id": 85
+      +"designation": "Engineer"
+      +"valid_from": "2024-11-11"
+      +"source_transfer_request_id": null
     }
-
-    /**
-     * get home page setions data
-     * @param int $showIn
-     * @param int $officeId
-     * @param int $langId
-     * @return object
-     */
-    public static function getHomePageGeneralAbout($showIn, $officeId, $langId)
-    {
-        $result = Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
-            ->select(
-                'home.id',
-                'home.office_id',
-                'home.home_url',
-                'home.home_attachment',
-                'home_detail.home_heading',
-                'home_detail.home_description'
-            )
-            ->where('home.office_id', $officeId)
-            ->where('home.show_in', $showIn)
-            ->where('home_detail.language_id', $langId)
-            ->where('home.home_url', 'about-us')
-            ->where('home.is_active', '1')
-            ->where('home.is_deleted', '0')
-            ->first();
-        return $result;
+    5 => {#7247
+      +"id": 6
+      +"employee_master_id": 6
+      +"office_id": 85
+      +"designation": "Accountant"
+      +"valid_from": "2024-11-20"
+      +"source_transfer_request_id": null
     }
-
-    /**
-     * get home page setions data
-     * @param int $showIn
-     * @param int $officeId
-     * @param int $langId
-     * @return object
-     */
-    public static function getHomePageAdmin($slug, $officeId)
-    {
-        $result = Home::where('home.office_id', $officeId)
-            ->where('home.home_url', $slug)
-            ->where('home.is_active', '1')
-            ->where('home.is_deleted', '0')
-            ->first();
-        return $result;
+    6 => {#7255
+      +"id": 7
+      +"employee_master_id": 7
+      +"office_id": 91
+      +"designation": "Engineer"
+      +"valid_from": "2024-10-06"
+      +"source_transfer_request_id": null
     }
-
-    /**
-     * get home page setions data
-     * @param int $showIn
-     * @param int $officeId
-     * @param int $langId
-     * @return object
-     */
-    public static function getHomeDataFrontend($slug, $officeId, $languageId = 1)
-    {
-        $result = Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
-            ->where('home.office_id', $officeId)
-            ->where('home.home_url', $slug)
-            ->where('home_detail.language_id', $languageId)
-            ->where('home.is_active', '1')
-            ->where('home.is_deleted', '0')
-            ->first();
-        return $result;
+    7 => {#7259
+      +"id": 8
+      +"employee_master_id": 8
+      +"office_id": 97
+      +"designation": "Senior Division Engineer"
+      +"valid_from": "2025-09-23"
+      +"source_transfer_request_id": null
     }
-
-    /**
-     * fetch contentlist at header
-     */
-    public static function headerContentAllList($parentId = 0, $singleMenu = 0, $singleMenuId = '')
-    {
-        $contents = Content::join('content_detail', 'content.id', '=', 'content_detail.content_id')
-            ->select(
-                'content.id',
-                'content.content_url',
-                'content.content_attachment',
-                'content.parent_id',
-                'content_detail.content_heading'
-            )
-            ->where('content.parent_id', $parentId)
-            ->where('content.is_active', '1');
-
-        $result = $contents->get();
-        return $result;
+    8 => {#7266
+      +"id": 9
+      +"employee_master_id": 9
+      +"office_id": 80
+      +"designation": "Account Officer"
+      +"valid_from": "2025-09-15"
+      +"source_transfer_request_id": null
     }
-    /**
-     * fetch contentlist at header
-     */
-    public static function headerContentMenus($parentId = 0, $singleMenu = 0, $singleMenuId = '')
-    {
-        $contents = Content::join('content_detail', 'content.id', '=', 'content_detail.content_id')
-            ->select(
-                'content.id',
-                'content.content_url',
-                'content.parent_id',
-                'content_detail.content_heading'
-            )
-            ->where('content.parent_id', $parentId)
-            ->where('content.show_in', 'LIKE', '%1%')
-            ->where('content.is_active', '1');
-        if ($singleMenu && $singleMenuId) {
-            $contents->where('id', $singleMenuId);
-        }
-        $contents->take(10);
-===== EMPLOYEE MASTER CONTROLLER: INDEX AND REMAINING METHODS =====
-
-    public function checkEmployeeId(Request $request)
-    {
-        $this->authorizeEmployeeMaster();
-
-        $validated = $request->validate([
-            'employee_id' => ['required', 'string', 'max:100'],
-            'exclude_id' => ['nullable', 'integer'],
-        ]);
-
-        $query = DB::table('employees')
-            ->where('employee_id', trim($validated['employee_id']))
-            ->whereNull('deleted_at');
-
-        if (!empty($validated['exclude_id'])) {
-            $this->assertCanManageEmployee((int) $validated['exclude_id']);
-            $query->where('id', '<>', (int) $validated['exclude_id']);
-        }
-
-        $exists = $query->exists();
-
-        return response()->json([
-            'available' => !$exists,
-            'message' => $exists
-                ? 'यो Employee ID पहिले नै प्रयोग भएको छ।'
-                : 'Employee ID उपलब्ध छ।',
-        ]);
+    9 => {#7251
+      +"id": 10
+      +"employee_master_id": 10
+      +"office_id": 89
+      +"designation": "Senior Division Engineer"
+      +"valid_from": "2022-09-05"
+      +"source_transfer_request_id": null
     }
-
-    public function index(Request $request)
-    {
-        $this->authorizeEmployeeMaster();
-
-        $user = Auth::user();
-        $type = (int) $user->user_type_id;
-
-        $query = DB::table('employees as e')
-            ->leftJoin('employee_office_assignments as a', function ($join) {
-                $join->on('a.employee_master_id', '=', 'e.id')
-                    ->where('a.is_primary', 1)
-                    ->whereNull('a.valid_to');
-            })
-            ->leftJoin('employee_details as en', function ($join) {
-                $join->on('en.employee_master_id', '=', 'e.id')
-                    ->where('en.language_id', 2);
-            })
-            ->leftJoin('employee_details as ne', function ($join) {
-                $join->on('ne.employee_master_id', '=', 'e.id')
-                    ->where('ne.language_id', 1);
-            })
-            ->leftJoin('office_detail as od', function ($join) {
-                $join->on('od.office_id', '=', 'a.office_id')
-                    ->where('od.language_id', 2);
-            })
-            ->leftJoin('designation_masters as d', 'd.id', '=', 'a.designation_master_id')
-            ->leftJoin('contact_status_masters as sm', 'sm.id', '=', 'e.contact_status_master_id')
-            ->leftJoin('employment_status_masters as esm', 'esm.status_code', '=', 'e.employment_status')
-            ->whereNull('e.deleted_at')
-            ->select([
-                'e.id',
-                'e.employee_id',
-                'en.full_name as name_english',
-                'ne.full_name as name_nepali',
-                'a.office_id',
-                'a.designation',
-                DB::raw('COALESCE(d.name_english, a.designation) as designation_name'),
-                'od.office_name',
-                'e.employment_status',
-                'esm.status_name as employment_status_name',
-                'sm.status_name',
-            ]);
-
-        if ($this->isOwnOfficeOnly()) {
-            $query->where('a.office_id', $user->office_id);
-        }
-
-        $search = trim((string) $request->input('search', ''));
-
-        if ($search !== '') {
-            $query->where(function ($where) use ($search) {
-                $where->where('e.employee_id', 'like', "%{$search}%")
-                    ->orWhere('en.full_name', 'like', "%{$search}%")
-                    ->orWhere('ne.full_name', 'like', "%{$search}%")
-                    ->orWhere('a.designation', 'like', "%{$search}%")
-                    ->orWhere('d.heading', 'like', "%{$search}%")
-                    ->orWhere('od.office_name', 'like', "%{$search}%");
-            });
-        }
-
-        $employees = $query
-            ->orderBy('en.full_name')
-            ->orderBy('ne.full_name')
-            ->paginate(20)
-            ->appends($request->except('page'));
-
-        return view('contact_directory.admin.employees.index', compact(
-            'employees',
-            'search'
-        ));
+    10 => {#7249
+      +"id": 11
+      +"employee_master_id": 11
+      +"office_id": 89
+      +"designation": "Account Officer"
+      +"valid_from": "2024-11-15"
+      +"source_transfer_request_id": null
     }
-
-    public function create()
-    {
-        $this->authorizeEmployeeMaster();
-
-        return view(
-            'contact_directory.admin.employees.form',
-            array_merge($this->formData(), [
-                'employee' => null,
-                'assignment' => null,
-                'nameNepali' => '',
-                'nameEnglish' => '',
-                'bioNepali' => '',
-                'bioEnglish' => '',
-                'mobileNumber' => '',
-                'alternativeMobile' => '',
-                'emailAddress' => '',
-                'pageTitle' => 'Add Employee',
-                'formAction' => route('admin.contact-directory.employees.store'),
-                'isEdit' => false,
-            ])
-        );
+    11 => {#7252
+      +"id": 12
+      +"employee_master_id": 12
+      +"office_id": 99
+      +"designation": "Sub Engineer"
+      +"valid_from": "2022-10-09"
+      +"source_transfer_request_id": null
     }
-
-    public function store(Request $request)
-    {
-        $this->authorizeEmployeeMaster();
-
-        $validated = $request->validate([
-            'employee_id' => [
-                'required', 'string', 'max:100',
-                Rule::unique('employees', 'employee_id'),
-            ],
-            'name_nepali' => ['required', 'string', 'max:255'],
-            'name_english' => ['required', 'string', 'max:255'],
-            'bio_nepali' => ['nullable', 'string', 'max:10000'],
-            'bio_english' => ['nullable', 'string', 'max:10000'],
-            'office_id' => [
-                'required',
-                Rule::exists('office', 'id')
-                    ->where('is_active', '1')
-                    ->where('is_deleted', '0'),
-            ],
-            'designation_master_id' => [
-                'required', 'integer',
-                Rule::exists('designation_masters', 'id')->where('is_active', 1),
-            ],
-            'valid_from' => ['required', 'date'],
-            'contact_status_master_id' => [
-                'required',
-                Rule::exists('contact_status_masters', 'id')
-                    ->where('is_active', 1),
-            ],
-            'contact_number' => ['required', 'regex:/^9[0-9]{9}$/'],
-            'alternative_mobile' => [
-                'nullable', 'regex:/^9[0-9]{9}$/',
-                'different:contact_number',
-            ],
-            'email_address' => ['required', 'email:rfc', 'max:255'],
-            'photo_studio_token' => ['nullable', 'regex:/^[a-f0-9]{48}$/'],
-        ]);
-
-        if ($this->isOwnOfficeOnly()) {
-            $validated['office_id'] = (int) Auth::user()->office_id;
-        }
-
-        $designationMaster = DB::table('designation_masters')
-            ->where('id', $validated['designation_master_id'])
-            ->where('is_active', 1)
-            ->first();
-
-        abort_unless($designationMaster, 422, 'Invalid designation.');
-
-        $legacyDesignationId = DB::table('designation_master_legacy_mappings')
-            ->where('designation_master_id', $designationMaster->id)
-            ->value('legacy_designation_id');
-
-        $photoToken = $validated['photo_studio_token'] ?? null;
-        $newPhotoPath = $this->prepareEmployeePhoto($photoToken);
-
-        try {
-            DB::transaction(function () use ($validated, $designationMaster, $legacyDesignationId, $newPhotoPath) {
-            $now = now();
-
-            $employeeId = DB::table('employees')->insertGetId([
-                'employee_id' => trim($validated['employee_id']),
-                'photo_path' => $newPhotoPath,
-                'contact_status_master_id' => $validated['contact_status_master_id'],
-                'is_verified' => 0,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-
-            DB::table('employee_details')->insert([
-                [
-                    'employee_master_id' => $employeeId,
-                    'language_id' => 1,
-                    'full_name' => trim($validated['name_nepali']),
-                    'bio' => $validated['bio_nepali'] ?? null,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ],
-                [
-                    'employee_master_id' => $employeeId,
-                    'language_id' => 2,
-                    'full_name' => trim($validated['name_english']),
-                    'bio' => $validated['bio_english'] ?? null,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ],
-            ]);
-
-            DB::table('employee_office_assignments')->insert([
-                'employee_master_id' => $employeeId,
-                'office_id' => $validated['office_id'],
-                'designation' => $designationMaster->name_english,
-                'designation_id' => $legacyDesignationId,
-                'designation_master_id' => $designationMaster->id,
-                'assignment_type' => 'primary',
-                'is_primary' => 1,
-                'valid_from' => $validated['valid_from'],
-                'created_by' => Auth::id(),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-
-            $this->syncEmployeeContact(
-                $employeeId, 'mobile', $validated['contact_number'],
-                true, $validated['valid_from'], $now
-            );
-            $this->syncEmployeeContact(
-                $employeeId, 'alternative_mobile', $validated['alternative_mobile'] ?? null,
-                false, $validated['valid_from'], $now
-            );
-            $this->syncEmployeeContact(
-                $employeeId, 'email', $validated['email_address'],
-                false, $validated['valid_from'], $now
-            );
-
-            $this->writeAudit($employeeId, 'created', [
-                'employee_id' => $validated['employee_id'],
-                'office_id' => $validated['office_id'],
-                'designation_master_id' => $designationMaster->id,
-                'legacy_designation_id' => $legacyDesignationId,
-            ]);
-            });
-        } catch (\Throwable $e) {
-            $this->discardEmployeePhoto($newPhotoPath);
-            throw $e;
-        }
-
-        $this->completeEmployeePhoto($photoToken, $newPhotoPath);
-
-        return redirect()
-            ->route('admin.contact-directory.employees.index')
-            ->with('success', 'Employee added successfully.');
+    12 => {#7250
+      +"id": 13
+      +"employee_master_id": 13
+      +"office_id": 104
+      +"designation": "Nayab Subba"
+      +"valid_from": "2025-05-22"
+      +"source_transfer_request_id": null
     }
-
-    public function edit(int $id)
-    {
-        $this->authorizeEmployeeMaster();
-
-        $employee = $this->assertCanManageEmployee($id);
-
-        $employmentStatus = DB::table('employment_status_masters')
-            ->where('status_code', $employee->employment_status)
-            ->value('status_name') ?: 'Unknown';
-
-        $assignment = DB::table('employee_office_assignments')
-            ->where('employee_master_id', $id)
-            ->where('is_primary', 1)
-            ->whereNull('valid_to')
-            ->first();
-
-        abort_unless($assignment, 404, 'Active primary assignment not found.');
-
-        if (!$assignment->designation_master_id && $assignment->designation_id) {
-            $assignment->designation_master_id = DB::table('designation_master_legacy_mappings')
-                ->where('legacy_designation_id', $assignment->designation_id)
-                ->value('designation_master_id');
-        }
-
-        $details = DB::table('employee_details')
-            ->where('employee_master_id', $id)
-            ->get()
-            ->keyBy('language_id');
-
-        $contacts = DB::table('employee_contacts')
-            ->where('employee_master_id', $id)
-            ->whereNull('valid_to')
-            ->orderByDesc('id')
-            ->get()
-            ->unique('contact_type')
-            ->keyBy('contact_type');
-
-        return view(
-            'contact_directory.admin.employees.form',
-            array_merge($this->formData(), [
-                'employee' => $employee,
-                'employmentStatus' => $employmentStatus,
-                'assignment' => $assignment,
-                'nameNepali' => $details->get(1)->full_name ?? '',
-                'nameEnglish' => $details->get(2)->full_name ?? '',
-                'bioNepali' => $details->get(1)->bio ?? '',
-                'bioEnglish' => $details->get(2)->bio ?? '',
-                'mobileNumber' => $contacts->get('mobile')->contact_value ?? '',
-                'alternativeMobile' => $contacts->get('alternative_mobile')->contact_value ?? '',
-                'emailAddress' => $contacts->get('email')->contact_value ?? '',
-                'pageTitle' => 'Edit Employee',
-                'formAction' => route('admin.contact-directory.employees.update', $id),
-                'isEdit' => true,
-            ])
-        );
+    13 => {#6931
+      +"id": 14
+      +"employee_master_id": 14
+      +"office_id": 83
+      +"designation": "Engineer"
+      +"valid_from": "2081-07-12"
+      +"source_transfer_request_id": null
     }
-
-    public function update(Request $request, int $id)
-    {
-        $this->authorizeEmployeeMaster();
-
-        $employee = $this->assertCanManageEmployee($id);
-
-        $oldAssignment = DB::table('employee_office_assignments')
-            ->where('employee_master_id', $id)
-            ->where('is_primary', 1)
-            ->whereNull('valid_to')
-            ->first();
-
-        abort_unless($oldAssignment, 404);
-
-        $validated = $request->validate([
-            'employee_id' => [
-                'required', 'string', 'max:100',
-                Rule::unique('employees', 'employee_id')->ignore($id),
-            ],
-            'name_nepali' => ['required', 'string', 'max:255'],
-            'name_english' => ['required', 'string', 'max:255'],
-            'bio_nepali' => ['nullable', 'string', 'max:10000'],
-            'bio_english' => ['nullable', 'string', 'max:10000'],
-            'office_id' => [
-                'required',
-                Rule::exists('office', 'id')
-                    ->where('is_active', '1')
-                    ->where('is_deleted', '0'),
-            ],
-            'designation_master_id' => [
-                'required', 'integer',
-                Rule::exists('designation_masters', 'id')->where('is_active', 1),
-            ],
-            'valid_from' => ['required', 'date'],
-            'contact_status_master_id' => [
-                'required',
-                Rule::exists('contact_status_masters', 'id')
-                    ->where('is_active', 1),
-            ],
-            'contact_number' => ['required', 'regex:/^9[0-9]{9}$/'],
-            'alternative_mobile' => [
-                'nullable', 'regex:/^9[0-9]{9}$/',
-                'different:contact_number',
-            ],
-            'email_address' => ['required', 'email:rfc', 'max:255'],
-            'photo_studio_token' => ['nullable', 'regex:/^[a-f0-9]{48}$/'],
-        ]);
-
-        if ($this->isOwnOfficeOnly()) {
-            $validated['office_id'] = (int) Auth::user()->office_id;
-        }
-
-        if ((int) $validated['office_id'] !== (int) $oldAssignment->office_id) {
-            return back()->withInput()->withErrors([
-                'office_id' => 'Office cannot be changed from Employee Edit. Submit a Transfer Request instead.',
-            ]);
-        }
-
-        $designationMaster = DB::table('designation_masters')
-            ->where('id', $validated['designation_master_id'])
-            ->where('is_active', 1)
-            ->first();
-
-        abort_unless($designationMaster, 422, 'Invalid designation.');
-
-        $legacyDesignationId = DB::table('designation_master_legacy_mappings')
-            ->where('designation_master_id', $designationMaster->id)
-            ->value('legacy_designation_id');
-
-        $oldMasterId = $oldAssignment->designation_master_id;
-        if (!$oldMasterId && $oldAssignment->designation_id) {
-            $oldMasterId = DB::table('designation_master_legacy_mappings')
-                ->where('legacy_designation_id', $oldAssignment->designation_id)
-                ->value('designation_master_id');
-        }
-
-        $assignmentChanged =
-            (int) $oldAssignment->office_id !== (int) $validated['office_id']
-            || (int) $oldMasterId !== (int) $validated['designation_master_id']
-            || $oldAssignment->valid_from !== $validated['valid_from'];
-
-        if ($assignmentChanged && $validated['valid_from'] <= $oldAssignment->valid_from) {
-            return back()->withInput()->withErrors([
-                'valid_from' =>
-                    'Assignment change date must be later than the current assignment start date.',
-            ]);
-===== EMPLOYEE MASTER MIGRATION =====
-<?php
-
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-
-return new class extends Migration
-{
-    public function up(): void
-    {
-        // Existing Employee Master tables are preserved.
-        // Missing tables and constraints will be completed by a repair migration.
-        if (Schema::hasTable('employees')) {
-            return;
-        }
-
-        // 1. Central employee identity
-        Schema::create('employees', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->string('employee_id', 100)->nullable()->unique('emp_employee_id_uq');
-            $table->date('date_of_birth')->nullable();
-            $table->string('employment_status', 30)->default('unknown');
-            $table->date('retirement_date')->nullable();
-            $table->boolean('is_verified')->default(false);
-            $table->integer('verified_by')->nullable();
-            $table->timestamp('verified_at')->nullable();
-            $table->timestamps();
-            $table->softDeletes();
-
-            $table->index('employment_status', 'emp_status_idx');
-
-            $table->foreign('verified_by', 'emp_verified_user_fk')
-                ->references('id')->on('users')
-                ->nullOnDelete();
-        });
-
-        // 2. Multilingual employee details
-        Schema::create('employee_details', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('employee_master_id')
-                ->constrained('employees')->restrictOnDelete();
-            $table->foreignId('language_id')
-                ->constrained('language')->restrictOnDelete();
-
-            $table->string('full_name', 255);
-            $table->text('address')->nullable();
-            $table->timestamps();
-
-            $table->unique(
-                ['employee_master_id', 'language_id'],
-                'emp_details_lang_uq'
-            );
-            $table->index('full_name', 'emp_details_name_idx');
-        });
-
-        // 3. Office assignments and posting history
-        Schema::create('employee_office_assignments', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('employee_master_id')
-                ->constrained('employees')->restrictOnDelete();
-            $table->unsignedBigInteger('office_id');
-            $table->string('designation', 255);
-            $table->string('assignment_type', 20)->default('primary');
-            $table->boolean('is_primary')->default(true);
-            $table->date('valid_from');
-            $table->date('valid_to')->nullable();
-            $table->string('source_reference', 255)->nullable();
-            $table->unsignedBigInteger('source_transfer_request_id')->nullable()->unique('emp_assign_transfer_uq');
-            $table->text('remarks')->nullable();
-            $table->integer('created_by');
-            $table->integer('verified_by')->nullable();
-            $table->timestamps();
-
-            // One open-ended primary assignment per employee.
-            $table->unsignedBigInteger('active_primary_employee_id')
-                ->nullable()
-                ->storedAs(
-                    'CASE WHEN is_primary = 1 AND valid_to IS NULL THEN employee_master_id ELSE NULL END'
-                );
-
-            $table->unique('active_primary_employee_id', 'emp_one_primary_uq');
-            $table->index(['office_id', 'valid_to'], 'emp_assign_office_idx');
-            $table->index(['employee_master_id', 'valid_from'], 'emp_assign_history_idx');
-
-            $table->foreign('office_id', 'emp_assign_office_fk')
-                ->references('id')->on('office')->restrictOnDelete();
-            $table->foreign('created_by', 'emp_assign_creator_fk')
-                ->references('id')->on('users')->restrictOnDelete();
-            $table->foreign('verified_by', 'emp_assign_verifier_fk')
-                ->references('id')->on('users')->nullOnDelete();
-        });
-
-        // 4. Existing login account links
-        Schema::create('employee_user_accounts', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('employee_master_id')
-                ->constrained('employees')->restrictOnDelete();
-            $table->integer('user_id');
-            $table->boolean('is_primary')->default(false);
-            $table->timestamp('linked_at')->useCurrent();
-            $table->integer('linked_by');
-            $table->timestamp('unlinked_at')->nullable();
-            $table->integer('unlinked_by')->nullable();
-
-            // Active user link must be unique.
-            $table->integer('active_user_id')
-                ->nullable()
-                ->storedAs('CASE WHEN unlinked_at IS NULL THEN user_id ELSE NULL END');
-
-            // One active primary login per employee.
-            $table->unsignedBigInteger('active_primary_employee_id')
-                ->nullable()
-                ->storedAs(
-                    'CASE WHEN unlinked_at IS NULL AND is_primary = 1 THEN employee_master_id ELSE NULL END'
-                );
-
-            $table->unique('active_user_id', 'emp_account_user_uq');
-            $table->unique('active_primary_employee_id', 'emp_account_primary_uq');
-            $table->index('employee_master_id', 'emp_account_employee_idx');
-
-            $table->foreign('user_id', 'emp_account_user_fk')
-                ->references('id')->on('users')->restrictOnDelete();
-            $table->foreign('linked_by', 'emp_account_linker_fk')
-                ->references('id')->on('users')->restrictOnDelete();
-            $table->foreign('unlinked_by', 'emp_account_unlinker_fk')
-                ->references('id')->on('users')->nullOnDelete();
-        });
-
-        // 5. Employee contact information
-        Schema::create('employee_contacts', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('employee_master_id')
-                ->constrained('employees')->restrictOnDelete();
-            $table->string('contact_type', 30);
-            $table->string('contact_value', 255);
-            $table->boolean('is_primary')->default(false);
-            $table->boolean('is_verified')->default(false);
-            $table->timestamp('verified_at')->nullable();
-            $table->integer('verified_by')->nullable();
-            $table->boolean('is_public')->default(false);
-            $table->date('valid_from')->nullable();
-            $table->date('valid_to')->nullable();
-            $table->timestamps();
-
-            $table->index(
-                ['employee_master_id', 'contact_type'],
-                'emp_contact_type_idx'
-            );
-            $table->index('contact_value', 'emp_contact_value_idx');
-
-            $table->foreign('verified_by', 'emp_contact_verifier_fk')
-                ->references('id')->on('users')->nullOnDelete();
-        });
-
-        // 6. Office-specific responsibilities
-        Schema::create('employee_contact_responsibilities', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('employee_master_id')
-                ->constrained('employees')->restrictOnDelete();
-            $table->unsignedBigInteger('office_id');
-            $table->string('responsibility_type', 50);
-            $table->string('responsibility_title', 255);
-            $table->date('valid_from')->nullable();
-            $table->date('valid_to')->nullable();
-            $table->boolean('is_public')->default(true);
-            $table->integer('verified_by')->nullable();
-            $table->timestamps();
-
-            $table->index(
-                ['office_id', 'responsibility_type'],
-                'emp_resp_office_type_idx'
-            );
-            $table->foreign('office_id', 'emp_resp_office_fk')
-                ->references('id')->on('office')->restrictOnDelete();
-            $table->foreign('verified_by', 'emp_resp_verifier_fk')
-                ->references('id')->on('users')->nullOnDelete();
-        });
-
-        // 7. Employee profile/contact change requests
-        Schema::create('employee_change_requests', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('employee_master_id')
-                ->constrained('employees')->restrictOnDelete();
-            $table->string('request_type', 50);
-            $table->json('request_data');
-            $table->string('status', 20)->default('pending');
-            $table->integer('requested_by');
-            $table->integer('reviewed_by')->nullable();
-            $table->timestamp('reviewed_at')->nullable();
-            $table->text('remarks')->nullable();
-            $table->timestamps();
-
-            $table->index(
-                ['employee_master_id', 'status'],
-                'emp_change_status_idx'
-            );
-            $table->index('requested_by', 'emp_change_requester_idx');
-
-            $table->foreign('requested_by', 'emp_change_requester_fk')
-                ->references('id')->on('users')->restrictOnDelete();
-            $table->foreign('reviewed_by', 'emp_change_reviewer_fk')
-                ->references('id')->on('users')->nullOnDelete();
-        });
-
-        // 8. Transfer requests
-        Schema::create('employee_transfer_requests', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('employee_master_id')
-                ->constrained('employees')->restrictOnDelete();
-            $table->unsignedBigInteger('from_assignment_id');
-            $table->unsignedBigInteger('from_office_id');
-            $table->unsignedBigInteger('to_office_id');
-            $table->string('proposed_designation', 255)->nullable();
-            $table->date('effective_date');
-            $table->text('transfer_reason');
-            $table->string('decision_reference', 255)->nullable();
-            $table->string('attachment_path', 500)->nullable();
-            $table->string('status', 40)->default('draft');
-            $table->integer('requested_by');
-            $table->integer('approved_by')->nullable();
-            $table->timestamp('approved_at')->nullable();
-            $table->timestamp('executed_at')->nullable();
-            $table->timestamps();
-
-            $table->index(
-                ['employee_master_id', 'status'],
-                'emp_transfer_status_idx'
-            );
-            $table->index(['from_office_id', 'status'], 'emp_transfer_from_idx');
-            $table->index(['to_office_id', 'status'], 'emp_transfer_to_idx');
-            $table->index('effective_date', 'emp_transfer_effective_idx');
-
-            $table->foreign('from_assignment_id', 'emp_transfer_assignment_fk')
-                ->references('id')->on('employee_office_assignments')
-                ->restrictOnDelete();
-            $table->foreign('from_office_id', 'emp_transfer_from_office_fk')
-                ->references('id')->on('office')->restrictOnDelete();
-            $table->foreign('to_office_id', 'emp_transfer_to_office_fk')
-                ->references('id')->on('office')->restrictOnDelete();
-            $table->foreign('requested_by', 'emp_transfer_requester_fk')
-                ->references('id')->on('users')->restrictOnDelete();
-            $table->foreign('approved_by', 'emp_transfer_approver_fk')
-                ->references('id')->on('users')->nullOnDelete();
-        });
-
-        // Link an assignment to at most one transfer request.
-        Schema::table('employee_office_assignments', function (Blueprint $table) {
-            $table->foreign(
-                'source_transfer_request_id',
-                'emp_assign_transfer_fk'
-            )->references('id')->on('employee_transfer_requests')
-                ->restrictOnDelete();
-        });
-
-        // 9. Transfer review history
-        Schema::create('employee_transfer_review_steps', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('transfer_request_id')
-                ->constrained('employee_transfer_requests')->restrictOnDelete();
-            $table->string('review_stage', 30);
-            $table->unsignedSmallInteger('review_round')->default(1);
-            $table->unsignedBigInteger('office_id')->nullable();
-            $table->integer('reviewer_user_id')->nullable();
-            $table->string('status', 20)->default('pending');
-            $table->text('remarks')->nullable();
-            $table->timestamp('reviewed_at')->nullable();
-            $table->unsignedSmallInteger('step_order');
-
-            $table->unique(
-                ['transfer_request_id', 'review_stage', 'review_round'],
-                'emp_transfer_review_round_uq'
-            );
-            $table->index(
-                ['reviewer_user_id', 'status'],
-                'emp_transfer_reviewer_idx'
-            );
-
-            $table->foreign('office_id', 'emp_review_office_fk')
-                ->references('id')->on('office')->restrictOnDelete();
-            $table->foreign('reviewer_user_id', 'emp_review_user_fk')
-                ->references('id')->on('users')->nullOnDelete();
-        });
-
-        // 10. Append-only employee audit history
-        Schema::create('employee_audit_logs', function (Blueprint $table) {
-            $table->engine = 'InnoDB';
-            $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
-
-            $table->id();
-            $table->foreignId('employee_master_id')
-                ->constrained('employees')->restrictOnDelete();
-            $table->integer('user_id')->nullable();
-            $table->string('action', 50);
-            $table->string('table_name', 100);
-            $table->unsignedBigInteger('record_id')->nullable();
-            $table->json('old_values')->nullable();
-            $table->json('new_values')->nullable();
-            $table->text('change_reason')->nullable();
-            $table->string('ip_address', 45)->nullable();
-            $table->string('user_agent', 500)->nullable();
-            $table->timestamp('created_at')->useCurrent();
-
-            $table->index(
-                ['employee_master_id', 'created_at'],
-                'emp_audit_history_idx'
-            );
-            $table->index(['user_id', 'created_at'], 'emp_audit_user_idx');
-            $table->index(['table_name', 'record_id'], 'emp_audit_record_idx');
-
-            $table->foreign('user_id', 'emp_audit_user_fk')
-                ->references('id')->on('users')->nullOnDelete();
-        });
+    14 => {#7246
+      +"id": 15
+      +"employee_master_id": 15
+      +"office_id": 83
+      +"designation": "Engineer"
+      +"valid_from": "2081-09-07"
+      +"source_transfer_request_id": null
     }
-
-    public function down(): void
-    {
-        // Intentionally non-destructive:
-        // Employee Master tables may predate this migration record.
-        return;
-
-        Schema::dropIfExists('employee_audit_logs');
-        Schema::dropIfExists('employee_transfer_review_steps');
-
-        Schema::table('employee_office_assignments', function (Blueprint $table) {
-            $table->dropForeign('emp_assign_transfer_fk');
-        });
-
-        Schema::dropIfExists('employee_transfer_requests');
-        Schema::dropIfExists('employee_change_requests');
-        Schema::dropIfExists('employee_contact_responsibilities');
-        Schema::dropIfExists('employee_contacts');
-        Schema::dropIfExists('employee_user_accounts');
-        Schema::dropIfExists('employee_office_assignments');
-        Schema::dropIfExists('employee_details');
-        Schema::dropIfExists('employees');
+    15 => {#7245
+      +"id": 16
+      +"employee_master_id": 16
+      +"office_id": 83
+      +"designation": "Computer Operator"
+      +"valid_from": "2081-07-05"
+      +"source_transfer_request_id": null
     }
-};
-===== HOME OFFICER DISPLAY DATA SOURCES =====
-app/Models/Home.php.before-lists-fix:234:    public static function getHomePageSpokeperson($showIn, $officeId, $langId)
-app/Models/Home.php:243:    public static function getHomePageSpokeperson($showIn, $officeId, $langId)
-app/Http/Controllers/HomeController.php:92:                $homespokeperson  = Home::getHomePageSpokeperson($officeId, $officeId, $sessionLangId);
-app/Http/Controllers/HomeController.php:93:                $homeDirectorGeneral  = Home::getHomePageDirectorGeneral($officeId, $officeId, $sessionLangId);
-app/Http/Controllers/HomeController.php:94:                // dd($homespokeperson);
-app/Http/Controllers/HomeController.php:95:                $homeInformationOfficer  = Home::getHomePageInformationOfficer(4, $officeId, $sessionLangId);
-app/Http/Controllers/HomeController.php:96:                $homeGrievanceOfficer = $subdomain == 'home'
-app/Http/Controllers/HomeController.php:101:                // dd($homeInformationOfficer);
-app/Http/Controllers/HomeController.php:125:                            'homespokeperson' => $homespokeperson,
-app/Http/Controllers/HomeController.php:126:                            'homeInformationOfficer' => $homeInformationOfficer,
-app/Http/Controllers/HomeController.php:127:                            'homeDirectorGeneral' => $homeDirectorGeneral,
-app/Http/Controllers/HomeController.php:128:                            'homeGrievanceOfficer' => $homeGrievanceOfficer,
-app/Http/Controllers/HomeController.php.backup-public-home-20261126:92:                $homespokeperson  = Home::getHomePageSpokeperson($officeId, $officeId, $sessionLangId);
-app/Http/Controllers/HomeController.php.backup-public-home-20261126:93:                $homeDirectorGeneral  = Home::getHomePageDirectorGeneral($officeId, $officeId, $sessionLangId);
-app/Http/Controllers/HomeController.php.backup-public-home-20261126:94:                // dd($homespokeperson);
-app/Http/Controllers/HomeController.php.backup-public-home-20261126:95:                $homeInformationOfficer  = Home::getHomePageInformationOfficer(4, $officeId, $sessionLangId);
-app/Http/Controllers/HomeController.php.backup-public-home-20261126:96:                $homeGrievanceOfficer = $subdomain == 'home'
-app/Http/Controllers/HomeController.php.backup-public-home-20261126:101:                // dd($homeInformationOfficer);
-app/Http/Controllers/HomeController.php.backup-public-home-20261126:125:                            'homespokeperson' => $homespokeperson,
-app/Http/Controllers/HomeController.php.backup-public-home-20261126:126:                            'homeInformationOfficer' => $homeInformationOfficer,
-app/Http/Controllers/HomeController.php.backup-public-home-20261126:127:                            'homeDirectorGeneral' => $homeDirectorGeneral,
-app/Http/Controllers/HomeController.php.backup-public-home-20261126:128:                            'homeGrievanceOfficer' => $homeGrievanceOfficer,
-app/Http/Controllers/HomeController.php.backup-home-template-20261126:92:                $homespokeperson  = Home::getHomePageSpokeperson($officeId, $officeId, $sessionLangId);
-app/Http/Controllers/HomeController.php.backup-home-template-20261126:93:                $homeDirectorGeneral  = Home::getHomePageDirectorGeneral($officeId, $officeId, $sessionLangId);
-app/Http/Controllers/HomeController.php.backup-home-template-20261126:94:                // dd($homespokeperson);
-app/Http/Controllers/HomeController.php.backup-home-template-20261126:95:                $homeInformationOfficer  = Home::getHomePageInformationOfficer(4, $officeId, $sessionLangId);
-app/Http/Controllers/HomeController.php.backup-home-template-20261126:96:                $homeGrievanceOfficer = $subdomain == 'home'
-app/Http/Controllers/HomeController.php.backup-home-template-20261126:101:                // dd($homeInformationOfficer);
-app/Http/Controllers/HomeController.php.backup-home-template-20261126:125:                            'homespokeperson' => $homespokeperson,
-app/Http/Controllers/HomeController.php.backup-home-template-20261126:126:                            'homeInformationOfficer' => $homeInformationOfficer,
-app/Http/Controllers/HomeController.php.backup-home-template-20261126:127:                            'homeDirectorGeneral' => $homeDirectorGeneral,
-app/Http/Controllers/HomeController.php.backup-home-template-20261126:128:                            'homeGrievanceOfficer' => $homeGrievanceOfficer,
-app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:91:                $homespokeperson  = Home::getHomePageSpokeperson($officeId, $officeId, $sessionLangId);
-app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:92:                $homeDirectorGeneral  = Home::getHomePageDirectorGeneral($officeId, $officeId, $sessionLangId);
-app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:93:                // dd($homespokeperson);
-app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:94:                $homeInformationOfficer  = Home::getHomePageInformationOfficer(4, $officeId, $sessionLangId);
-app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:95:                $homeGrievanceOfficer = $subdomain == 'home'
-app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:100:                // dd($homeInformationOfficer);
-app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:123:                            'homespokeperson' => $homespokeperson,
-app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:124:                            'homeInformationOfficer' => $homeInformationOfficer,
-app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:125:                            'homeDirectorGeneral' => $homeDirectorGeneral,
-app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:126:                            'homeGrievanceOfficer' => $homeGrievanceOfficer,
-app/Http/Controllers/Admin/HomeController.php:626:    public function getAddHomeGrievanceOfficer()
-app/Http/Controllers/Admin/HomeController.php.pre-data34-fix-20261117-065905:493:    public function getAddHomeGrievanceOfficer()
-resources/views/home/home.blade.php.backup-ssrn-20261117-091941:404:                            <h3 class="hentry__title">{{ $homespokeperson->home_heading }} </h3>
-resources/views/home/home.blade.php.backup-ssrn-20261117-091941:406:                            {!! $homespokeperson->home_description !!}
-resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:33:    if (!empty($homeDirectorGeneral)) {
-resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:34:        $headOfficeOfficers[] = $homeDirectorGeneral;
-resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:36:        if (!empty($homespokeperson)) {
-resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:37:            $headOfficeOfficers[] = $homespokeperson;
-resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:40:        if (!empty($homeInformationOfficer)) {
-resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:41:            $headOfficeOfficers[] = $homeInformationOfficer;
-resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:45:    if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer) && empty($isHomepageContactPanel)) {
-resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:46:        $headOfficeOfficers[] = $homeGrievanceOfficer;
-resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:60:            $isGrievanceOfficer = !empty($isHomepageContactPanel) && $officer === ($homeGrievanceOfficer ?? null);
-resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:63:            $officerEmail = $officer === ($homeGrievanceOfficer ?? null)
-resources/views/home/contact_officers.blade.php.backup-20261128-213522:33:    if (!empty($homeDirectorGeneral)) {
-resources/views/home/contact_officers.blade.php.backup-20261128-213522:34:        $headOfficeOfficers[] = $homeDirectorGeneral;
-resources/views/home/contact_officers.blade.php.backup-20261128-213522:36:        if (!empty($homespokeperson)) {
-resources/views/home/contact_officers.blade.php.backup-20261128-213522:37:            $headOfficeOfficers[] = $homespokeperson;
-resources/views/home/contact_officers.blade.php.backup-20261128-213522:40:        if (!empty($homeInformationOfficer)) {
-resources/views/home/contact_officers.blade.php.backup-20261128-213522:41:            $headOfficeOfficers[] = $homeInformationOfficer;
-resources/views/home/contact_officers.blade.php.backup-20261128-213522:45:    if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer)) {
-resources/views/home/contact_officers.blade.php.backup-20261128-213522:46:        $headOfficeOfficers[] = $homeGrievanceOfficer;
-resources/views/home/contact_officers.blade.php.backup-20261128-213522:60:            $isGrievanceOfficer = !empty($isHomepageContactPanel) && $officer === ($homeGrievanceOfficer ?? null);
-resources/views/home/contact_officers.blade.php.backup-20261128-213522:63:            $officerEmail = $officer === ($homeGrievanceOfficer ?? null)
-resources/views/home/contact_officers.blade.php.backup-20261128-210920:33:    if (!empty($homeDirectorGeneral)) {
-resources/views/home/contact_officers.blade.php.backup-20261128-210920:34:        $headOfficeOfficers[] = $homeDirectorGeneral;
-resources/views/home/contact_officers.blade.php.backup-20261128-210920:36:        if (!empty($homespokeperson)) {
-resources/views/home/contact_officers.blade.php.backup-20261128-210920:37:            $headOfficeOfficers[] = $homespokeperson;
-resources/views/home/contact_officers.blade.php.backup-20261128-210920:40:        if (!empty($homeInformationOfficer)) {
-resources/views/home/contact_officers.blade.php.backup-20261128-210920:41:            $headOfficeOfficers[] = $homeInformationOfficer;
-resources/views/home/contact_officers.blade.php.backup-20261128-210920:45:    if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer)) {
-resources/views/home/contact_officers.blade.php.backup-20261128-210920:46:        $headOfficeOfficers[] = $homeGrievanceOfficer;
-resources/views/home/contact_officers.blade.php.backup-20261128-210920:60:            $isGrievanceOfficer = !empty($isHomepageContactPanel) && $officer === ($homeGrievanceOfficer ?? null);
-resources/views/home/contact_officers.blade.php.backup-20261128-210920:63:            $officerEmail = $officer === ($homeGrievanceOfficer ?? null)
-resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:33:    if (!empty($homeDirectorGeneral)) {
-resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:34:        $headOfficeOfficers[] = $homeDirectorGeneral;
-resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:36:        if (!empty($homespokeperson)) {
-resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:37:            $headOfficeOfficers[] = $homespokeperson;
-resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:40:        if (!empty($homeInformationOfficer)) {
-resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:41:            $headOfficeOfficers[] = $homeInformationOfficer;
-resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:45:    if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer)) {
-resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:46:        $headOfficeOfficers[] = $homeGrievanceOfficer;
-resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:60:            $isGrievanceOfficer = !empty($isHomepageContactPanel) && $officer === ($homeGrievanceOfficer ?? null);
-resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:63:            $officerEmail = $officer === ($homeGrievanceOfficer ?? null)
-resources/views/home/other_office_officers.blade.php.backup-officer-display-20261128-195707:5:$homespokeperson = \App\Models\Home::getHomeDataFrontend('dor-spoke-person', $officeId, $languageId);
-resources/views/home/other_office_officers.blade.php.backup-officer-display-20261128-195707:7:$homeInformationOfficer = \App\Models\Home::getHomeDataFrontend('information-officer', $officeId, $languageId);
-resources/views/home/other_office_officers.blade.php.backup-officer-display-20261128-195707:8:$homeGrievanceOfficer = \App\Models\Home::getHomeDataFrontend('grievance-hearing-officer', $officeId, $languageId);
-resources/views/home/other_office_officers.blade.php.backup-officer-display-20261128-195707:12:    $homespokeperson,
-resources/views/home/other_office_officers.blade.php.backup-officer-display-20261128-195707:13:    $homegeneralinfo ?: $homeInformationOfficer,
-resources/views/home/other_office_officers.blade.php.backup-officer-display-20261128-195707:14:    $homeGrievanceOfficer,
-resources/views/home/contact_officers.blade.php:33:    if (!empty($homeDirectorGeneral)) {
-resources/views/home/contact_officers.blade.php:34:        $headOfficeOfficers[] = $homeDirectorGeneral;
-resources/views/home/contact_officers.blade.php:36:        if (!empty($homespokeperson)) {
-resources/views/home/contact_officers.blade.php:37:            $headOfficeOfficers[] = $homespokeperson;
-resources/views/home/contact_officers.blade.php:40:        if (!empty($homeInformationOfficer)) {
-resources/views/home/contact_officers.blade.php:41:            $headOfficeOfficers[] = $homeInformationOfficer;
-resources/views/home/contact_officers.blade.php:45:    if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer) && empty($isHomepageContactPanel)) {
-resources/views/home/contact_officers.blade.php:46:        $headOfficeOfficers[] = $homeGrievanceOfficer;
-resources/views/home/contact_officers.blade.php:59:            $isGrievanceOfficer = !empty($isHomepageContactPanel) && $officer === ($homeGrievanceOfficer ?? null);
-resources/views/home/contact_officers.blade.php:62:            $officerEmail = $officer === ($homeGrievanceOfficer ?? null)
-resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:33:    if (!empty($homeDirectorGeneral)) {
-resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:34:        $headOfficeOfficers[] = $homeDirectorGeneral;
-resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:36:        if (!empty($homespokeperson)) {
-resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:37:            $headOfficeOfficers[] = $homespokeperson;
-resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:40:        if (!empty($homeInformationOfficer)) {
-resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:41:            $headOfficeOfficers[] = $homeInformationOfficer;
-resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:45:    if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer)) {
-resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:46:        $headOfficeOfficers[] = $homeGrievanceOfficer;
-resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:60:            $isGrievanceOfficer = !empty($isHomepageContactPanel) && $officer === ($homeGrievanceOfficer ?? null);
-resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:63:            $officerEmail = $officer === ($homeGrievanceOfficer ?? null)
-resources/views/home/other_office_officers.blade.php:5:$homespokeperson = \App\Models\Home::getHomeDataFrontend('dor-spoke-person', $officeId, $languageId);
-resources/views/home/other_office_officers.blade.php:7:$homeInformationOfficer = \App\Models\Home::getHomeDataFrontend('information-officer', $officeId, $languageId);
-resources/views/home/other_office_officers.blade.php:8:$homeGrievanceOfficer = \App\Models\Home::getHomeDataFrontend('grievance-hearing-officer', $officeId, $languageId);
-resources/views/home/other_office_officers.blade.php:12:    $homespokeperson,
-resources/views/home/other_office_officers.blade.php:13:    $homegeneralinfo ?: $homeInformationOfficer,
-resources/views/home/other_office_officers.blade.php:14:    $homeGrievanceOfficer,
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:15:    @if ($homeDirectorGeneral)
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:18:                <a href="{{ '/home/home/' . $homeDirectorGeneral->home_url }}">
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:19:                    <img src="{{ asset('uploads/pages/' . $homeDirectorGeneral->home_attachment) }}" alt="" />
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:23:                <a href="{{ '/home/home/' . $homeDirectorGeneral->home_url }}">
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:24:                    <h5>{{ $languageId == 1 ? $homeDirectorGeneral->data_1 : $homeDirectorGeneral->data_2 }}</h5>
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:25:                    <p class="fw-bold">{!! $homeDirectorGeneral->home_heading !!}</p>
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:26:                    @if ($homeDirectorGeneral->data_3)
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:27:                        <p><i class="fa fa-phone-alt me-2"></i> {{ strtr((string) $homeDirectorGeneral->data_3, $englishDigits) }}</p>
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:29:                    @if ($homeDirectorGeneral->data_4)
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:30:                        <p><i class="far fa-envelope me-2"></i> {{ $homeDirectorGeneral->data_4 }}</p>
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:35:        @if ($homespokeperson)
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:38:                    <a href="{{ '/home/home/' . $homespokeperson->home_url }}">
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:39:                        <img src="{{ asset('uploads/pages/' . $homespokeperson->home_attachment) }}" alt="" />
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:43:                    <a href="{{ '/home/home/' . $homespokeperson->home_url }}">
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:44:                        <h5>{{ $languageId == 1 ? $homespokeperson->data_1 : $homespokeperson->data_2 }}</h5>
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:45:                        <p class="fw-bold">{!! $homespokeperson->home_heading !!}</p>
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:46:                        @if ($homespokeperson->data_3)
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:47:                            <p><i class="fa fa-phone-alt me-2"></i> {{ strtr((string) $homespokeperson->data_3, $englishDigits) }}</p>
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:49:                        @if ($homespokeperson->data_4)
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:50:                            <p><i class="far fa-envelope me-2"></i> {{ $homespokeperson->data_4 }}</p>
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:56:        @if ($homeInformationOfficer)
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:59:                    <a href="{{ '/home/home/' . $homeInformationOfficer->home_url }}">
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:60:                        <img src="{{ asset('uploads/pages/' . $homeInformationOfficer->home_attachment) }}" alt="" />
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:64:                    <a href="{{ '/home/home/' . $homeInformationOfficer->home_url }}">
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:65:                        <h5>{{ $languageId == 1 ? $homeInformationOfficer->data_1 : $homeInformationOfficer->data_2 }}
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:67:                        <p class="fw-bold">{!! $homeInformationOfficer->home_heading !!}</p>
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:68:                        @if ($homeInformationOfficer->data_3)
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:69:                            <p><i class="fa fa-phone-alt me-2"></i> {{ strtr((string) $homeInformationOfficer->data_3, $englishDigits) }}
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:72:                        @if ($homeInformationOfficer->data_4)
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:73:                            <p><i class="far fa-envelope me-2"></i> {{ $homeInformationOfficer->data_4 }}
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:82:    @if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer))
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:85:                ? $homeGrievanceOfficer->data_1
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:86:                : $homeGrievanceOfficer->data_2;
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:91:                <a href="{{ '/home/home/' . $homeGrievanceOfficer->home_url }}">
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:92:                    <img src="{{ asset('uploads/pages/' . $homeGrievanceOfficer->home_attachment) }}"
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:93:                        alt="{{ $homeGrievanceOfficer->home_heading }}" />
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:97:                <a href="{{ '/home/home/' . $homeGrievanceOfficer->home_url }}">
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:98:                    <h5>{{ $grievanceName ?: $homeGrievanceOfficer->home_heading }}</h5>
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:101:                    <p class="fw-bold">{{ $homeGrievanceOfficer->home_heading }}</p>
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:103:                @if ($homeGrievanceOfficer->data_3)
-resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:105:                        <a href="tel:{{ strtr((string) $homeGrievanceOfficer->data_3, $englishDigits) }}">{{ strtr((string) $homeGrievanceOfficer->data_3, $englishDigits) }}</a>
-resources/views/home/other_office_officers.blade.php.before-profile-link-fix-20261117-205734:5:$homespokeperson = \App\Models\Home::getHomeDataFrontend('dor-spoke-person', $officeId, $languageId);
-resources/views/home/other_office_officers.blade.php.before-profile-link-fix-20261117-205734:7:$homeInformationOfficer = \App\Models\Home::getHomeDataFrontend('information-officer', $officeId, $languageId);
-resources/views/home/other_office_officers.blade.php.before-profile-link-fix-20261117-205734:8:$homeGrievanceOfficer = \App\Models\Home::getHomeDataFrontend('grievance-hearing-officer', $officeId, $languageId);
-resources/views/home/other_office_officers.blade.php.before-profile-link-fix-20261117-205734:12:    $homespokeperson,
-resources/views/home/other_office_officers.blade.php.before-profile-link-fix-20261117-205734:13:    $homegeneralinfo ?: $homeInformationOfficer,
-resources/views/home/other_office_officers.blade.php.before-profile-link-fix-20261117-205734:14:    $homeGrievanceOfficer,
-resources/views/home/other_office_officers.blade.php.backup-officer-name:5:$homespokeperson = \App\Models\Home::getHomeDataFrontend('dor-spoke-person', $officeId, $languageId);
-resources/views/home/other_office_officers.blade.php.backup-officer-name:7:$homeInformationOfficer = \App\Models\Home::getHomeDataFrontend('information-officer', $officeId, $languageId);
-resources/views/home/other_office_officers.blade.php.backup-officer-name:8:$homeGrievanceOfficer = \App\Models\Home::getHomeDataFrontend('grievance-hearing-officer', $officeId, $languageId);
-resources/views/home/other_office_officers.blade.php.backup-officer-name:12:    $homespokeperson,
-resources/views/home/other_office_officers.blade.php.backup-officer-name:13:    $homegeneralinfo ?: $homeInformationOfficer,
-resources/views/home/other_office_officers.blade.php.backup-officer-name:14:    $homeGrievanceOfficer,
-resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:33:    if (!empty($homeDirectorGeneral)) {
-resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:34:        $headOfficeOfficers[] = $homeDirectorGeneral;
-resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:36:        if (!empty($homespokeperson)) {
-resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:37:            $headOfficeOfficers[] = $homespokeperson;
-resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:40:        if (!empty($homeInformationOfficer)) {
-resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:41:            $headOfficeOfficers[] = $homeInformationOfficer;
-resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:45:    if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer)) {
-resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:46:        $headOfficeOfficers[] = $homeGrievanceOfficer;
-resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:60:            $isGrievanceOfficer = !empty($isHomepageContactPanel) && $officer === ($homeGrievanceOfficer ?? null);
-===== SIDEBAR ROLE SECTIONS =====
-@php
-use App\Models\UserAccessControlModel;
-$user = Auth::user();
-$roleId = (int) ($user->user_type_id ?? 0);
-$is_restricted_admin = ($roleId === 13);
-$is_directory_admin = $user
-    && (string) $user->is_active === '1'
-    && $user->deleted_at === null
-    && (
-        $roleId === 18
-        || (
-            $roleId === 13
-            && \Illuminate\Support\Facades\DB::table('contact_directory_admins')
-                ->where('user_id', $user->id)
-                ->where('is_active', 1)
-                ->exists()
-        )
-    );
-
-$can_manage_employee_master = $user
-    && (string) $user->is_active === '1'
-    && $user->deleted_at === null
-    && (
-        in_array($roleId, [2, 12, 18], true)
-    );
-
-@endphp
-<div id="sidebar" class="nav-collapse collapse">
-
-    @if ($is_directory_admin)
-        <div class="sidebar-toggler hidden-phone"></div>
-        @if ($roleId === 18)
-        <ul class="sidebar-menu">
-            <li class="{{ request()->routeIs('admin.contact-directory.dashboard') ? 'active' : '' }}">
-                <a href="{{ route('admin.contact-directory.dashboard') }}">
-                    <span class="icon-box"><i class="icon-dashboard"></i></span> Dashboard
-                </a>
-            </li>
-            <li class="{{ request()->routeIs('admin.master-advisory.*') ? 'active' : '' }}">
-                <a href="{{ route('admin.master-advisory.index') }}">
-                    <span class="icon-box"><i class="icon-envelope"></i></span>
-                    Master Advisory
-                </a>
-            </li>
-            @if ($can_manage_employee_master)
-                <li id="staffsmgmt" class="has-sub {{ request()->routeIs('admin.staffs', 'admin.contact-directory.employees.*', 'admin.contact-directory.pending-requests.*', 'admin.contact-directory.employment-status.*', 'admin.contact-directory.transfers.*', 'admin.contact-directory.account-access-requests.*') ? 'active' : '' }}">
-                    <a href="javascript:;">
-                        <span class="icon-box"><i class="icon-user"></i></span>
-                        Employee
-                        <span class="arrow"></span>
-                    </a>
-                    <ul class="sub">
-                        <li class="{{ request()->routeIs('admin.staffs') ? 'active' : '' }}">
-                            <a href="{{ route('admin.staffs') }}">Employee List</a>
-                        </li>
-                        <li class="{{ request()->routeIs('admin.contact-directory.employees.create') ? 'active' : '' }}">
-                            <a href="{{ route('admin.contact-directory.employees.create') }}">Add Employee</a>
-                        </li>
-                        <li class="{{ request()->routeIs('admin.contact-directory.transfers.*') ? 'active' : '' }}">
-                            <a href="{{ route('admin.contact-directory.transfers.index') }}">Transfer Employee</a>
-                        </li>
-                        <li class="{{ request()->routeIs('admin.contact-directory.pending-requests.*', 'admin.contact-directory.employment-status.*', 'admin.contact-directory.account-access-requests.*') ? 'active' : '' }}">
-                            <a href="{{ route('admin.contact-directory.pending-requests.index') }}">Pending Requests</a>
-                        </li>
-                    </ul>
-                </li>
-            @endif
-            <li class="{{ request()->routeIs('admin.contact-directory.registration-structure.*') ? 'active' : '' }}">
-                <a href="{{ route('admin.contact-directory.registration-structure.index') }}">
-                    <span class="icon-box"><i class="icon-sitemap"></i></span> Branch/Unit
-                </a>
-            </li>
-            <li id="dor-calendar-holidays" class="{{ request()->routeIs('admin.dor-calendar.holidays.*') ? 'active' : '' }}">
-                <a href="{{ route('admin.dor-calendar.holidays.index') }}">
-                    <span class="icon-box"><i class="icon-calendar"></i></span>
-                    Holiday Setup
-                </a>
-            </li>
-        </ul>
-        @else
-        <ul class="sidebar-menu">
-            <li class="{{ request()->routeIs('admin.contact-directory.dashboard') ? 'active' : '' }}">
-                <a href="{{ route('admin.contact-directory.dashboard') }}">
-                    <span class="icon-box"><i class="icon-dashboard"></i></span> Dashboard
-                </a>
-            </li>
-            <li class="{{ request()->routeIs('admin.contact-directory.index') ? 'active' : '' }}">
-                <a href="{{ route('admin.contact-directory.index') }}">
-                    <span class="icon-box"><i class="icon-book"></i></span> Contact Directory
-                </a>
-            </li>
-            @if ($can_manage_employee_master && $roleId === 18)
-                <li class="has-sub {{ request()->routeIs('admin.contact-directory.employees.*') ? 'active' : '' }}">
-                    <a href="javascript:;">
-                        <span class="icon-box"><i class="icon-user"></i></span>
-                        Employee Master
-                        <span class="arrow"></span>
-                    </a>
-                    <ul class="sub">
-                        <li class="{{ request()->routeIs('admin.contact-directory.employees.index') ? 'active' : '' }}">
-                            <a href="{{ route('admin.contact-directory.employees.index') }}">
-                                Employee List
-                            </a>
-                        </li>
-                        <li class="{{ request()->routeIs('admin.contact-directory.employees.create') ? 'active' : '' }}">
-                            <a href="{{ route('admin.contact-directory.employees.create') }}">
-                                Add Employee
-                            </a>
-                        </li>
-                    </ul>
-                </li>
-            @endif
-        </ul>
-        @endif
-    @else
-    <div class="sidebar-toggler hidden-phone"></div>
-    <ul class="sidebar-menu">
-        <li class=" active">
-            <a href="{{ url('/admin/home') }}" class="">
-                <span class=" icon-box"> <i class="icon-dashboard"></i></span> Dashboard
-            </a>
-        </li>
-        @if ($roleId === 12 && $can_manage_employee_master)
-            <li class="{{ request()->routeIs('admin.master-advisory.*') ? 'active' : '' }}">
-                <a href="{{ route('admin.master-advisory.inbox') }}">
-                    <span class="icon-box"><i class="icon-envelope"></i></span>
-                    Office Updates
-                </a>
-            </li>
-        @endif
-        @if ($user && (int) $user->user_type_id === 2)
-            <li class="{{ request()->routeIs('admin.master-advisory.*') ? 'active' : '' }}">
-                <a href="{{ route('admin.master-advisory.index') }}">
-                    <span class="icon-box"><i class="icon-envelope"></i></span>
-                    Master Advisory
-                </a>
-            </li>
-            <li class="{{ request()->routeIs('admin.contact-directory.masters.*') ? 'active' : '' }}">
-                <a href="{{ route('admin.contact-directory.masters.index', ['type' => 'designations']) }}">
-                    <span class="icon-box"><i class="icon-list"></i></span>
-                    Designation Master
-                </a>
-            </li>
-        @endif
-        @if ($can_manage_employee_master && $roleId === 18)
-            <li class="has-sub {{ request()->routeIs('admin.contact-directory.employees.*') ? 'active' : '' }}">
-                <a href="javascript:;">
-                    <span class="icon-box"><i class="icon-user"></i></span>
-                    Employee Master
-                    <span class="arrow"></span>
-                </a>
-                <ul class="sub">
-                    <li class="{{ request()->routeIs('admin.contact-directory.employees.index') ? 'active' : '' }}">
-                        <a href="{{ route('admin.contact-directory.employees.index') }}">
-                            Employee List
-                        </a>
-                    </li>
-                    <li class="{{ request()->routeIs('admin.contact-directory.employees.create') ? 'active' : '' }}">
-                        <a href="{{ route('admin.contact-directory.employees.create') }}">
-                            Add Employee
-                        </a>
-                    </li>
-                </ul>
-            </li>
-        @endif
-
-        @if ($roleId === 12 && $can_manage_employee_master)
-            <li id="staffsmgmt" class="has-sub {{ request()->routeIs('admin.staffs', 'admin.contact-directory.employees.*', 'admin.contact-directory.transfers.*', 'admin.contact-directory.employment-status.*', 'admin.contact-directory.account-access-requests.*', 'admin.contact-directory.pending-requests.*') ? 'active' : '' }}">
-                <a href="javascript:;">
-                    <span class="icon-box"><i class="icon-user"></i></span>
-                    Employee
-                    <span class="arrow"></span>
-                </a>
-                <ul class="sub">
-                    <li class="{{ request()->routeIs('admin.staffs') ? 'active' : '' }}">
-                        <a href="{{ route('admin.staffs') }}">Employee List</a>
-                    </li>
-                    <li class="{{ request()->routeIs('admin.contact-directory.employees.create') ? 'active' : '' }}">
-                        <a href="{{ route('admin.contact-directory.employees.create') }}">Add Employee</a>
-                    </li>
-                    <li class="{{ request()->routeIs('admin.contact-directory.transfers.*') ? 'active' : '' }}">
-                        <a href="{{ route('admin.contact-directory.transfers.index') }}">Transfer Employee</a>
-                    </li>
-                    <li class="{{ request()->routeIs('admin.contact-directory.pending-requests.*', 'admin.contact-directory.employment-status.*', 'admin.contact-directory.account-access-requests.*') ? 'active' : '' }}">
-                        <a href="{{ route('admin.contact-directory.pending-requests.index', ['tab' => 'registration']) }}">Pending Requests</a>
-                    </li>
-                </ul>
-            </li>
-        @endif
-
-        @if ($user && (int) $user->user_type_id === 2)
-            <li id="website-theme">
-                <a href="{{ route('admin.website-theme.index') }}">
-                    <span class="icon-box"><i class="icon-tint"></i></span>
-                    Configuration
-                </a>
-            </li>
-            <li id="dor-calendar-holidays" class="{{ request()->routeIs('admin.dor-calendar.holidays.*') ? 'active' : '' }}">
-                <a href="{{ route('admin.dor-calendar.holidays.index') }}">
-                    <span class="icon-box"><i class="icon-calendar"></i></span>
-                    Holiday Setup
-                </a>
-            </li>
-            <li id="grms-settings">
-                <a href="{{ route('admin.contact-bcc-settings.index') }}">
-===== EMPLOYEE MASTER ROUTES =====
-    ]);
-    Route::post('contact-directory/registration-structure/branches/{id}/delete', [
-        'as' => 'admin.contact-directory.registration-structure.branches.delete',
-        'uses' => 'Admin\\EmployeeRegistrationStructureController@deleteBranch'
-    ]);
-    Route::post('contact-directory/registration-structure/units', [
-        'as' => 'admin.contact-directory.registration-structure.units.store',
-        'uses' => 'Admin\\EmployeeRegistrationStructureController@storeUnit'
-    ]);
-    Route::post('contact-directory/registration-structure/units/{id}/update', [
-        'as' => 'admin.contact-directory.registration-structure.units.update',
-        'uses' => 'Admin\\EmployeeRegistrationStructureController@updateUnit'
-    ]);
-    Route::post('contact-directory/registration-structure/units/{id}/delete', [
-        'as' => 'admin.contact-directory.registration-structure.units.delete',
-        'uses' => 'Admin\\EmployeeRegistrationStructureController@deleteUnit'
-    ]);
-
-    // Employee Master - separate from legacy Staff Directory
-    Route::get('contact-directory/employees', [
-        'as' => 'admin.contact-directory.employees.index',
-        'uses' => 'Admin\\EmployeeMasterController@index'
-    ]);
-    Route::get('contact-directory/employees/check-id', [
-        'as' => 'admin.contact-directory.employees.check-id',
-        'uses' => 'Admin\\EmployeeMasterController@checkEmployeeId'
-    ]);
-    Route::get('contact-directory/employees/create', [
-        'as' => 'admin.contact-directory.employees.create',
-        'uses' => 'Admin\\EmployeeMasterController@create'
-    ]);
-    Route::post('contact-directory/employees', [
-        'as' => 'admin.contact-directory.employees.store',
-        'uses' => 'Admin\\EmployeeMasterController@store'
-    ]);
-    Route::get('contact-directory/employees/{id}/edit', [
-        'as' => 'admin.contact-directory.employees.edit',
-        'uses' => 'Admin\\EmployeeMasterController@edit'
-    ]);
-    Route::put('contact-directory/employees/{id}', [
-        'as' => 'admin.contact-directory.employees.update',
-        'uses' => 'Admin\\EmployeeMasterController@update'
-    ]);
-    // Role 18 - Combined Pending Requests
-    Route::get('contact-directory/pending-requests', [
-        'as' => 'admin.contact-directory.pending-requests.index',
-        'uses' => 'Admin\\PendingRequestsController@index'
-    ]);
-
-    Route::post('contact-directory/pending-requests/registration/{id}/approve', [
-        'as' => 'admin.contact-directory.pending-requests.registration.approve',
+    16 => {#7244
+      +"id": 17
+      +"employee_master_id": 17
+      +"office_id": 83
+      +"designation": "Chief Account Officer"
+      +"valid_from": "2081-06-30"
+      +"source_transfer_request_id": null
+    }
+    17 => {#7243
+      +"id": 18
+      +"employee_master_id": 18
+      +"office_id": 97
+      +"designation": "Engineer"
+      +"valid_from": "2025-12-29"
+      +"source_transfer_request_id": null
+    }
+    18 => {#7242
+      +"id": 19
+      +"employee_master_id": 19
+      +"office_id": 97
+      +"designation": "Sub Engineer"
+      +"valid_from": "2026-01-26"
+      +"source_transfer_request_id": null
+    }
+    19 => {#7241
+      +"id": 20
+      +"employee_master_id": 20
+      +"office_id": 97
+      +"designation": "Sub Engineer"
+      +"valid_from": "2025-12-26"
+      +"source_transfer_request_id": null
+    }
+    20 => {#7240
+      +"id": 21
+      +"employee_master_id": 21
+      +"office_id": 116
+      +"designation": "Nayab Subba"
+      +"valid_from": "2018-04-25"
+      +"source_transfer_request_id": null
+    }
+    21 => {#7239
+      +"id": 22
+      +"employee_master_id": 22
+      +"office_id": 117
+      +"designation": "Engineer"
+      +"valid_from": "2026-01-21"
+      +"source_transfer_request_id": null
+    }
+    22 => {#7238
+      +"id": 23
+      +"employee_master_id": 23
+      +"office_id": 120
+      +"designation": "Engineer"
+      +"valid_from": "2025-11-14"
+      +"source_transfer_request_id": null
+    }
+    23 => {#7237
+      +"id": 24
+      +"employee_master_id": 24
+      +"office_id": 120
+      +"designation": "Senior Operator"
+      +"valid_from": "2021-08-23"
+      +"source_transfer_request_id": null
+    }
+    24 => {#7236
+      +"id": 25
+      +"employee_master_id": 25
+      +"office_id": 125
+      +"designation": "Engineer"
+      +"valid_from": "2025-01-05"
+      +"source_transfer_request_id": null
+    }
+    25 => {#7235
+      +"id": 26
+      +"employee_master_id": 26
+      +"office_id": 129
+      +"designation": "Superintending Engineer"
+      +"valid_from": "2026-04-29"
+      +"source_transfer_request_id": null
+    }
+    26 => {#7234
+      +"id": 27
+      +"employee_master_id": 27
+      +"office_id": 129
+      +"designation": "Engineer"
+      +"valid_from": "2082-07-24"
+      +"source_transfer_request_id": null
+    }
+    27 => {#7233
+      +"id": 28
+      +"employee_master_id": 28
+      +"office_id": 129
+      +"designation": "Accountant"
+      +"valid_from": "2081-08-14"
+      +"source_transfer_request_id": null
+    }
+    28 => {#7232
+      +"id": 29
+      +"employee_master_id": 29
+      +"office_id": 140
+      +"designation": "Engineer"
+      +"valid_from": "2025-12-11"
+      +"source_transfer_request_id": null
+    }
+    29 => {#7231
+      +"id": 30
+      +"employee_master_id": 30
+      +"office_id": 83
+      +"designation": "Senior Division Engineer"
+      +"valid_from": "2081-05-24"
+      +"source_transfer_request_id": null
+    }
+    30 => {#7230
+      +"id": 31
+      +"employee_master_id": 31
+      +"office_id": 83
+      +"designation": "Engineer"
+      +"valid_from": "2081-07-05"
+      +"source_transfer_request_id": null
+    }
+    31 => {#7229
+      +"id": 32
+      +"employee_master_id": 32
+      +"office_id": 174
+      +"designation": "Account Officer"
+      +"valid_from": "2022-09-01"
+      +"source_transfer_request_id": null
+    }
+    32 => {#7228
+      +"id": 33
+      +"employee_master_id": 33
+      +"office_id": 174
+      +"designation": "Kharidar"
+      +"valid_from": "2023-04-10"
+      +"source_transfer_request_id": null
+    }
+    33 => {#7227
+      +"id": 34
+      +"employee_master_id": 34
+      +"office_id": 175
+      +"designation": "Senior Division Engineer"
+      +"valid_from": "2024-09-04"
+      +"source_transfer_request_id": null
+    }
+    34 => {#7226
+      +"id": 35
+      +"employee_master_id": 35
+      +"office_id": 175
+      +"designation": "Sub Engineer"
+      +"valid_from": "2024-12-23"
+      +"source_transfer_request_id": null
+    }
+    35 => {#7225
+      +"id": 36
+      +"employee_master_id": 36
+      +"office_id": 173
+      +"designation": "Nayab Subba"
+      +"valid_from": "2082-09-01"
+      +"source_transfer_request_id": null
+    }
+    36 => {#7224
+      +"id": 37
+      +"employee_master_id": 37
+      +"office_id": 104
+      +"designation": "Accountant"
+      +"valid_from": "2023-01-18"
+      +"source_transfer_request_id": null
+    }
+    37 => {#7223
+      +"id": 38
+      +"employee_master_id": 38
+      +"office_id": 173
+      +"designation": "Sub Engineer"
+      +"valid_from": "2082-09-25"
+      +"source_transfer_request_id": null
+    }
+    38 => {#7222
+      +"id": 39
+      +"employee_master_id": 39
+      +"office_id": 98
+      +"designation": "Nayab Subba"
+      +"valid_from": "2021-03-06"
+      +"source_transfer_request_id": null
+    }
+    39 => {#7221
+      +"id": 40
+       …5
+    }
+    40 => {#7220 …6}
+    41 => {#7219 …6}
+    42 => {#7218 …6}
+    43 => {#7217 …6}
+    44 => {#7216 …6}
+    45 => {#7215 …6}
+    46 => {#7214 …6}
+    47 => {#7213 …6}
+    48 => {#7212 …6}
+    49 => {#7211 …6}
+    50 => {#7210 …6}
+    51 => {#7209 …6}
+    52 => {#7208 …6}
+    53 => {#7207 …6}
+    54 => {#7206 …6}
+    55 => {#7205 …6}
+    56 => {#7204 …6}
+    57 => {#7203 …6}
+    58 => {#7202 …6}
+    59 => {#7201 …6}
+    60 => {#7200 …6}
+    61 => {#7199 …6}
+    62 => {#7198 …6}
+    63 => {#7197 …6}
+    64 => {#7196 …6}
+    65 => {#7195 …6}
+    66 => {#7194 …6}
+    67 => {#7193 …6}
+    68 => {#7192 …6}
+    69 => {#7191 …6}
+    70 => {#7190 …6}
+    71 => {#7189 …6}
+    72 => {#7188 …6}
+    73 => {#7187 …6}
+    74 => {#7186 …6}
+    75 => {#7185 …6}
+    76 => {#7184 …6}
+    77 => {#7183 …6}
+    78 => {#7182 …6}
+    79 => {#7181 …6}
+    80 => {#7180 …6}
+    81 => {#7179 …6}
+    82 => {#7178 …6}
+    83 => {#7177 …6}
+    84 => {#7176 …6}
+    85 => {#7175 …6}
+    86 => {#7174 …6}
+    87 => {#7173 …6}
+    88 => {#7172 …6}
+    89 => {#7171 …6}
+    90 => {#7170 …6}
+    91 => {#7169 …6}
+    92 => {#7168 …6}
+    93 => {#7167 …6}
+    94 => {#7166 …6}
+    95 => {#7165 …6}
+    96 => {#7164 …6}
+    97 => {#7163 …6}
+    98 => {#7162 …6}
+    99 => {#7161 …6}
+    100 => {#7160 …6}
+    101 => {#7159 …6}
+    102 => {#7158 …6}
+    103 => {#7157 …6}
+    104 => {#7156 …6}
+    105 => {#7155 …6}
+    106 => {#7154 …6}
+    107 => {#7153 …6}
+    108 => {#7152 …6}
+    109 => {#7151 …6}
+    110 => {#7150 …6}
+    111 => {#7149 …6}
+    112 => {#7148 …6}
+    113 => {#7147 …6}
+    114 => {#7146 …6}
+    115 => {#7145 …6}
+    116 => {#7144 …6}
+    117 => {#7143 …6}
+    118 => {#7142 …6}
+    119 => {#7141 …6}
+    120 => {#7140 …6}
+    121 => {#7139 …6}
+    122 => {#7276 …6}
+    123 => {#7277 …6}
+    124 => {#6933 …6}
+    125 => {#7278 …6}
+    126 => {#7279 …6}
+    127 => {#7280 …6}
+    128 => {#7281 …6}
+    129 => {#7282 …6}
+    130 => {#7283 …6}
+    131 => {#7284 …6}
+    132 => {#7285 …6}
+    133 => {#7286 …6}
+    134 => {#7287 …6}
+    135 => {#7288 …6}
+    136 => {#7289 …6}
+    137 => {#7290 …6}
+    138 => {#7291 …6}
+    139 => {#7292 …6}
+    140 => {#7293 …6}
+    141 => {#7294 …6}
+    142 => {#7295 …6}
+    143 => {#7296 …6}
+    144 => {#7297 …6}
+    145 => {#7298 …6}
+    146 => {#7299 …6}
+    147 => {#7300 …6}
+    148 => {#7301 …6}
+    149 => {#7302 …6}
+    150 => {#7303 …6}
+    151 => {#7304 …6}
+    152 => {#7305 …6}
+    153 => {#7306 …6}
+    154 => {#7307 …6}
+    155 => {#7308 …6}
+    156 => {#7309 …6}
+    157 => {#7310 …6}
+    158 => {#7311 …6}
+    159 => {#7312 …6}
+    160 => {#7313 …6}
+    161 => {#7314 …6}
+    162 => {#7315 …6}
+    163 => {#7316 …6}
+    164 => {#7317 …6}
+    165 => {#7318 …6}
+    166 => {#7319 …6}
+    167 => {#7320 …6}
+    168 => {#7321 …6}
+    169 => {#7322 …6}
+    170 => {#7323 …6}
+    171 => {#7324 …6}
+    172 => {#7325 …6}
+    173 => {#7326 …6}
+    174 => {#7327 …6}
+    175 => {#7328 …6}
+    176 => {#7329 …6}
+    177 => {#7330 …6}
+    178 => {#7331 …6}
+    179 => {#7332 …6}
+    180 => {#7333 …6}
+    181 => {#7334 …6}
+    182 => {#7335 …6}
+    183 => {#7336 …6}
+    184 => {#7337 …6}
+    185 => {#7338 …6}
+    186 => {#7339 …6}
+    187 => {#7340 …6}
+    188 => {#7341 …6}
+    189 => {#7342 …6}
+    190 => {#7343 …6}
+    191 => {#7344 …6}
+    192 => {#7345 …6}
+    193 => {#7346 …6}
+    194 => {#7347 …6}
+    195 => {#7348 …6}
+    196 => {#7349 …6}
+    197 => {#7350 …6}
+    198 => {#7351 …6}
+    199 => {#7352 …6}
+    200 => {#7353 …6}
+    201 => {#7354 …6}
+    202 => {#7355 …6}
+    203 => {#7356 …6}
+    204 => {#7357 …6}
+    205 => {#7358 …6}
+    206 => {#7359 …6}
+    207 => {#7360 …6}
+    208 => {#7361 …6}
+    209 => {#7362 …6}
+    210 => {#7363 …6}
+    211 => {#7364 …6}
+    212 => {#7365 …6}
+    213 => {#7366 …6}
+    214 => {#7367 …6}
+    215 => {#7368 …6}
+    216 => {#7369 …6}
+    217 => {#7370 …6}
+    218 => {#7371 …6}
+    219 => {#7372 …6}
+    220 => {#7373 …6}
+    221 => {#7374 …6}
+    222 => {#7375 …6}
+    223 => {#7376 …6}
+    224 => {#7377 …6}
+    225 => {#7378 …6}
+    226 => {#7379 …6}
+    227 => {#7380 …6}
+    228 => {#7381 …6}
+    229 => {#7382 …6}
+    230 => {#7383 …6}
+    231 => {#7384 …6}
+    232 => {#7385 …6}
+    233 => {#7386 …6}
+    234 => {#7387 …6}
+    235 => {#7388 …6}
+    236 => {#7389 …6}
+    237 => {#7390 …6}
+    238 => {#7391 …6}
+    239 => {#7392 …6}
+    240 => {#7393 …6}
+    241 => {#7394 …6}
+    242 => {#7395 …6}
+    243 => {#7396 …6}
+    244 => {#7397 …6}
+    245 => {#7398 …6}
+    246 => {#7399 …6}
+    247 => {#7400 …6}
+    248 => {#7401 …6}
+    249 => {#7402 …6}
+    250 => {#7403 …6}
+    251 => {#7404 …6}
+    252 => {#7405 …6}
+    253 => {#7406 …6}
+    254 => {#7407 …6}
+    255 => {#7408 …6}
+    256 => {#7409 …6}
+    257 => {#7410 …6}
+    258 => {#7411 …6}
+    259 => {#7412 …6}
+    260 => {#7413 …6}
+    261 => {#7414 …6}
+    262 => {#7415 …6}
+    263 => {#7416 …6}
+    264 => {#7417 …6}
+    265 => {#7418 …6}
+    266 => {#7419 …6}
+    267 => {#7420 …6}
+    268 => {#7421 …6}
+    269 => {#7422 …6}
+    270 => {#7423 …6}
+    271 => {#7424 …6}
+    272 => {#7425 …6}
+    273 => {#7426 …6}
+    274 => {#7427 …6}
+    275 => {#7428 …6}
+    276 => {#7429 …6}
+    277 => {#7430 …6}
+    278 => {#7431 …6}
+    279 => {#7432 …6}
+    280 => {#7433 …6}
+    281 => {#7434 …6}
+    282 => {#7435 …6}
+    283 => {#7436 …6}
+    284 => {#7437 …6}
+    285 => {#7438 …6}
+    286 => {#7439 …6}
+    287 => {#7440 …6}
+    288 => {#7441 …6}
+    289 => {#7442 …6}
+    290 => {#7443 …6}
+    291 => {#7444 …6}
+    292 => {#7445 …6}
+    293 => {#7446 …6}
+    294 => {#7447 …6}
+    295 => {#7448 …6}
+    296 => {#7449 …6}
+    297 => {#7450 …6}
+    298 => {#7451 …6}
+    299 => {#7452 …6}
+    300 => {#7453 …6}
+    301 => {#7454 …6}
+    302 => {#7455 …6}
+    303 => {#7456 …6}
+    304 => {#7457 …6}
+    305 => {#7458 …6}
+    306 => {#7459 …6}
+    307 => {#7460 …6}
+    308 => {#7461 …6}
+    309 => {#7462 …6}
+    310 => {#7463 …6}
+    311 => {#7464 …6}
+    312 => {#7465 …6}
+    313 => {#7466 …6}
+    314 => {#7467 …6}
+    315 => {#7468 …6}
+    316 => {#7469 …6}
+    317 => {#7470 …6}
+    318 => {#7471 …6}
+    319 => {#7472 …6}
+    320 => {#7473 …6}
+    321 => {#7474 …6}
+    322 => {#7475 …6}
+    323 => {#7476 …6}
+    324 => {#7477 …6}
+    325 => {#7478 …6}
+    326 => {#7479 …6}
+    327 => {#7480 …6}
+    328 => {#7481 …6}
+    329 => {#7482 …6}
+    330 => {#7483 …6}
+    331 => {#7484 …6}
+    332 => {#7485 …6}
+    333 => {#7486 …6}
+    334 => {#7487 …6}
+    335 => {#7488 …6}
+    336 => {#7489 …6}
+    337 => {#7490 …6}
+    338 => {#7491 …6}
+    339 => {#7492 …6}
+    340 => {#7493 …6}
+    341 => {#7494 …6}
+    342 => {#7495 …6}
+    343 => {#7496 …6}
+    344 => {#7497 …6}
+    345 => {#7498 …6}
+    346 => {#7499 …6}
+    347 => {#7500 …6}
+    348 => {#7501 …6}
+    349 => {#7502 …6}
+    350 => {#7503 …6}
+    351 => {#7504 …6}
+    352 => {#7505 …6}
+    353 => {#7506 …6}
+    354 => {#7507 …6}
+    355 => {#7508 …6}
+    356 => {#7509 …6}
+    357 => {#7510 …6}
+    358 => {#7511 …6}
+    359 => {#7512 …6}
+    360 => {#7513 …6}
+    361 => {#7514 …6}
+    362 => {#7515 …6}
+    363 => {#7516 …6}
+    364 => {#7517 …6}
+    365 => {#7518 …6}
+    366 => {#7519 …6}
+    367 => {#7520 …6}
+    368 => {#7521 …6}
+    369 => {#7522 …6}
+    370 => {#7523 …6}
+    371 => {#7524 …6}
+    372 => {#7525 …6}
+    373 => {#7526 …6}
+    374 => {#7527 …6}
+    375 => {#7528 …6}
+    376 => {#7529 …6}
+    377 => {#7530 …6}
+    378 => {#7531 …6}
+    379 => {#7532 …6}
+    380 => {#7533 …6}
+    381 => {#7534 …6}
+    382 => {#7535 …6}
+    383 => {#7536 …6}
+    384 => {#7537 …6}
+    385 => {#7538 …6}
+    386 => {#7539 …6}
+    387 => {#7540 …6}
+    388 => {#7541 …6}
+    389 => {#7542 …6}
+    390 => {#7543 …6}
+    391 => {#7544 …6}
+    392 => {#7545 …6}
+    393 => {#7546 …6}
+    394 => {#7547 …6}
+    395 => {#7548 …6}
+    396 => {#7549 …6}
+    397 => {#7550 …6}
+    398 => {#7551 …6}
+    399 => {#7552 …6}
+    400 => {#7553 …6}
+    401 => {#7554 …6}
+    402 => {#7555 …6}
+    403 => {#7556 …6}
+    404 => {#7557 …6}
+    405 => {#7558 …6}
+    406 => {#7559 …6}
+    407 => {#7560 …6}
+    408 => {#7561 …6}
+    409 => {#7562 …6}
+    410 => {#7563 …6}
+    411 => {#7564 …6}
+    412 => {#7565 …6}
+    413 => {#7566 …6}
+    414 => {#7567 …6}
+    415 => {#7568 …6}
+    416 => {#7569 …6}
+    417 => {#7570 …6}
+    418 => {#7571 …6}
+    419 => {#7572 …6}
+    420 => {#7573 …6}
+    421 => {#7574 …6}
+    422 => {#7575 …6}
+    423 => {#7576 …6}
+    424 => {#7577 …6}
+    425 => {#7578 …6}
+    426 => {#7579 …6}
+    427 => {#7580 …6}
+    428 => {#7581 …6}
+    429 => {#7582 …6}
+    430 => {#7583 …6}
+    431 => {#7584 …6}
+    432 => {#7585 …6}
+    433 => {#7586 …6}
+    434 => {#7587 …6}
+    435 => {#7588 …6}
+    436 => {#7589 …6}
+    437 => {#7590 …6}
+    438 => {#7591 …6}
+    439 => {#7592 …6}
+    440 => {#7593 …6}
+    441 => {#7594 …6}
+    442 => {#7595 …6}
+    443 => {#7596 …6}
+    444 => {#7597 …6}
+    445 => {#7598 …6}
+    446 => {#7599 …6}
+    447 => {#7600 …6}
+    448 => {#7601 …6}
+    449 => {#7602 …6}
+    450 => {#7603 …6}
+    451 => {#7604 …6}
+    452 => {#7605 …6}
+    453 => {#7606 …6}
+    454 => {#7607 …6}
+    455 => {#7608 …6}
+    456 => {#7609 …6}
+    457 => {#7610 …6}
+    458 => {#7611 …6}
+    459 => {#7612 …6}
+    460 => {#7613 …6}
+    461 => {#7614 …6}
+    462 => {#7615 …6}
+    463 => {#7616 …6}
+    464 => {#7617 …6}
+    465 => {#7618 …6}
+    466 => {#7619 …6}
+    467 => {#7620 …6}
+    468 => {#7621 …6}
+    469 => {#7622 …6}
+    470 => {#7623 …6}
+    471 => {#7624 …6}
+    472 => {#7625 …6}
+    473 => {#7626 …6}
+    474 => {#7627 …6}
+    475 => {#7628 …6}
+    476 => {#7629 …6}
+    477 => {#7630 …6}
+    478 => {#7631 …6}
+    479 => {#7632 …6}
+    480 => {#7633 …6}
+    481 => {#7634 …6}
+    482 => {#7635 …6}
+    483 => {#7636 …6}
+    484 => {#7637 …6}
+    485 => {#7638 …6}
+    486 => {#7639 …6}
+    487 => {#7640 …6}
+    488 => {#7641 …6}
+    489 => {#7642 …6}
+    490 => {#7643 …6}
+    491 => {#7644 …6}
+    492 => {#7645 …6}
+    493 => {#7646 …6}
+    494 => {#7647 …6}
+    495 => {#7648 …6}
+    496 => {#7649 …6}
+    497 => {#7650 …6}
+    498 => {#7651 …6}
+    499 => {#7652 …6}
+    500 => {#7653 …6}
+    501 => {#7654 …6}
+    502 => {#7655 …6}
+    503 => {#7656 …6}
+    504 => {#7657 …6}
+    505 => {#7658 …6}
+    506 => {#7659 …6}
+    507 => {#7660 …6}
+    508 => {#7661 …6}
+    509 => {#7662 …6}
+    510 => {#7663 …6}
+    511 => {#7664 …6}
+    512 => {#7665 …6}
+    513 => {#7666 …6}
+    514 => {#7667 …6}
+    515 => {#7668 …6}
+    516 => {#7669 …6}
+    517 => {#7670 …6}
+    518 => {#7671 …6}
+    519 => {#7672 …6}
+    520 => {#7673 …6}
+    521 => {#7674 …6}
+    522 => {#7675 …6}
+    523 => {#7676 …6}
+    524 => {#7677 …6}
+    525 => {#7678 …6}
+    526 => {#7679 …6}
+    527 => {#7680 …6}
+    528 => {#7681 …6}
+    529 => {#7682 …6}
+    530 => {#7683 …6}
+    531 => {#7684 …6}
+    532 => {#7685 …6}
+    533 => {#7686 …6}
+    534 => {#7687 …6}
+    535 => {#7688 …6}
+    536 => {#7689 …6}
+    537 => {#7690 …6}
+    538 => {#7691 …6}
+    539 => {#7692 …6}
+    540 => {#7693 …6}
+    541 => {#7694 …6}
+    542 => {#7695 …6}
+    543 => {#7696 …6}
+    544 => {#7697 …6}
+    545 => {#7698 …6}
+    546 => {#7699 …6}
+    547 => {#7700 …6}
+    548 => {#7701 …6}
+    549 => {#7702 …6}
+    550 => {#7703 …6}
+    551 => {#7704 …6}
+    552 => {#7705 …6}
+    553 => {#7706 …6}
+    554 => {#7707 …6}
+    555 => {#7708 …6}
+    556 => {#7709 …6}
+    557 => {#7710 …6}
+    558 => {#7711 …6}
+    559 => {#7712 …6}
+    560 => {#7713 …6}
+    561 => {#7714 …6}
+    562 => {#7715 …6}
+    563 => {#7716 …6}
+    564 => {#7717 …6}
+    565 => {#7718 …6}
+    566 => {#7719 …6}
+    567 => {#7720 …6}
+    568 => {#7721 …6}
+    569 => {#7722 …6}
+    570 => {#7723 …6}
+    571 => {#7724 …6}
+    572 => {#7725 …6}
+    573 => {#7726 …6}
+    574 => {#7727 …6}
+    575 => {#7728 …6}
+    576 => {#7729 …6}
+    577 => {#7730 …6}
+    578 => {#7731 …6}
+    579 => {#7732 …6}
+    580 => {#7733 …6}
+    581 => {#7734 …6}
+    582 => {#7735 …6}
+    583 => {#7736 …6}
+    584 => {#7737 …6}
+    585 => {#7738 …6}
+    586 => {#7739 …6}
+    587 => {#7740 …6}
+    588 => {#7741 …6}
+    589 => {#7742 …6}
+    590 => {#7743 …6}
+    591 => {#7744 …6}
+    592 => {#7745 …6}
+    593 => {#7746 …6}
+    594 => {#7747 …6}
+    595 => {#7748 …6}
+    596 => {#7749 …6}
+    597 => {#7750 …6}
+    598 => {#7751 …6}
+    599 => {#7752 …6}
+    600 => {#7753 …6}
+    601 => {#7754 …6}
+    602 => {#7755 …6}
+    603 => {#7756 …6}
+    604 => {#7757 …6}
+    605 => {#7758 …6}
+    606 => {#7759 …6}
+    607 => {#7760 …6}
+    608 => {#7761 …6}
+    609 => {#7762 …6}
+    610 => {#7763 …6}
+    611 => {#7764 …6}
+    612 => {#7765 …6}
+    613 => {#7766 …6}
+    614 => {#7767 …6}
+    615 => {#7768 …6}
+    616 => {#7769 …6}
+    617 => {#7770 …6}
+    618 => {#7771 …6}
+    619 => {#7772 …6}
+    620 => {#7773 …6}
+    621 => {#7774 …6}
+    622 => {#7775 …6}
+    623 => {#7776 …6}
+    624 => {#7777 …6}
+    625 => {#7778 …6}
+    626 => {#7779 …6}
+    627 => {#7780 …6}
+    628 => {#7781 …6}
+    629 => {#7782 …6}
+    630 => {#7783 …6}
+    631 => {#7784 …6}
+    632 => {#7785 …6}
+    633 => {#7786 …6}
+    634 => {#7787 …6}
+    635 => {#7788 …6}
+    636 => {#7789 …6}
+    637 => {#7790 …6}
+    638 => {#7791 …6}
+    639 => {#7792 …6}
+    640 => {#7793 …6}
+    641 => {#7794 …6}
+    642 => {#7795 …6}
+    643 => {#7796 …6}
+    644 => {#7797 …6}
+    645 => {#7798 …6}
+    646 => {#7799 …6}
+    647 => {#7800 …6}
+    648 => {#7801 …6}
+    649 => {#7802 …6}
+    650 => {#7803 …6}
+    651 => {#7804 …6}
+    652 => {#7805 …6}
+    653 => {#7806 …6}
+    654 => {#7807 …6}
+    655 => {#7808 …6}
+    656 => {#7809 …6}
+    657 => {#7810 …6}
+    658 => {#7811 …6}
+    659 => {#7812 …6}
+    660 => {#7813 …6}
+    661 => {#7814 …6}
+    662 => {#7815 …6}
+    663 => {#7816 …6}
+    664 => {#7817 …6}
+    665 => {#7818 …6}
+    666 => {#7819 …6}
+    667 => {#7820 …6}
+    668 => {#7821 …6}
+    669 => {#7822 …6}
+    670 => {#7823 …6}
+    671 => {#7824 …6}
+    672 => {#7825 …6}
+    673 => {#7826 …6}
+    674 => {#7827 …6}
+    675 => {#7828 …6}
+    676 => {#7829 …6}
+    677 => {#7830 …6}
+    678 => {#7831 …6}
+    679 => {#7832 …6}
+    680 => {#7833 …6}
+    681 => {#7834 …6}
+    682 => {#7835 …6}
+    683 => {#7836 …6}
+    684 => {#7837 …6}
+    685 => {#7838 …6}
+    686 => {#7839 …6}
+    687 => {#7840 …6}
+    688 => {#7841 …6}
+    689 => {#7842 …6}
+    690 => {#7843 …6}
+    691 => {#7844 …6}
+    692 => {#7845 …6}
+    693 => {#7846 …6}
+    694 => {#7847 …6}
+    695 => {#7848 …6}
+    696 => {#7849 …6}
+    697 => {#7850 …6}
+    698 => {#7851 …6}
+    699 => {#7852 …6}
+    700 => {#7853 …6}
+    701 => {#7854 …6}
+    702 => {#7855 …6}
+    703 => {#7856 …6}
+    704 => {#7857 …6}
+    705 => {#7858 …6}
+    706 => {#7859 …6}
+    707 => {#7860 …6}
+    708 => {#7861 …6}
+    709 => {#7862 …6}
+    710 => {#7863 …6}
+    711 => {#7864 …6}
+    712 => {#7865 …6}
+    713 => {#7866 …6}
+    714 => {#7867 …6}
+    715 => {#7868 …6}
+    716 => {#7869 …6}
+    717 => {#7870 …6}
+    718 => {#7871 …6}
+    719 => {#7872 …6}
+    720 => {#7873 …6}
+    721 => {#7874 …6}
+    722 => {#7875 …6}
+    723 => {#7876 …6}
+    724 => {#7877 …6}
+    725 => {#7878 …6}
+    726 => {#7879 …6}
+    727 => {#7880 …6}
+    728 => {#7881 …6}
+    729 => {#7882 …6}
+    730 => {#7883 …6}
+    731 => {#7884 …6}
+    732 => {#7885 …6}
+    733 => {#7886 …6}
+    734 => {#7887 …6}
+    735 => {#7888 …6}
+    736 => {#7889 …6}
+    737 => {#7890 …6}
+    738 => {#7891 …6}
+    739 => {#7892 …6}
+    740 => {#7893 …6}
+    741 => {#7894 …6}
+    742 => {#7895 …6}
+    743 => {#7896 …6}
+    744 => {#7897 …6}
+    745 => {#7898 …6}
+    746 => {#7899 …6}
+    747 => {#7900 …6}
+    748 => {#7901 …6}
+    749 => {#7902 …6}
+    750 => {#7903 …6}
+    751 => {#7904 …6}
+    752 => {#7905 …6}
+    753 => {#7906 …6}
+    754 => {#7907 …6}
+    755 => {#7908 …6}
+    756 => {#7909 …6}
+    757 => {#7910 …6}
+    758 => {#7911 …6}
+    759 => {#7912 …6}
+    760 => {#7913 …6}
+    761 => {#7914 …6}
+    762 => {#7915 …6}
+    763 => {#7916 …6}
+    764 => {#7917 …6}
+    765 => {#7918 …6}
+    766 => {#7919 …6}
+    767 => {#7920 …6}
+    768 => {#7921 …6}
+    769 => {#7922 …6}
+    770 => {#7923 …6}
+    771 => {#7924 …6}
+    772 => {#7925 …6}
+    773 => {#7926 …6}
+    774 => {#7927 …6}
+    775 => {#7928 …6}
+    776 => {#7929 …6}
+    777 => {#7930 …6}
+    778 => {#7931 …6}
+    779 => {#7932 …6}
+    780 => {#7933 …6}
+    781 => {#7934 …6}
+    782 => {#7935 …6}
+    783 => {#7936 …6}
+    784 => {#7937 …6}
+    785 => {#7938 …6}
+    786 => {#7939 …6}
+    787 => {#7940 …6}
+    788 => {#7941 …6}
+    789 => {#7942 …6}
+    790 => {#7943 …6}
+    791 => {#7944 …6}
+    792 => {#7945 …6}
+    793 => {#7946 …6}
+    794 => {#7947 …6}
+    795 => {#7948 …6}
+    796 => {#7949 …6}
+    797 => {#7950 …6}
+    798 => {#7951 …6}
+    799 => {#7952 …6}
+    800 => {#7953 …6}
+    801 => {#7954 …6}
+    802 => {#7955 …6}
+    803 => {#7956 …6}
+    804 => {#7957 …6}
+    805 => {#7958 …6}
+    806 => {#7959 …6}
+    807 => {#7960 …6}
+    808 => {#7961 …6}
+    809 => {#7962 …6}
+    810 => {#7963 …6}
+    811 => {#7964 …6}
+    812 => {#7965 …6}
+    813 => {#7966 …6}
+    814 => {#7967 …6}
+    815 => {#7968 …6}
+    816 => {#7969 …6}
+    817 => {#7970 …6}
+    818 => {#7971 …6}
+    819 => {#7972 …6}
+    820 => {#7973 …6}
+    821 => {#7974 …6}
+    822 => {#7975 …6}
+    823 => {#7976 …6}
+    824 => {#7977 …6}
+    825 => {#7978 …6}
+    826 => {#7979 …6}
+    827 => {#7980 …6}
+    828 => {#7981 …6}
+    829 => {#7982 …6}
+    830 => {#7983 …6}
+    831 => {#7984 …6}
+    832 => {#7985 …6}
+    833 => {#7986 …6}
+    834 => {#7987 …6}
+    835 => {#7988 …6}
+    836 => {#7989 …6}
+    837 => {#7990 …6}
+    838 => {#7991 …6}
+    839 => {#7992 …6}
+    840 => {#7993 …6}
+    841 => {#7994 …6}
+    842 => {#7995 …6}
+    843 => {#7996 …6}
+    844 => {#7997 …6}
+    845 => {#7998 …6}
+    846 => {#7999 …6}
+    847 => {#8000 …6}
+    848 => {#8001 …6}
+    849 => {#8002 …6}
+    850 => {#8003 …6}
+    851 => {#8004 …6}
+    852 => {#8005 …6}
+    853 => {#8006 …6}
+    854 => {#8007 …6}
+    855 => {#8008 …6}
+    856 => {#8009 …6}
+    857 => {#8010 …6}
+    858 => {#8011 …6}
+    859 => {#8012 …6}
+    860 => {#8013 …6}
+    861 => {#8014 …6}
+    862 => {#8015 …6}
+    863 => {#8016 …6}
+    864 => {#8017 …6}
+    865 => {#8018 …6}
+    866 => {#8019 …6}
+    867 => {#8020 …6}
+    868 => {#8021 …6}
+    869 => {#8022 …6}
+    870 => {#8023 …6}
+    871 => {#8024 …6}
+    872 => {#8025 …6}
+    873 => {#8026 …6}
+    874 => {#8027 …6}
+    875 => {#8028 …6}
+    876 => {#8029 …6}
+    877 => {#8030 …6}
+    878 => {#8031 …6}
+    879 => {#8032 …6}
+    880 => {#8033 …6}
+    881 => {#8034 …6}
+    882 => {#8035 …6}
+    883 => {#8036 …6}
+    884 => {#8037 …6}
+    885 => {#8038 …6}
+    886 => {#8039 …6}
+    887 => {#8040 …6}
+    888 => {#8041 …6}
+    889 => {#8042 …6}
+    890 => {#8043 …6}
+    891 => {#8044 …6}
+    892 => {#8045 …6}
+    893 => {#8046 …6}
+    894 => {#8047 …6}
+    895 => {#8048 …6}
+    896 => {#8049 …6}
+    897 => {#8050 …6}
+    898 => {#8051 …6}
+    899 => {#8052 …6}
+    900 => {#8053 …6}
+    901 => {#8054 …6}
+    902 => {#8055 …6}
+    903 => {#8056 …6}
+    904 => {#8057 …6}
+    905 => {#8058 …6}
+    906 => {#8059 …6}
+    907 => {#8060 …6}
+    908 => {#8061 …6}
+    909 => {#8062 …6}
+    910 => {#8063 …6}
+    911 => {#8064 …6}
+    912 => {#8065 …6}
+    913 => {#8066 …6}
+    914 => {#8067 …6}
+    915 => {#8068 …6}
+    916 => {#8069 …6}
+    917 => {#8070 …6}
+    918 => {#8071 …6}
+    919 => {#8072 …6}
+    920 => {#8073 …6}
+    921 => {#8074 …6}
+    922 => {#8075 …6}
+    923 => {#8076 …6}
+    924 => {#8077 …6}
+    925 => {#8078 …6}
+    926 => {#8079 …6}
+    927 => {#8080 …6}
+    928 => {#8081 …6}
+    929 => {#8082 …6}
+    930 => {#8083 …6}
+    931 => {#8084 …6}
+    932 => {#8085 …6}
+    933 => {#8086 …6}
+    934 => {#8087 …6}
+    935 => {#8088 …6}
+    936 => {#8089 …6}
+    937 => {#8090 …6}
+    938 => {#8091 …6}
+    939 => {#8092 …6}
+    940 => {#8093 …6}
+    941 => {#8094 …6}
+    942 => {#8095 …6}
+    943 => {#8096 …6}
+    944 => {#8097 …6}
+    945 => {#8098 …6}
+    946 => {#8099 …6}
+    947 => {#8100 …6}
+    948 => {#8101 …6}
+    949 => {#8102 …6}
+    950 => {#8103 …6}
+    951 => {#8104 …6}
+    952 => {#8105 …6}
+    953 => {#8106 …6}
+    954 => {#8107 …6}
+    955 => {#8108 …6}
+    956 => {#8109 …6}
+    957 => {#8110 …6}
+    958 => {#8111 …6}
+    959 => {#8112 …6}
+    960 => {#8113 …6}
+    961 => {#8114 …6}
+    962 => {#8115 …6}
+    963 => {#8116 …6}
+    964 => {#8117 …6}
+    965 => {#8118 …6}
+    966 => {#8119 …6}
+    967 => {#8120 …6}
+    968 => {#8121 …6}
+    969 => {#8122 …6}
+    970 => {#8123 …6}
+    971 => {#8124 …6}
+    972 => {#8125 …6}
+    973 => {#8126 …6}
+    974 => {#8127 …6}
+    975 => {#8128 …6}
+    976 => {#8129 …6}
+    977 => {#8130 …6}
+    978 => {#8131 …6}
+    979 => {#8132 …6}
+    980 => {#8133 …6}
+    981 => {#8134 …6}
+    982 => {#8135 …6}
+    983 => {#8136 …6}
+    984 => {#8137 …6}
+    985 => {#8138 …6}
+    986 => {#8139 …6}
+    987 => {#8140 …6}
+    988 => {#8141 …6}
+    989 => {#8142 …6}
+    990 => {#8143 …6}
+    991 => {#8144 …6}
+    992 => {#8145 …6}
+    993 => {#8146 …6}
+    994 => {#8147 …6}
+    995 => {#8148 …6}
+    996 => {#8149 …6}
+    997 => {#8150 …6}
+    998 => {#8151 …6}
+    999 => {#8152 …6}
+    1000 => {#8153 …6}
+    1001 => {#8154 …6}
+    1002 => {#8155 …6}
+    1003 => {#8156 …6}
+    1004 => {#8157 …6}
+    1005 => {#8158 …6}
+    1006 => {#8159 …6}
+    1007 => {#8160 …6}
+    1008 => {#8161 …6}
+    1009 => {#8162 …6}
+    1010 => {#8163 …6}
+    1011 => {#8164 …6}
+    1012 => {#8165 …6}
+    1013 => {#8166 …6}
+    1014 => {#8167 …6}
+    1015 => {#8168 …6}
+    1016 => {#8169 …6}
+    1017 => {#8170 …6}
+    1018 => {#8171 …6}
+    1019 => {#8172 …6}
+    1020 => {#8173 …6}
+    1021 => {#8174 …6}
+    1022 => {#8175 …6}
+    1023 => {#8176 …6}
+    1024 => {#8177 …6}
+    1025 => {#8178 …6}
+    1026 => {#8179 …6}
+    1027 => {#8180 …6}
+    1028 => {#8181 …6}
+    1029 => {#8182 …6}
+    1030 => {#8183 …6}
+    1031 => {#8184 …6}
+    1032 => {#8185 …6}
+    1033 => {#8186 …6}
+    1034 => {#8187 …6}
+    1035 => {#8188 …6}
+    1036 => {#8189 …6}
+    1037 => {#8190 …6}
+    1038 => {#8191 …6}
+    1039 => {#8192 …6}
+    1040 => {#8193 …6}
+    1041 => {#8194 …6}
+    1042 => {#8195 …6}
+    1043 => {#8196 …6}
+    1044 => {#8197 …6}
+    1045 => {#8198 …6}
+    1046 => {#8199 …6}
+    1047 => {#8200 …6}
+    1048 => {#8201 …6}
+    1049 => {#8202 …6}
+    1050 => {#8203 …6}
+    1051 => {#8204 …6}
+    1052 => {#8205 …6}
+    1053 => {#8206 …6}
+    1054 => {#8207 …6}
+    1055 => {#8208 …6}
+    1056 => {#8209 …6}
+    1057 => {#8210 …6}
+    1058 => {#8211 …6}
+    1059 => {#8212 …6}
+    1060 => {#8213 …6}
+    1061 => {#8214 …6}
+    1062 => {#8215 …6}
+    1063 => {#8216 …6}
+    1064 => {#8217 …6}
+    1065 => {#8218 …6}
+    1066 => {#8219 …6}
+    1067 => {#8220 …6}
+    1068 => {#8221 …6}
+    1069 => {#8222 …6}
+    1070 => {#8223 …6}
+    1071 => {#8224 …6}
+    1072 => {#8225 …6}
+    1073 => {#8226 …6}
+    1074 => {#8227 …6}
+    1075 => {#8228 …6}
+    1076 => {#8229 …6}
+    1077 => {#8230 …6}
+    1078 => {#8231 …6}
+    1079 => {#8232 …6}
+    1080 => {#8233 …6}
+    1081 => {#8234 …6}
+    1082 => {#8235 …6}
+    1083 => {#8236 …6}
+    1084 => {#8237 …6}
+    1085 => {#8238 …6}
+    1086 => {#8239 …6}
+    1087 => {#8240 …6}
+    1088 => {#8241 …6}
+    1089 => {#8242 …6}
+    1090 => {#8243 …6}
+    1091 => {#8244 …6}
+    1092 => {#8245 …6}
+    1093 => {#8246 …6}
+    1094 => {#8247 …6}
+    1095 => {#8248 …6}
+    1096 => {#8249 …6}
+    1097 => {#8250 …6}
+    1098 => {#8251 …6}
+    1099 => {#8252 …6}
+    1100 => {#8253 …6}
+    1101 => {#8254 …6}
+    1102 => {#8255 …6}
+    1103 => {#8256 …6}
+    1104 => {#8257 …6}
+    1105 => {#8258 …6}
+    1106 => {#8259 …6}
+    1107 => {#8260 …6}
+    1108 => {#8261 …6}
+    1109 => {#8262 …6}
+    1110 => {#8263 …6}
+    1111 => {#8264 …6}
+    1112 => {#8265 …6}
+    1113 => {#8266 …6}
+    1114 => {#8267 …6}
+    1115 => {#8268 …6}
+    1116 => {#8269 …6}
+    1117 => {#8270 …6}
+    1118 => {#8271 …6}
+    1119 => {#8272 …6}
+    1120 => {#8273 …6}
+    1121 => {#8274 …6}
+    1122 => {#8275 …6}
+    1123 => {#8276 …6}
+    1124 => {#8277 …6}
+    1125 => {#8278 …6}
+    1126 => {#8279 …6}
+    1127 => {#8280 …6}
+    1128 => {#8281 …6}
+    1129 => {#8282 …6}
+    1130 => {#8283 …6}
+    1131 => {#8284 …6}
+    1132 => {#8285 …6}
+    1133 => {#8286 …6}
+    1134 => {#8287 …6}
+    1135 => {#8288 …6}
+    1136 => {#8289 …6}
+    1137 => {#8290 …6}
+    1138 => {#8291 …6}
+    1139 => {#8292 …6}
+    1140 => {#8293 …6}
+    1141 => {#8294 …6}
+    1142 => {#8295 …6}
+    1143 => {#8296 …6}
+    1144 => {#8297 …6}
+    1145 => {#8298 …6}
+    1146 => {#8299 …6}
+    1147 => {#8300 …6}
+    1148 => {#8301 …6}
+    1149 => {#8302 …6}
+    1150 => {#8303 …6}
+    1151 => {#8304 …6}
+    1152 => {#8305 …6}
+    1153 => {#8306 …6}
+    1154 => {#8307 …6}
+    1155 => {#8308 …6}
+    1156 => {#8309 …6}
+    1157 => {#8310 …6}
+    1158 => {#8311 …6}
+    1159 => {#8312 …6}
+    1160 => {#8313 …6}
+    1161 => {#8314 …6}
+    1162 => {#8315 …6}
+    1163 => {#8316 …6}
+    1164 => {#8317 …6}
+    1165 => {#8318 …6}
+    1166 => {#8319 …6}
+    1167 => {#8320 …6}
+    1168 => {#8321 …6}
+    1169 => {#8322 …6}
+    1170 => {#8323 …6}
+    1171 => {#8324 …6}
+    1172 => {#8325 …6}
+    1173 => {#8326 …6}
+    1174 => {#8327 …6}
+    1175 => {#8328 …6}
+    1176 => {#8329 …6}
+    1177 => {#8330 …6}
+    1178 => {#8331 …6}
+    1179 => {#8332 …6}
+    1180 => {#8333 …6}
+    1181 => {#8334 …6}
+    1182 => {#8335 …6}
+    1183 => {#8336 …6}
+    1184 => {#8337 …6}
+    1185 => {#8338 …6}
+    1186 => {#8339 …6}
+    1187 => {#8340 …6}
+    1188 => {#8341 …6}
+    1189 => {#8342 …6}
+    1190 => {#8343 …6}
+    1191 => {#8344 …6}
+    1192 => {#8345 …6}
+    1193 => {#8346 …6}
+    1194 => {#8347 …6}
+    1195 => {#8348 …6}
+    1196 => {#8349 …6}
+    1197 => {#8350 …6}
+    1198 => {#8351 …6}
+    1199 => {#8352 …6}
+    1200 => {#8353 …6}
+    1201 => {#8354 …6}
+    1202 => {#8355 …6}
+    1203 => {#8356 …6}
+    1204 => {#8357 …6}
+    1205 => {#8358 …6}
+    1206 => {#8359 …6}
+    1207 => {#8360 …6}
+    1208 => {#8361 …6}
+    1209 => {#8362 …6}
+    1210 => {#8363 …6}
+    1211 => {#8364 …6}
+    1212 => {#8365 …6}
+    1213 => {#8366 …6}
+    1214 => {#8367 …6}
+    1215 => {#8368 …6}
+    1216 => {#8369 …6}
+    1217 => {#8370 …6}
+    1218 => {#8371 …6}
+    1219 => {#8372 …6}
+    1220 => {#8373 …6}
+    1221 => {#8374 …6}
+    1222 => {#8375 …6}
+    1223 => {#8376 …6}
+    1224 => {#8377 …6}
+    1225 => {#8378 …6}
+    1226 => {#8379 …6}
+    1227 => {#8380 …6}
+    1228 => {#8381 …6}
+    1229 => {#8382 …6}
+    1230 => {#8383 …6}
+    1231 => {#8384 …6}
+    1232 => {#8385 …6}
+    1233 => {#8386 …6}
+    1234 => {#8387 …6}
+    1235 => {#8388 …6}
+    1236 => {#8389 …6}
+    1237 => {#8390 …6}
+    1238 => {#8391 …6}
+    1239 => {#8392 …6}
+    1240 => {#8393 …6}
+    1241 => {#8394 …6}
+    1242 => {#8395 …6}
+    1243 => {#8396 …6}
+    1244 => {#8397 …6}
+    1245 => {#8398 …6}
+    1246 => {#8399 …6}
+    1247 => {#8400 …6}
+    1248 => {#8401 …6}
+    1249 => {#8402 …6}
+    1250 => {#8403 …6}
+    1251 => {#8404 …6}
+    1252 => {#8405 …6}
+    1253 => {#8406 …6}
+    1254 => {#8407 …6}
+    1255 => {#8408 …6}
+    1256 => {#8409 …6}
+    1257 => {#8410 …6}
+    1258 => {#8411 …6}
+    1259 => {#8412 …6}
+    1260 => {#8413 …6}
+    1261 => {#8414 …6}
+    1262 => {#8415 …6}
+    1263 => {#8416 …6}
+    1264 => {#8417 …6}
+    1265 => {#8418 …6}
+    1266 => {#8419 …6}
+    1267 => {#8420 …6}
+    1268 => {#8421 …6}
+    1269 => {#8422 …6}
+    1270 => {#8423 …6}
+    1271 => {#8424 …6}
+    1272 => {#8425 …6}
+    1273 => {#8426 …6}
+    1274 => {#8427 …6}
+    1275 => {#8428 …6}
+    1276 => {#8429 …6}
+    1277 => {#8430 …6}
+    1278 => {#8431 …6}
+    1279 => {#8432 …6}
+    1280 => {#8433 …6}
+    1281 => {#8434 …6}
+    1282 => {#8435 …6}
+    1283 => {#8436 …6}
+    1284 => {#8437 …6}
+    1285 => {#8438 …6}
+    1286 => {#8439 …6}
+    1287 => {#8440 …6}
+    1288 => {#8441 …6}
+    1289 => {#8442 …6}
+    1290 => {#8443 …6}
+    1291 => {#8444 …6}
+    1292 => {#8445 …6}
+    1293 => {#8446 …6}
+    1294 => {#8447 …6}
+    1295 => {#8448 …6}
+    1296 => {#8449 …6}
+    1297 => {#8450 …6}
+    1298 => {#8451 …6}
+    1299 => {#8452 …6}
+    1300 => {#8453 …6}
+    1301 => {#8454 …6}
+    1302 => {#8455 …6}
+    1303 => {#8456 …6}
+    1304 => {#8457 …6}
+    1305 => {#8458 …6}
+    1306 => {#8459 …6}
+    1307 => {#8460 …6}
+    1308 => {#8461 …6}
+    1309 => {#8462 …6}
+    1310 => {#8463 …6}
+    1311 => {#8464 …6}
+    1312 => {#8465 …6}
+    1313 => {#8466 …6}
+    1314 => {#8467 …6}
+    1315 => {#8468 …6}
+    1316 => {#8469 …6}
+    1317 => {#8470 …6}
+    1318 => {#8471 …6}
+    1319 => {#8472 …6}
+    1320 => {#8473 …6}
+    1321 => {#8474 …6}
+    1322 => {#8475 …6}
+    1323 => {#8476 …6}
+    1324 => {#8477 …6}
+    1325 => {#8478 …6}
+    1326 => {#8479 …6}
+    1327 => {#8480 …6}
+    1328 => {#8481 …6}
+    1329 => {#8482 …6}
+    1330 => {#8483 …6}
+    1331 => {#8484 …6}
+    1332 => {#8485 …6}
+    1333 => {#8486 …6}
+    1334 => {#8487 …6}
+    1335 => {#8488 …6}
+    1336 => {#8489 …6}
+    1337 => {#8490 …6}
+    1338 => {#8491 …6}
+    1339 => {#8492 …6}
+    1340 => {#8493 …6}
+    1341 => {#8494 …6}
+    1342 => {#8495 …6}
+    1343 => {#8496 …6}
+    1344 => {#8497 …6}
+    1345 => {#8498 …6}
+    1346 => {#8499 …6}
+    1347 => {#8500 …6}
+    1348 => {#8501 …6}
+    1349 => {#8502 …6}
+    1350 => {#8503 …6}
+    1351 => {#8504 …6}
+    1352 => {#8505 …6}
+    1353 => {#8506 …6}
+    1354 => {#8507 …6}
+    1355 => {#8508 …6}
+    1356 => {#8509 …6}
+    1357 => {#8510 …6}
+    1358 => {#8511 …6}
+    1359 => {#8512 …6}
+    1360 => {#8513 …6}
+    1361 => {#8514 …6}
+    1362 => {#8515 …6}
+    1363 => {#8516 …6}
+    1364 => {#8517 …6}
+    1365 => {#8518 …6}
+    1366 => {#8519 …6}
+    1367 => {#8520 …6}
+    1368 => {#8521 …6}
+    1369 => {#8522 …6}
+    1370 => {#8523 …6}
+    1371 => {#8524 …6}
+    1372 => {#8525 …6}
+    1373 => {#8526 …6}
+    1374 => {#8527 …6}
+    1375 => {#8528 …6}
+    1376 => {#8529 …6}
+    1377 => {#8530 …6}
+    1378 => {#8531 …6}
+    1379 => {#8532 …6}
+    1380 => {#8533 …6}
+    1381 => {#8534 …6}
+    1382 => {#8535 …6}
+    1383 => {#8536 …6}
+    1384 => {#8537 …6}
+    1385 => {#8538 …6}
+    1386 => {#8539 …6}
+    1387 => {#8540 …6}
+    1388 => {#8541 …6}
+    1389 => {#8542 …6}
+    1390 => {#8543 …6}
+    1391 => {#8544 …6}
+    1392 => {#8545 …6}
+    1393 => {#8546 …6}
+    1394 => {#8547 …6}
+    1395 => {#8548 …6}
+    1396 => {#8549 …6}
+    1397 => {#8550 …6}
+    1398 => {#8551 …6}
+    1399 => {#8552 …6}
+    1400 => {#8553 …6}
+    1401 => {#8554 …6}
+    1402 => {#8555 …6}
+    1403 => {#8556 …6}
+    1404 => {#8557 …6}
+    1405 => {#8558 …6}
+    1406 => {#8559 …6}
+    1407 => {#8560 …6}
+    1408 => {#8561 …6}
+    1409 => {#8562 …6}
+    1410 => {#8563 …6}
+    1411 => {#8564 …6}
+    1412 => {#8565 …6}
+    1413 => {#8566 …6}
+    1414 => {#8567 …6}
+    1415 => {#8568 …6}
+    1416 => {#8569 …6}
+    1417 => {#8570 …6}
+    1418 => {#8571 …6}
+    1419 => {#8572 …6}
+    1420 => {#8573 …6}
+    1421 => {#8574 …6}
+    1422 => {#8575 …6}
+    1423 => {#8576 …6}
+    1424 => {#8577 …6}
+    1425 => {#8578 …6}
+    1426 => {#8579 …6}
+    1427 => {#8580 …6}
+    1428 => {#8581 …6}
+    1429 => {#8582 …6}
+    1430 => {#8583 …6}
+    1431 => {#8584 …6}
+    1432 => {#8585 …6}
+    1433 => {#8586 …6}
+    1434 => {#8587 …6}
+    1435 => {#8588 …6}
+    1436 => {#8589 …6}
+    1437 => {#8590 …6}
+    1438 => {#8591 …6}
+    1439 => {#8592 …6}
+    1440 => {#8593 …6}
+    1441 => {#8594 …6}
+    1442 => {#8595 …6}
+    1443 => {#8596 …6}
+    1444 => {#8597 …6}
+    1445 => {#8598 …6}
+    1446 => {#8599 …6}
+    1447 => {#8600 …6}
+    1448 => {#8601 …6}
+    1449 => {#8602 …6}
+    1450 => {#8603 …6}
+    1451 => {#8604 …6}
+    1452 => {#8605 …6}
+    1453 => {#8606 …6}
+    1454 => {#8607 …6}
+    1455 => {#8608 …6}
+    1456 => {#8609 …6}
+    1457 => {#8610 …6}
+    1458 => {#8611 …6}
+    1459 => {#8612 …6}
+    1460 => {#8613 …6}
+    1461 => {#8614 …6}
+    1462 => {#8615 …6}
+    1463 => {#8616 …6}
+    1464 => {#8617 …6}
+    1465 => {#8618 …6}
+    1466 => {#8619 …6}
+    1467 => {#8620 …6}
+    1468 => {#8621 …6}
+    1469 => {#8622 …6}
+    1470 => {#8623 …6}
+    1471 => {#8624 …6}
+    1472 => {#8625 …6}
+    1473 => {#8626 …6}
+    1474 => {#8627 …6}
+    1475 => {#8628 …6}
+    1476 => {#8629 …6}
+    1477 => {#8630 …6}
+    1478 => {#8631 …6}
+    1479 => {#8632 …6}
+    1480 => {#8633 …6}
+    1481 => {#8634 …6}
+    1482 => {#8635 …6}
+    1483 => {#8636 …6}
+    1484 => {#8637 …6}
+    1485 => {#8638 …6}
+    1486 => {#8639 …6}
+    1487 => {#8640 …6}
+    1488 => {#8641 …6}
+    1489 => {#8642 …6}
+    1490 => {#8643 …6}
+    1491 => {#8644 …6}
+    1492 => {#8645 …6}
+    1493 => {#8646 …6}
+    1494 => {#8647 …6}
+    1495 => {#8648 …6}
+    1496 => {#8649 …6}
+    1497 => {#8650 …6}
+    1498 => {#8651 …6}
+    1499 => {#8652 …6}
+    1500 => {#8653 …6}
+    1501 => {#8654 …6}
+    1502 => {#8655 …6}
+    1503 => {#8656 …6}
+    1504 => {#8657 …6}
+    1505 => {#8658 …6}
+    1506 => {#8659 …6}
+    1507 => {#8660 …6}
+    1508 => {#8661 …6}
+    1509 => {#8662 …6}
+    1510 => {#8663 …6}
+    1511 => {#8664 …6}
+    1512 => {#8665 …6}
+    1513 => {#8666 …6}
+    1514 => {#8667 …6}
+    1515 => {#8668 …6}
+    1516 => {#8669 …6}
+    1517 => {#8670 …6}
+    1518 => {#8671 …6}
+    1519 => {#8672 …6}
+    1520 => {#8673 …6}
+    1521 => {#8674 …6}
+    1522 => {#8675 …6}
+    1523 => {#8676 …6}
+    1524 => {#8677 …6}
+    1525 => {#8678 …6}
+    1526 => {#8679 …6}
+    1527 => {#8680 …6}
+    1528 => {#8681 …6}
+    1529 => {#8682 …6}
+    1530 => {#8683 …6}
+    1531 => {#8684 …6}
+    1532 => {#8685 …6}
+    1533 => {#8686 …6}
+    1534 => {#8687 …6}
+    1535 => {#8688 …6}
+    1536 => {#8689 …6}
+    1537 => {#8690 …6}
+    1538 => {#8691 …6}
+    1539 => {#8692 …6}
+    1540 => {#8693 …6}
+    1541 => {#8694 …6}
+    1542 => {#8695 …6}
+    1543 => {#8696 …6}
+    1544 => {#8697 …6}
+    1545 => {#8698 …6}
+    1546 => {#8699 …6}
+    1547 => {#8700 …6}
+    1548 => {#8701 …6}
+    1549 => {#8702 …6}
+    1550 => {#8703 …6}
+    1551 => {#8704 …6}
+    1552 => {#8705 …6}
+    1553 => {#8706 …6}
+    1554 => {#8707 …6}
+    1555 => {#8708 …6}
+    1556 => {#8709 …6}
+    1557 => {#8710 …6}
+    1558 => {#8711 …6}
+    1559 => {#8712 …6}
+    1560 => {#8713 …6}
+    1561 => {#8714 …6}
+    1562 => {#8715 …6}
+    1563 => {#8716 …6}
+    1564 => {#8717 …6}
+    1565 => {#8718 …6}
+    1566 => {#8719 …6}
+    1567 => {#8720 …6}
+    1568 => {#8721 …6}
+    1569 => {#8722 …6}
+    1570 => {#8723 …6}
+    1571 => {#8724 …6}
+    1572 => {#8725 …6}
+    1573 => {#8726 …6}
+    1574 => {#8727 …6}
+    1575 => {#8728 …6}
+    1576 => {#8729 …6}
+    1577 => {#8730 …6}
+    1578 => {#8731 …6}
+    1579 => {#8732 …6}
+    1580 => {#8733 …6}
+    1581 => {#8734 …6}
+    1582 => {#8735 …6}
+    1583 => {#8736 …6}
+    1584 => {#8737 …6}
+    1585 => {#8738 …6}
+    1586 => {#8739 …6}
+    1587 => {#8740 …6}
+    1588 => {#8741 …6}
+    1589 => {#8742 …6}
+    1590 => {#8743 …6}
+    1591 => {#8744 …6}
+    1592 => {#8745 …6}
+    1593 => {#8746 …6}
+    1594 => {#8747 …6}
+    1595 => {#8748 …6}
+    1596 => {#8749 …6}
+    1597 => {#8750 …6}
+    1598 => {#8751 …6}
+    1599 => {#8752 …6}
+    1600 => {#8753 …6}
+    1601 => {#8754 …6}
+    1602 => {#8755 …6}
+    1603 => {#8756 …6}
+    1604 => {#8757 …6}
+    1605 => {#8758 …6}
+    1606 => {#8759 …6}
+    1607 => {#8760 …6}
+    1608 => {#8761 …6}
+    1609 => {#8762 …6}
+    1610 => {#8763 …6}
+    1611 => {#8764 …6}
+    1612 => {#8765 …6}
+    1613 => {#8766 …6}
+    1614 => {#8767 …6}
+    1615 => {#8768 …6}
+    1616 => {#8769 …6}
+    1617 => {#8770 …6}
+    1618 => {#8771 …6}
+    1619 => {#8772 …6}
+    1620 => {#8773 …6}
+    1621 => {#8774 …6}
+    1622 => {#8775 …6}
+    1623 => {#8776 …6}
+    1624 => {#8777 …6}
+    1625 => {#8778 …6}
+    1626 => {#8779 …6}
+    1627 => {#8780 …6}
+    1628 => {#8781 …6}
+    1629 => {#8782 …6}
+    1630 => {#8783 …6}
+    1631 => {#8784 …6}
+    1632 => {#8785 …6}
+    1633 => {#8786 …6}
+    1634 => {#8787 …6}
+    1635 => {#8788 …6}
+    1636 => {#8789 …6}
+    1637 => {#8790 …6}
+    1638 => {#8791 …6}
+    1639 => {#8792 …6}
+    1640 => {#8793 …6}
+    1641 => {#8794 …6}
+    1642 => {#8795 …6}
+    1643 => {#8796 …6}
+    1644 => {#8797 …6}
+    1645 => {#8798 …6}
+    1646 => {#8799 …6}
+    1647 => {#8800 …6}
+    1648 => {#8801 …6}
+    1649 => {#8802 …6}
+    1650 => {#8803 …6}
+    1651 => {#8804 …6}
+    1652 => {#8805 …6}
+    1653 => {#8806 …6}
+    1654 => {#8807 …6}
+    1655 => {#8808 …6}
+    1656 => {#8809 …6}
+    1657 => {#8810 …6}
+    1658 => {#8811 …6}
+    1659 => {#8812 …6}
+    1660 => {#8813 …6}
+    1661 => {#8814 …6}
+    1662 => {#8815 …6}
+    1663 => {#8816 …6}
+    1664 => {#8817 …6}
+    1665 => {#8818 …6}
+    1666 => {#8819 …6}
+    1667 => {#8820 …6}
+    1668 => {#8821 …6}
+    1669 => {#8822 …6}
+    1670 => {#8823 …6}
+    1671 => {#8824 …6}
+    1672 => {#8825 …6}
+    1673 => {#8826 …6}
+    1674 => {#8827 …6}
+    1675 => {#8828 …6}
+    1676 => {#8829 …6}
+    1677 => {#8830 …6}
+    1678 => {#8831 …6}
+    1679 => {#8832 …6}
+    1680 => {#8833 …6}
+    1681 => {#8834 …6}
+    1682 => {#8835 …6}
+    1683 => {#8836 …6}
+    1684 => {#8837 …6}
+    1685 => {#8838 …6}
+    1686 => {#8839 …6}
+    1687 => {#8840 …6}
+    1688 => {#8841 …6}
+    1689 => {#8842 …6}
+    1690 => {#8843 …6}
+    1691 => {#8844 …6}
+    1692 => {#8845 …6}
+    1693 => {#8846 …6}
+    1694 => {#8847 …6}
+    1695 => {#8848 …6}
+    1696 => {#8849 …6}
+    1697 => {#8850 …6}
+    1698 => {#8851 …6}
+    1699 => {#8852 …6}
+    1700 => {#8853 …6}
+    1701 => {#8854 …6}
+    1702 => {#8855 …6}
+    1703 => {#8856 …6}
+    1704 => {#8857 …6}
+    1705 => {#8858 …6}
+    1706 => {#8859 …6}
+    1707 => {#8860 …6}
+    1708 => {#8861 …6}
+    1709 => {#8862 …6}
+    1710 => {#8863 …6}
+    1711 => {#8864 …6}
+    1712 => {#8865 …6}
+    1713 => {#8866 …6}
+    1714 => {#8867 …6}
+    1715 => {#8868 …6}
+    1716 => {#8869 …6}
+    1717 => {#8870 …6}
+    1718 => {#8871 …6}
+    1719 => {#8872 …6}
+    1720 => {#8873 …6}
+    1721 => {#8874 …6}
+    1722 => {#8875 …6}
+    1723 => {#8876 …6}
+    1724 => {#8877 …6}
+    1725 => {#8878 …6}
+    1726 => {#8879 …6}
+    1727 => {#8880 …6}
+    1728 => {#8881 …6}
+    1729 => {#8882 …6}
+    1730 => {#8883 …6}
+    1731 => {#8884 …6}
+    1732 => {#8885 …6}
+    1733 => {#8886 …6}
+    1734 => {#8887 …6}
+    1735 => {#8888 …6}
+    1736 => {#8889 …6}
+    1737 => {#8890 …6}
+    1738 => {#8891 …6}
+    1739 => {#8892 …6}
+    1740 => {#8893 …6}
+    1741 => {#8894 …6}
+    1742 => {#8895 …6}
+    1743 => {#8896 …6}
+    1744 => {#8897 …6}
+    1745 => {#8898 …6}
+    1746 => {#8899 …6}
+    1747 => {#8900 …6}
+    1748 => {#8901 …6}
+    1749 => {#8902 …6}
+    1750 => {#8903 …6}
+    1751 => {#8904 …6}
+    1752 => {#8905 …6}
+    1753 => {#8906 …6}
+    1754 => {#8907 …6}
+    1755 => {#8908 …6}
+    1756 => {#8909 …6}
+    1757 => {#8910 …6}
+    1758 => {#8911 …6}
+    1759 => {#8912 …6}
+    1760 => {#8913 …6}
+    1761 => {#8914 …6}
+    1762 => {#8915 …6}
+    1763 => {#8916 …6}
+    1764 => {#8917 …6}
+    1765 => {#8918 …6}
+    1766 => {#8919 …6}
+    1767 => {#8920 …6}
+    1768 => {#8921 …6}
+    1769 => {#8922 …6}
+    1770 => {#8923 …6}
+    1771 => {#8924 …6}
+    1772 => {#8925 …6}
+    1773 => {#8926 …6}
+    1774 => {#8927 …6}
+    1775 => {#8928 …6}
+    1776 => {#8929 …6}
+    1777 => {#8930 …6}
+    1778 => {#8931 …6}
+    1779 => {#8932 …6}
+    1780 => {#8933 …6}
+    1781 => {#8934 …6}
+    1782 => {#8935 …6}
+    1783 => {#8936 …6}
+    1784 => {#8937 …6}
+    1785 => {#8938 …6}
+    1786 => {#8939 …6}
+    1787 => {#8940 …6}
+    1788 => {#8941 …6}
+    1789 => {#8942 …6}
+    1790 => {#8943 …6}
+    1791 => {#8944 …6}
+    1792 => {#8945 …6}
+    1793 => {#8946 …6}
+    1794 => {#8947 …6}
+    1795 => {#8948 …6}
+    1796 => {#8949 …6}
+    1797 => {#8950 …6}
+    1798 => {#8951 …6}
+    1799 => {#8952 …6}
+    1800 => {#8953 …6}
+    1801 => {#8954 …6}
+    1802 => {#8955 …6}
+    1803 => {#8956 …6}
+    1804 => {#8957 …6}
+    1805 => {#8958 …6}
+    1806 => {#8959 …6}
+    1807 => {#8960 …6}
+    1808 => {#8961 …6}
+    1809 => {#8962 …6}
+    1810 => {#8963 …6}
+    1811 => {#8964 …6}
+    1812 => {#8965 …6}
+    1813 => {#8966 …6}
+    1814 => {#8967 …6}
+    1815 => {#8968 …6}
+    1816 => {#8969 …6}
+    1817 => {#8970 …6}
+    1818 => {#8971 …6}
+    1819 => {#8972 …6}
+    1820 => {#8973 …6}
+    1821 => {#8974 …6}
+    1822 => {#8975 …6}
+    1823 => {#8976 …6}
+    1824 => {#8977 …6}
+    1825 => {#8978 …6}
+    1826 => {#8979 …6}
+    1827 => {#8980 …6}
+    1828 => {#8981 …6}
+    1829 => {#8982 …6}
+    1830 => {#8983 …6}
+    1831 => {#8984 …6}
+    1832 => {#8985 …6}
+    1833 => {#8986 …6}
+    1834 => {#8987 …6}
+    1835 => {#8988 …6}
+    1836 => {#8989 …6}
+    1837 => {#8990 …6}
+    1838 => {#8991 …6}
+    1839 => {#8992 …6}
+    1840 => {#8993 …6}
+    1841 => {#8994 …6}
+    1842 => {#8995 …6}
+    1843 => {#8996 …6}
+    1844 => {#8997 …6}
+    1845 => {#8998 …6}
+    1846 => {#8999 …6}
+    1847 => {#9000 …6}
+    1848 => {#9001 …6}
+    1849 => {#9002 …6}
+    1850 => {#9003 …6}
+    1851 => {#9004 …6}
+    1852 => {#9005 …6}
+    1853 => {#9006 …6}
+    1854 => {#9007 …6}
+    1855 => {#9008 …6}
+    1856 => {#9009 …6}
+    1857 => {#9010 …6}
+    1858 => {#9011 …6}
+    1859 => {#9012 …6}
+    1860 => {#9013 …6}
+    1861 => {#9014 …6}
+    1862 => {#9015 …6}
+    1863 => {#9016 …6}
+    1864 => {#9017 …6}
+    1865 => {#9018 …6}
+    1866 => {#9019 …6}
+    1867 => {#9020 …6}
+    1868 => {#9021 …6}
+    1869 => {#9022 …6}
+    1870 => {#9023 …6}
+    1871 => {#9024 …6}
+    1872 => {#9025 …6}
+    1873 => {#9026 …6}
+    1874 => {#9027 …6}
+    1875 => {#9028 …6}
+    1876 => {#9029 …6}
+    1877 => {#9030 …6}
+    1878 => {#9031 …6}
+    1879 => {#9032 …6}
+    1880 => {#9033 …6}
+    1881 => {#9034 …6}
+    1882 => {#9035 …6}
+    1883 => {#9036 …6}
+    1884 => {#9037 …6}
+    1885 => {#9038 …6}
+    1886 => {#9039 …6}
+    1887 => {#9040 …6}
+    1888 => {#9041 …6}
+    1889 => {#9042 …6}
+    1890 => {#9043 …6}
+    1891 => {#9044 …6}
+    1892 => {#9045 …6}
+    1893 => {#9046 …6}
+    1894 => {#9047 …6}
+    1895 => {#9048 …6}
+    1896 => {#9049 …6}
+    1897 => {#9050 …6}
+    1898 => {#9051 …6}
+    1899 => {#9052 …6}
+    1900 => {#9053 …6}
+    1901 => {#9054 …6}
+    1902 => {#9055 …6}
+    1903 => {#9056 …6}
+    1904 => {#9057 …6}
+    1905 => {#9058 …6}
+    1906 => {#9059 …6}
+    1907 => {#9060 …6}
+    1908 => {#9061 …6}
+    1909 => {#9062 …6}
+    1910 => {#9063 …6}
+    1911 => {#9064 …6}
+    1912 => {#9065 …6}
+    1913 => {#9066 …6}
+    1914 => {#9067 …6}
+    1915 => {#9068 …6}
+    1916 => {#9069 …6}
+    1917 => {#9070 …6}
+    1918 => {#9071 …6}
+    1919 => {#9072 …6}
+    1920 => {#9073 …6}
+    1921 => {#9074 …6}
+    1922 => {#9075 …6}
+    1923 => {#9076 …6}
+    1924 => {#9077 …6}
+    1925 => {#9078 …6}
+    1926 => {#9079 …6}
+    1927 => {#9080 …6}
+    1928 => {#9081 …6}
+    1929 => {#9082 …6}
+    1930 => {#9083 …6}
+    1931 => {#9084 …6}
+    1932 => {#9085 …6}
+    1933 => {#9086 …6}
+    1934 => {#9087 …6}
+    1935 => {#9088 …6}
+    1936 => {#9089 …6}
+    1937 => {#9090 …6}
+    1938 => {#9091 …6}
+    1939 => {#9092 …6}
+    1940 => {#9093 …6}
+    1941 => {#9094 …6}
+    1942 => {#9095 …6}
+    1943 => {#9096 …6}
+    1944 => {#9097 …6}
+    1945 => {#9098 …6}
+    1946 => {#9099 …6}
+    1947 => {#9100 …6}
+    1948 => {#9101 …6}
+    1949 => {#9102 …6}
+    1950 => {#9103 …6}
+    1951 => {#9104 …6}
+    1952 => {#9105 …6}
+    1953 => {#9106 …6}
+    1954 => {#9107 …6}
+    1955 => {#9108 …6}
+    1956 => {#9109 …6}
+    1957 => {#9110 …6}
+    1958 => {#9111 …6}
+    1959 => {#9112 …6}
+    1960 => {#9113 …6}
+    1961 => {#9114 …6}
+    1962 => {#9115 …6}
+    1963 => {#9116 …6}
+    1964 => {#9117 …6}
+    1965 => {#9118 …6}
+    1966 => {#9119 …6}
+    1967 => {#9120 …6}
+    1968 => {#9121 …6}
+    1969 => {#9122 …6}
+    1970 => {#9123 …6}
+    1971 => {#9124 …6}
+    1972 => {#9125 …6}
+    1973 => {#9126 …6}
+    1974 => {#9127 …6}
+    1975 => {#9128 …6}
+    1976 => {#9129 …6}
+    1977 => {#9130 …6}
+    1978 => {#9131 …6}
+    1979 => {#9132 …6}
+    1980 => {#9133 …6}
+    1981 => {#9134 …6}
+    1982 => {#9135 …6}
+    1983 => {#9136 …6}
+    1984 => {#9137 …6}
+    1985 => {#9138 …6}
+    1986 => {#9139 …6}
+    1987 => {#9140 …6}
+    1988 => {#9141 …6}
+    1989 => {#9142 …6}
+    1990 => {#9143 …6}
+    1991 => {#9144 …6}
+    1992 => {#9145 …6}
+    1993 => {#9146 …6}
+    1994 => {#9147 …6}
+    1995 => {#9148 …6}
+    1996 => {#9149 …6}
+    1997 => {#9150 …6}
+    1998 => {#9151 …6}
+    1999 => {#9152 …6}
+    2000 => {#9153 …6}
+    2001 => {#9154 …6}
+    2002 => {#9155 …6}
+    2003 => {#9156 …6}
+    2004 => {#9157 …6}
+    2005 => {#9158 …6}
+    2006 => {#9159 …6}
+    2007 => {#9160 …6}
+    2008 => {#9161 …6}
+    2009 => {#9162 …6}
+    2010 => {#9163 …6}
+    2011 => {#9164 …6}
+    2012 => {#9165 …6}
+    2013 => {#9166 …6}
+    2014 => {#9167 …6}
+    2015 => {#9168 …6}
+    2016 => {#9169 …6}
+    2017 => {#9170 …6}
+    2018 => {#9171 …6}
+    2019 => {#9172 …6}
+    2020 => {#9173 …6}
+    2021 => {#9174 …6}
+    2022 => {#9175 …6}
+    2023 => {#9176 …6}
+    2024 => {#9177 …6}
+    2025 => {#9178 …6}
+    2026 => {#9179 …6}
+    2027 => {#9180 …6}
+    2028 => {#9181 …6}
+    2029 => {#9182 …6}
+    2030 => {#9183 …6}
+    2031 => {#9184 …6}
+    2032 => {#9185 …6}
+    2033 => {#9186 …6}
+    2034 => {#9187 …6}
+    2035 => {#9188 …6}
+    2036 => {#9189 …6}
+    2037 => {#9190 …6}
+    2038 => {#9191 …6}
+    2039 => {#9192 …6}
+    2040 => {#9193 …6}
+    2041 => {#9194 …6}
+    2042 => {#9195 …6}
+    2043 => {#9196 …6}
+    2044 => {#9197 …6}
+    2045 => {#9198 …6}
+    2046 => {#9199 …6}
+    2047 => {#9200 …6}
+    2048 => {#9201 …6}
+    2049 => {#9202 …6}
+    2050 => {#9203 …6}
+    2051 => {#9204 …6}
+    2052 => {#9205 …6}
+    2053 => {#9206 …6}
+    2054 => {#9207 …6}
+    2055 => {#9208 …6}
+    2056 => {#9209 …6}
+    2057 => {#9210 …6}
+    2058 => {#9211 …6}
+    2059 => {#9212 …6}
+    2060 => {#9213 …6}
+    2061 => {#9214 …6}
+    2062 => {#9215 …6}
+    2063 => {#9216 …6}
+    2064 => {#9217 …6}
+    2065 => {#9218 …6}
+    2066 => {#9219 …6}
+    2067 => {#9220 …6}
+    2068 => {#9221 …6}
+    2069 => {#9222 …6}
+    2070 => {#9223 …6}
+    2071 => {#9224 …6}
+    2072 => {#9225 …6}
+    2073 => {#9226 …6}
+    2074 => {#9227 …6}
+    2075 => {#9228 …6}
+    2076 => {#9229 …6}
+    2077 => {#9230 …6}
+    2078 => {#9231 …6}
+    2079 => {#9232 …6}
+    2080 => {#9233 …6}
+    2081 => {#9234 …6}
+    2082 => {#9235 …6}
+    2083 => {#9236 …6}
+    2084 => {#9237 …6}
+    2085 => {#9238 …6}
+    2086 => {#9239 …6}
+    2087 => {#9240 …6}
+    2088 => {#9241 …6}
+    2089 => {#9242 …6}
+    2090 => {#9243 …6}
+    2091 => {#9244 …6}
+    2092 => {#9245 …6}
+    2093 => {#9246 …6}
+    2094 => {#9247 …6}
+    2095 => {#9248 …6}
+    2096 => {#9249 …6}
+    2097 => {#9250 …6}
+    2098 => {#9251 …6}
+    2099 => {#9252 …6}
+    2100 => {#9253 …6}
+    2101 => {#9254 …6}
+    2102 => {#9255 …6}
+    2103 => {#9256 …6}
+    2104 => {#9257 …6}
+    2105 => {#9258 …6}
+    2106 => {#9259 …6}
+    2107 => {#9260 …6}
+    2108 => {#9261 …6}
+    2109 => {#9262 …6}
+    2110 => {#9263 …6}
+    2111 => {#9264 …6}
+    2112 => {#9265 …6}
+    2113 => {#9266 …6}
+    2114 => {#9267 …6}
+    2115 => {#9268 …6}
+    2116 => {#9269 …6}
+    2117 => {#9270 …6}
+    2118 => {#9271 …6}
+    2119 => {#9272 …6}
+    2120 => {#9273 …6}
+    2121 => {#9274 …6}
+    2122 => {#9275 …6}
+    2123 => {#9276 …6}
+    2124 => {#9277 …6}
+    2125 => {#9278 …6}
+    2126 => {#9279 …6}
+    2127 => {#9280 …6}
+    2128 => {#9281 …6}
+    2129 => {#9282 …6}
+    2130 => {#9283 …6}
+    2131 => {#9284 …6}
+    2132 => {#9285 …6}
+    2133 => {#9286 …6}
+    2134 => {#9287 …6}
+    2135 => {#9288 …6}
+    2136 => {#9289 …6}
+    2137 => {#9290 …6}
+    2138 => {#9291 …6}
+    2139 => {#9292 …6}
+    2140 => {#9293 …6}
+    2141 => {#9294 …6}
+    2142 => {#9295 …6}
+    2143 => {#9296 …6}
+    2144 => {#9297 …6}
+    2145 => {#9298 …6}
+    2146 => {#9299 …6}
+    2147 => {#9300 …6}
+    2148 => {#9301 …6}
+    2149 => {#9302 …6}
+    2150 => {#9303 …6}
+    2151 => {#9304 …6}
+    2152 => {#9305 …6}
+    2153 => {#9306 …6}
+    2154 => {#9307 …6}
+    2155 => {#9308 …6}
+    2156 => {#9309 …6}
+    2157 => {#9310 …6}
+    2158 => {#9311 …6}
+    2159 => {#9312 …6}
+    2160 => {#9313 …6}
+    2161 => {#9314 …6}
+    2162 => {#9315 …6}
+    2163 => {#9316 …6}
+    2164 => {#9317 …6}
+    2165 => {#9318 …6}
+    2166 => {#9319 …6}
+    2167 => {#9320 …6}
+    2168 => {#9321 …6}
+    2169 => {#9322 …6}
+    2170 => {#9323 …6}
+    2171 => {#9324 …6}
+    2172 => {#9325 …6}
+    2173 => {#9326 …6}
+    2174 => {#9327 …6}
+    2175 => {#9328 …6}
+    2176 => {#9329 …6}
+    2177 => {#9330 …6}
+    2178 => {#9331 …6}
+    2179 => {#9332 …6}
+    2180 => {#9333 …6}
+    2181 => {#9334 …6}
+    2182 => {#9335 …6}
+    2183 => {#9336 …6}
+    2184 => {#9337 …6}
+    2185 => {#9338 …6}
+    2186 => {#9339 …6}
+    2187 => {#9340 …6}
+    2188 => {#9341 …6}
+    2189 => {#9342 …6}
+    2190 => {#9343 …6}
+    2191 => {#9344 …6}
+    2192 => {#9345 …6}
+    2193 => {#9346 …6}
+    2194 => {#9347 …6}
+    2195 => {#9348 …6}
+    2196 => {#9349 …6}
+    2197 => {#9350 …6}
+    2198 => {#9351 …6}
+    2199 => {#9352 …6}
+    2200 => {#9353 …6}
+    2201 => {#9354 …6}
+    2202 => {#9355 …6}
+    2203 => {#9356 …6}
+    2204 => {#9357 …6}
+    2205 => {#9358 …6}
+    2206 => {#9359 …6}
+    2207 => {#9360 …6}
+    2208 => {#9361 …6}
+    2209 => {#9362 …6}
+    2210 => {#9363 …6}
+    2211 => {#9364 …6}
+    2212 => {#9365 …6}
+    2213 => {#9366 …6}
+    2214 => {#9367 …6}
+    2215 => {#9368 …6}
+    2216 => {#9369 …6}
+    2217 => {#9370 …6}
+    2218 => {#9371 …6}
+    2219 => {#9372 …6}
+    2220 => {#9373 …6}
+    2221 => {#9374 …6}
+    2222 => {#9375 …6}
+    2223 => {#9376 …6}
+    2224 => {#9377 …6}
+    2225 => {#9378 …6}
+    2226 => {#9379 …6}
+    2227 => {#9380 …6}
+    2228 => {#9381 …6}
+    2229 => {#9382 …6}
+    2230 => {#9383 …6}
+    2231 => {#9384 …6}
+    2232 => {#9385 …6}
+    2233 => {#9386 …6}
+    2234 => {#9387 …6}
+    2235 => {#9388 …6}
+    2236 => {#9389 …6}
+    2237 => {#9390 …6}
+    2238 => {#9391 …6}
+    2239 => {#9392 …6}
+    2240 => {#9393 …6}
+    2241 => {#9394 …6}
+    2242 => {#9395 …6}
+    2243 => {#9396 …6}
+    2244 => {#9397 …6}
+    2245 => {#9398 …6}
+    2246 => {#9399 …6}
+    2247 => {#9400 …6}
+    2248 => {#9401 …6}
+    2249 => {#9402 …6}
+    2250 => {#9403 …6}
+    2251 => {#9404 …6}
+    2252 => {#9405 …6}
+    2253 => {#9406 …6}
+    2254 => {#9407 …6}
+    2255 => {#9408 …6}
+    2256 => {#9409 …6}
+    2257 => {#9410 …6}
+    2258 => {#9411 …6}
+    2259 => {#9412 …6}
+    2260 => {#9413 …6}
+    2261 => {#9414 …6}
+    2262 => {#9415 …6}
+    2263 => {#9416 …6}
+    2264 => {#9417 …6}
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
 doradmin@dorweb:/var/www/dor$
