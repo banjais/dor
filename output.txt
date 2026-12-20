@@ -1,964 +1,1518 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-echo "===== CONTROLLER INDEX REMAINDER ====="
-sed -n '240,360p' app/Http/Controllers/Admin/MasterAdvisoryController.php
+echo "===== HOME MODEL: REMAINING METHODS ====="
+sed -n '240,520p' app/Models/Home.php
 
-echo "===== BLADE TOP AND HISTORY ====="
-sed -n '1,210p' resources/views/master_advisory/recipients.blade.php
+echo "===== EMPLOYEE MASTER CONTROLLER: INDEX AND REMAINING METHODS ====="
+sed -n '220,620p' app/Http/Controllers/Admin/EmployeeMasterController.php
 
-echo "===== BLADE COMPOSE FORM ====="
-sed -n '360,630p' resources/views/master_advisory/recipients.blade.php
+echo "===== EMPLOYEE MASTER MIGRATION ====="
+sed -n '1,430p' database/migrations/2026_12_01_231856_create_employee_master_tables.php
 
-echo "===== BLADE JAVASCRIPT ====="
-sed -n '620,980p' resources/views/master_advisory/recipients.blade.php
-===== CONTROLLER INDEX REMAINDER =====
-            ->leftJoin('users as creator', 'creator.id', '=', 'm.created_by')
-            ->leftJoin('office_detail as od', function ($join) {
-                $join->on('od.office_id', '=', 'creator.office_id')
-                    ->where('od.language_id', 2);
-            })
-            ->when($isRole12, function ($query) use ($currentUser) {
-                $query->where('m.created_by', $currentUser->id);
-            })
-            ->orderByDesc('m.sent_at')
-            ->limit(200)
-            ->get([
-                'm.id',
-                'm.title',
-                'm.sent_at',
-                'm.expires_at',
-                'creator.username as sender_name',
-                'od.office_name as sender_office',
-                DB::raw('COALESCE(pndc_stats.recipient_total, 0) as recipient_total'),
-                DB::raw('COALESCE(pndc_stats.read_total, 0) as read_total'),
-                DB::raw('COALESCE(pndc_stats.unread_total, 0) as unread_total'),
-            ]);
+echo "===== HOME OFFICER DISPLAY DATA SOURCES ====="
+grep -RniE "homeDirectorGeneral|homeInformationOfficer|homeGrievanceOfficer|homespokeperson|getHomePageSpokeperson" app resources/views --exclude='*.bak*' | head -180
 
-        $employeeOffices = $this->eligibleEmployeeQuery($currentUser)
+echo "===== SIDEBAR ROLE SECTIONS ====="
+sed -n '1,205p' resources/views/layout/admin/sidebar.blade.php
+
+echo "===== EMPLOYEE MASTER ROUTES ====="
+sed -n '285,335p' routes/web.php
+===== HOME MODEL: REMAINING METHODS =====
+     * @param int $langId
+     * @return object
+     */
+    public static function getHomePageSpokeperson($showIn, $officeId, $langId)
+    {
+        $result = Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
             ->select(
-                'a.office_id',
-                'od.office_name',
-                DB::raw('COUNT(DISTINCT pndc_e.id) as employee_count')
+                'home.id',
+                'home.office_id',
+                'home.home_url',
+                'home.home_attachment',
+                'home_detail.home_heading',
+                'home_detail.home_description',
+                'home_detail.home_page_title',
+                'home.home_meta_tags',
+                'home.home_meta_description',
+                'home.data_1',
+                'home.data_2',
+                'home.data_3',
+                'home.data_4'
             )
-            ->groupBy('a.office_id', 'od.office_name')
-            ->orderBy('od.office_name')
-            ->get();
+            ->where('home.office_id', $officeId)
+            ->where('home.show_in', $showIn)
+            ->where('home_detail.language_id', $langId)
+            ->where('home.home_url', 'dor-spoke-person')
+            ->where('home.is_active', '1')
+            ->where('home.is_deleted', '0')
+            ->first();
+        // dd($result);
+        return $result;
+    }
 
-        $oldRecipientTokens = request()->old('recipients', []);
-        $oldEmployeeIds = collect($oldRecipientTokens)
-            ->filter(fn ($token) => is_string($token) && preg_match('/^employee:(\\d+)$/', $token))
-            ->map(fn ($token) => (int) substr($token, 9))
-            ->unique()
-            ->values()
-            ->all();
+    /**
+     * get home page setions data
+     * @param int $showIn
+     * @param int $officeId
+     * @param int $langId
+     * @return object
+     */
+    public static function getHomePageInformationOfficer($showIn, $officeId, $langId)
+    {
+        $result = Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
+            ->select(
+                'home.id',
+                'home.office_id',
+                'home.home_url',
+                'home.home_attachment',
+                'home_detail.home_heading',
+                'home_detail.home_description',
+                'home_detail.home_page_title',
+                'home.home_meta_tags',
+                'home.home_meta_description',
+                'home.data_1',
+                'home.data_2',
+                'home.data_3',
+                'home.data_4'
+            )
+            ->where('home.office_id', $officeId)
+            ->where('home.show_in', $showIn)
+            ->where('home_detail.language_id', $langId)
+            ->where('home.home_url', 'information-officer')
+            ->where('home.is_active', '1')
+            ->where('home.is_deleted', '0')
+            ->first();
+        // dd($result);
+        return $result;
+    }
 
-        $selectedEmployees = collect();
+    public static function getHomePageDirectorGeneral($showIn, $officeId, $langId)
+    {
+        $result = Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
+            ->select(
+                'home.id',
+                'home.office_id',
+                'home.home_url',
+                'home.home_attachment',
+                'home_detail.home_heading',
+                'home_detail.home_description',
+                'home_detail.home_page_title',
+                'home.home_meta_tags',
+                'home.home_meta_description',
+                'home.data_1',
+                'home.data_2',
+                'home.data_3',
+                'home.data_4'
+            )
+            ->where('home.office_id', $officeId)
+            // ->where('home.show_in', $showIn)
+            ->where('home_detail.language_id', $langId)
+            ->where('home.home_url', 'message-from-director-general')
+            ->where('home.is_active', '1')
+            ->where('home.is_deleted', '0')
+            ->first();
+        // dd($result);
+        return $result;
+    }
 
-        if ($oldEmployeeIds) {
-            $selectedEmployees = $this->eligibleEmployeeQuery($currentUser)
-                ->whereIn('e.id', $oldEmployeeIds)
-                ->orderBy('od.office_name')
-                ->orderBy('ed.full_name')
-                ->get([
-                    'e.id as employee_master_id',
-                    'e.employee_id',
-                    'ed.full_name',
-                    'a.office_id',
-                    'od.office_name',
-                ]);
+    /**
+     * get home page setions data
+     * @param int $showIn
+     * @param int $officeId
+     * @param int $langId
+     * @return object
+     */
+    public static function getHomePageGrievanceOfficer($showIn, $officeId, $langId)
+    {
+        return Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
+            ->select(
+                'home.id',
+                'home.office_id',
+                'home.home_url',
+                'home.home_attachment',
+                'home_detail.home_heading',
+                'home_detail.home_description',
+                'home_detail.home_page_title',
+                'home.home_meta_tags',
+                'home.home_meta_description',
+                'home.data_1',
+                'home.data_2',
+                'home.data_3',
+                'home.data_4'
+            )
+            ->where('home.office_id', $officeId)
+            ->where('home.show_in', $showIn)
+            ->where('home_detail.language_id', $langId)
+            ->where('home.home_url', 'grievance-hearing-officer')
+            ->where('home.is_active', '1')
+            ->where('home.is_deleted', '0')
+            ->first();
+    }
+
+    public static function getHomePageWorkingarea($showIn, $officeId, $langId)
+    {
+        $result = Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
+            ->select(
+                'home.id',
+                'home.office_id',
+                'home.home_url',
+                'home.home_attachment',
+                'home_detail.home_heading',
+                'home_detail.home_description'
+            )
+            ->where('home.office_id', $officeId)
+            ->where('home.show_in', $showIn)
+            ->where('home_detail.language_id', $langId)
+            ->where('home.home_url', 'working-area')
+            ->where('home.is_active', '1')
+            ->where('home.is_deleted', '0')
+            ->first();
+        return $result;
+    }
+    /**
+     * get home page setions data
+     * @param int $showIn
+     * @param int $officeId
+     * @param int $langId
+     * @return object
+     */
+    public static function getHomePageGeneralInfo($showIn, $officeId, $langId)
+    {
+        $result = Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
+            ->select(
+                'home.id',
+                'home.office_id',
+                'home.home_url',
+                'home.home_attachment',
+                'home_detail.home_heading',
+                'home_detail.home_description'
+            )
+            ->where('home.office_id', $officeId)
+            ->where('home.show_in', $showIn)
+            ->where('home_detail.language_id', $langId)
+            ->where('home.home_url', 'general-info')
+            ->where('home.is_active', '1')
+            ->where('home.is_deleted', '0')
+            ->first();
+        return $result;
+    }
+
+    /**
+     * get home page setions data
+     * @param int $showIn
+     * @param int $officeId
+     * @param int $langId
+     * @return object
+     */
+    public static function getHomePageGeneralAbout($showIn, $officeId, $langId)
+    {
+        $result = Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
+            ->select(
+                'home.id',
+                'home.office_id',
+                'home.home_url',
+                'home.home_attachment',
+                'home_detail.home_heading',
+                'home_detail.home_description'
+            )
+            ->where('home.office_id', $officeId)
+            ->where('home.show_in', $showIn)
+            ->where('home_detail.language_id', $langId)
+            ->where('home.home_url', 'about-us')
+            ->where('home.is_active', '1')
+            ->where('home.is_deleted', '0')
+            ->first();
+        return $result;
+    }
+
+    /**
+     * get home page setions data
+     * @param int $showIn
+     * @param int $officeId
+     * @param int $langId
+     * @return object
+     */
+    public static function getHomePageAdmin($slug, $officeId)
+    {
+        $result = Home::where('home.office_id', $officeId)
+            ->where('home.home_url', $slug)
+            ->where('home.is_active', '1')
+            ->where('home.is_deleted', '0')
+            ->first();
+        return $result;
+    }
+
+    /**
+     * get home page setions data
+     * @param int $showIn
+     * @param int $officeId
+     * @param int $langId
+     * @return object
+     */
+    public static function getHomeDataFrontend($slug, $officeId, $languageId = 1)
+    {
+        $result = Home::join('home_detail', 'home.id', '=', 'home_detail.home_id')
+            ->where('home.office_id', $officeId)
+            ->where('home.home_url', $slug)
+            ->where('home_detail.language_id', $languageId)
+            ->where('home.is_active', '1')
+            ->where('home.is_deleted', '0')
+            ->first();
+        return $result;
+    }
+
+    /**
+     * fetch contentlist at header
+     */
+    public static function headerContentAllList($parentId = 0, $singleMenu = 0, $singleMenuId = '')
+    {
+        $contents = Content::join('content_detail', 'content.id', '=', 'content_detail.content_id')
+            ->select(
+                'content.id',
+                'content.content_url',
+                'content.content_attachment',
+                'content.parent_id',
+                'content_detail.content_heading'
+            )
+            ->where('content.parent_id', $parentId)
+            ->where('content.is_active', '1');
+
+        $result = $contents->get();
+        return $result;
+    }
+    /**
+     * fetch contentlist at header
+     */
+    public static function headerContentMenus($parentId = 0, $singleMenu = 0, $singleMenuId = '')
+    {
+        $contents = Content::join('content_detail', 'content.id', '=', 'content_detail.content_id')
+            ->select(
+                'content.id',
+                'content.content_url',
+                'content.parent_id',
+                'content_detail.content_heading'
+            )
+            ->where('content.parent_id', $parentId)
+            ->where('content.show_in', 'LIKE', '%1%')
+            ->where('content.is_active', '1');
+        if ($singleMenu && $singleMenuId) {
+            $contents->where('id', $singleMenuId);
+        }
+        $contents->take(10);
+===== EMPLOYEE MASTER CONTROLLER: INDEX AND REMAINING METHODS =====
+
+    public function checkEmployeeId(Request $request)
+    {
+        $this->authorizeEmployeeMaster();
+
+        $validated = $request->validate([
+            'employee_id' => ['required', 'string', 'max:100'],
+            'exclude_id' => ['nullable', 'integer'],
+        ]);
+
+        $query = DB::table('employees')
+            ->where('employee_id', trim($validated['employee_id']))
+            ->whereNull('deleted_at');
+
+        if (!empty($validated['exclude_id'])) {
+            $this->assertCanManageEmployee((int) $validated['exclude_id']);
+            $query->where('id', '<>', (int) $validated['exclude_id']);
         }
 
-        return view('master_advisory.recipients', compact(
-            'groups',
-            'branchItems',
-            'departmentUnits',
-            'employeeOffices',
-            'selectedEmployees',
-            'isRole12',
-            'ownOffice',
-            'advisories',
-            'sentAdvisories',
-            'archivedAdvisories',
-            'shortMessages'
+        $exists = $query->exists();
+
+        return response()->json([
+            'available' => !$exists,
+            'message' => $exists
+                ? 'यो Employee ID पहिले नै प्रयोग भएको छ।'
+                : 'Employee ID उपलब्ध छ।',
+        ]);
+    }
+
+    public function index(Request $request)
+    {
+        $this->authorizeEmployeeMaster();
+
+        $user = Auth::user();
+        $type = (int) $user->user_type_id;
+
+        $query = DB::table('employees as e')
+            ->leftJoin('employee_office_assignments as a', function ($join) {
+                $join->on('a.employee_master_id', '=', 'e.id')
+                    ->where('a.is_primary', 1)
+                    ->whereNull('a.valid_to');
+            })
+            ->leftJoin('employee_details as en', function ($join) {
+                $join->on('en.employee_master_id', '=', 'e.id')
+                    ->where('en.language_id', 2);
+            })
+            ->leftJoin('employee_details as ne', function ($join) {
+                $join->on('ne.employee_master_id', '=', 'e.id')
+                    ->where('ne.language_id', 1);
+            })
+            ->leftJoin('office_detail as od', function ($join) {
+                $join->on('od.office_id', '=', 'a.office_id')
+                    ->where('od.language_id', 2);
+            })
+            ->leftJoin('designation_masters as d', 'd.id', '=', 'a.designation_master_id')
+            ->leftJoin('contact_status_masters as sm', 'sm.id', '=', 'e.contact_status_master_id')
+            ->leftJoin('employment_status_masters as esm', 'esm.status_code', '=', 'e.employment_status')
+            ->whereNull('e.deleted_at')
+            ->select([
+                'e.id',
+                'e.employee_id',
+                'en.full_name as name_english',
+                'ne.full_name as name_nepali',
+                'a.office_id',
+                'a.designation',
+                DB::raw('COALESCE(d.name_english, a.designation) as designation_name'),
+                'od.office_name',
+                'e.employment_status',
+                'esm.status_name as employment_status_name',
+                'sm.status_name',
+            ]);
+
+        if ($this->isOwnOfficeOnly()) {
+            $query->where('a.office_id', $user->office_id);
+        }
+
+        $search = trim((string) $request->input('search', ''));
+
+        if ($search !== '') {
+            $query->where(function ($where) use ($search) {
+                $where->where('e.employee_id', 'like', "%{$search}%")
+                    ->orWhere('en.full_name', 'like', "%{$search}%")
+                    ->orWhere('ne.full_name', 'like', "%{$search}%")
+                    ->orWhere('a.designation', 'like', "%{$search}%")
+                    ->orWhere('d.heading', 'like', "%{$search}%")
+                    ->orWhere('od.office_name', 'like', "%{$search}%");
+            });
+        }
+
+        $employees = $query
+            ->orderBy('en.full_name')
+            ->orderBy('ne.full_name')
+            ->paginate(20)
+            ->appends($request->except('page'));
+
+        return view('contact_directory.admin.employees.index', compact(
+            'employees',
+            'search'
         ));
     }
 
-    private function eligibleEmployeeQuery(object $actor)
+    public function create()
     {
-        return DB::table('employee_user_accounts as eua')
-            ->join('users as u', 'u.id', '=', 'eua.user_id')
-            ->join('employees as e', 'e.id', '=', 'eua.employee_master_id')
-            ->join('employee_office_assignments as a', 'a.employee_master_id', '=', 'e.id')
-            ->join('employee_details as ed', function ($join) {
-                $join->on('ed.employee_master_id', '=', 'e.id')
-                    ->where('ed.language_id', 2);
-            })
-            ->join('office as o', 'o.id', '=', 'a.office_id')
-            ->join('office_detail as od', function ($join) {
-                $join->on('od.office_id', '=', 'o.id')
-                    ->where('od.language_id', 2);
-            })
-            ->where('eua.is_primary', 1)
-            ->whereNull('eua.unlinked_at')
-            ->where('u.user_type_id', 19)
-            ->where('u.is_active', '1')
-            ->whereNull('u.deleted_at')
-            ->where('e.is_verified', 1)
-            ->where('e.employment_status', 'active')
-            ->whereNotNull('e.employee_id')
-            ->where('e.employee_id', '<>', '')
-            ->whereNull('e.deleted_at')
-            ->where('a.is_primary', 1)
-            ->whereNull('a.valid_to')
-            ->where('o.is_deleted', '0')
-            ->when((int) $actor->user_type_id === 12, function ($query) use ($actor) {
-                $query->where('a.office_id', (int) $actor->office_id);
-            });
+        $this->authorizeEmployeeMaster();
+
+        return view(
+            'contact_directory.admin.employees.form',
+            array_merge($this->formData(), [
+                'employee' => null,
+                'assignment' => null,
+                'nameNepali' => '',
+                'nameEnglish' => '',
+                'bioNepali' => '',
+                'bioEnglish' => '',
+                'mobileNumber' => '',
+                'alternativeMobile' => '',
+                'emailAddress' => '',
+                'pageTitle' => 'Add Employee',
+                'formAction' => route('admin.contact-directory.employees.store'),
+                'isEdit' => false,
+            ])
+        );
     }
 
-    public function searchEmployees(Request $request)
+    public function store(Request $request)
     {
-        $actor = $this->authorizeMasterAdvisory();
+        $this->authorizeEmployeeMaster();
 
         $validated = $request->validate([
-            'q' => 'required|string|min:2|max:100',
+            'employee_id' => [
+                'required', 'string', 'max:100',
+                Rule::unique('employees', 'employee_id'),
+            ],
+            'name_nepali' => ['required', 'string', 'max:255'],
+            'name_english' => ['required', 'string', 'max:255'],
+            'bio_nepali' => ['nullable', 'string', 'max:10000'],
+            'bio_english' => ['nullable', 'string', 'max:10000'],
+            'office_id' => [
+                'required',
+                Rule::exists('office', 'id')
+                    ->where('is_active', '1')
+                    ->where('is_deleted', '0'),
+            ],
+            'designation_master_id' => [
+                'required', 'integer',
+                Rule::exists('designation_masters', 'id')->where('is_active', 1),
+            ],
+            'valid_from' => ['required', 'date'],
+            'contact_status_master_id' => [
+                'required',
+                Rule::exists('contact_status_masters', 'id')
+                    ->where('is_active', 1),
+            ],
+            'contact_number' => ['required', 'regex:/^9[0-9]{9}$/'],
+            'alternative_mobile' => [
+                'nullable', 'regex:/^9[0-9]{9}$/',
+                'different:contact_number',
+            ],
+            'email_address' => ['required', 'email:rfc', 'max:255'],
+            'photo_studio_token' => ['nullable', 'regex:/^[a-f0-9]{48}$/'],
         ]);
 
-        $term = trim($validated['q']);
-
-        $employees = $this->eligibleEmployeeQuery($actor)
-            ->where(function ($query) use ($term) {
-                $like = '%' . $term . '%';
-
-                $query->where('e.employee_id', 'like', $like)
-                    ->orWhere('ed.full_name', 'like', $like)
-                    ->orWhere('od.office_name', 'like', $like)
-===== BLADE TOP AND HISTORY =====
-@extends('layout.admin.masters')
-
-@section('content')
-<div id="main-content">
-    <div class="container-fluid">
-        <div class="row-fluid">
-            <div class="span12">
-                <h3 class="page-title">
-                    {{ $isRole12 ? 'Office Updates' : 'Master Advisory' }}
-                    <small>{{ $isRole12 ? 'Receive and Publish Updates' : 'Write and Publish' }}</small>
-                </h3>
-                <ul class="breadcrumb">
-                    <li><a href="{{ url('/admin/home') }}"><i class="icon-home"></i></a></li>
-                    <li>{{ $isRole12 ? 'Office Updates' : 'Master Advisory' }}</li>
-                </ul>
-            </div>
-        </div>
-
-        @if(session('success'))
-            <div class="alert alert-success">{{ session('success') }}</div>
-        @endif
-
-        @if($errors->any())
-            <div class="alert alert-danger">
-                <ul style="margin-bottom:0;">
-                    @foreach($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
-        <div class="office-updates-tabs">
-            @if($isRole12)
-                <button type="button" class="office-updates-tab {{ $errors->any() ? '' : 'active' }}" data-office-tab="inbox">Inbox</button>
-                <button type="button" class="office-updates-tab {{ $errors->any() ? 'active' : '' }}" data-office-tab="compose">Compose</button>
-                <button type="button" class="office-updates-tab" data-office-tab="history">History</button>
-            @else
-                <button type="button" class="office-updates-tab {{ $errors->any() ? 'active' : '' }}" data-office-tab="compose">Compose</button>
-                <button type="button" class="office-updates-tab" data-office-tab="history">History</button>
-            @endif
-        </div>
-
-        @if($isRole12)
-<div class="office-updates-pane {{ $errors->any() ? '' : 'active' }}"
-             data-office-pane="inbox">
-            <div class="widget">
-                <div class="widget-title">
-                    <h4><i class="icon-inbox"></i> Received Office Updates</h4>
-                </div>
-                <div class="widget-body">
-                    @forelse($advisories as $item)
-                        <div style="padding:12px 5px;border-bottom:1px solid #eee;">
-                            <div class="clearfix">
-                                <a href="{{ route('admin.master-advisory.show', $item->id) }}"
-                                   style="font-weight:{{ $item->read_at ? '400' : '700' }};font-size:15px;">
-                                    {{ $item->title }}
-                                </a>
-                                <span class="pull-right">
-                                    @if($item->read_at)
-                                        <span class="label">Read</span>
-                                    @else
-                                        <span class="label label-important">Unread</span>
-                                    @endif
-                                </span>
-                            </div>
-                            @if($item->summary)
-                                <p style="margin:6px 0;color:#666;">{{ $item->summary }}</p>
-                            @endif
-                            <small class="muted">
-                                {{ \Carbon\Carbon::parse($item->published_at)->format('d M Y, h:i A') }}
-                            </small>
-                        </div>
-                    @empty
-                        <p class="muted">No Office Updates have been received.</p>
-                    @endforelse
-                </div>
-            </div>
-        </div>
-@endif
-
-        <div class="office-updates-pane" data-office-pane="history">
-            @if($isRole12)
-                <div class="widget">
-                    <div class="widget-title">
-                        <h4><i class="icon-time"></i> My Published Advisory History</h4>
-                    </div>
-                    <div class="widget-body" style="overflow-x:auto;">
-                        @if($sentAdvisories->isEmpty())
-                            <p class="muted">No published advisories sent by you.</p>
-                        @else
-                            <table class="table table-striped table-bordered advisory-history-table">
-                                <thead><tr>
-                                    <th>Advisory</th><th>Published</th><th>Portal</th>
-                                    <th>Read</th><th>Unread</th><th>Action</th>
-                                </tr></thead>
-                                <tbody>
-                                @foreach($sentAdvisories as $item)
-                                    <tr>
-                                        <td><strong>{{ $item->title }}</strong>
-                                            @if($item->summary)<br><small>{{ $item->summary }}</small>@endif
-                                        </td>
-                                        <td>{{ \Carbon\Carbon::parse($item->published_at)->format('d M Y, h:i A') }}</td>
-                                        <td>{{ (int) $item->portal_total }}</td>
-                                        <td>{{ (int) $item->read_total }}</td>
-                                        <td>{{ (int) $item->unread_total }}</td>
-                                        <td>
-                                            <a class="btn btn-mini" href="{{ route('admin.master-advisory.show', $item->id) }}">View</a>
-                                            <form method="POST" action="{{ route('admin.master-advisory.delete', $item->id) }}"
-                                                  style="display:inline-block;margin:0;"
-                                                  onsubmit="return confirm('Permanently delete this advisory from every recipient inbox? This cannot be undone.');">
-                                                @csrf
-                                                <button type="submit" class="btn btn-mini btn-danger">Delete</button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        @endif
-                    </div>
-                </div>
-            @else
-                <div class="widget">
-                    <div class="widget-title">
-                        <h4><i class="icon-time"></i> Published Advisory History</h4>
-                    </div>
-                    <div class="widget-body" style="overflow-x:auto;">
-                        @if($advisories->isEmpty())
-                            <p class="muted">No published advisories found.</p>
-                        @else
-                            <table class="table table-striped table-bordered advisory-history-table">
-                                <thead><tr>
-                                    <th>Advisory</th><th>Published</th><th>Portal</th>
-                                    <th>Read</th><th>Unread</th><th>Action</th>
-                                </tr></thead>
-                                <tbody>
-                                @foreach($advisories as $item)
-                                    <tr>
-                                        <td><strong>{{ $item->title }}</strong>
-                                            @if($item->summary)<br><small>{{ $item->summary }}</small>@endif
-                                        </td>
-                                        <td>{{ \Carbon\Carbon::parse($item->published_at)->format('d M Y, h:i A') }}</td>
-                                        <td>{{ (int) $item->portal_total }}</td>
-                                        <td>{{ (int) $item->read_total }}</td>
-                                        <td>{{ (int) $item->unread_total }}</td>
-                                        <td style="white-space:nowrap;">
-                                            <a class="btn btn-mini" href="{{ route('admin.master-advisory.show', $item->id) }}">View</a>
-                                            <form method="POST" action="{{ route('admin.master-advisory.archive', $item->id) }}"
-                                                  style="display:inline-block;margin:0;"
-                                                  onsubmit="return confirm('Archive this advisory? It can be restored later.');">
-                                                @csrf
-                                                <button type="submit" class="btn btn-mini">Archive</button>
-                                            </form>
-                                            <form method="POST" action="{{ route('admin.master-advisory.delete', $item->id) }}"
-                                                  style="display:inline-block;margin:0;"
-                                                  onsubmit="return confirm('Permanently delete this advisory from every recipient inbox? This cannot be undone.');">
-                                                @csrf
-                                                <button type="submit" class="btn btn-mini btn-danger">Delete</button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        @endif
-                    </div>
-                </div>
-
-                <div class="widget" style="margin-top:18px;">
-                    <div class="widget-title">
-                        <h4>Archived Advisories</h4>
-                    </div>
-                    <div class="widget-body" style="overflow-x:auto;">
-                        @if($archivedAdvisories->isEmpty())
-                            <p class="muted">No archived advisories.</p>
-                        @else
-                            <table class="table table-striped table-bordered">
-                                <thead><tr>
-                                    <th>Advisory</th><th>Published</th><th>Archived</th><th>Action</th>
-                                </tr></thead>
-                                <tbody>
-                                @foreach($archivedAdvisories as $item)
-                                    <tr>
-                                        <td><strong>{{ $item->title }}</strong>
-                                            @if($item->summary)<br><small>{{ $item->summary }}</small>@endif
-                                        </td>
-                                        <td>{{ \Carbon\Carbon::parse($item->published_at)->format('d M Y, h:i A') }}</td>
-                                        <td>{{ \Carbon\Carbon::parse($item->archived_at)->format('d M Y, h:i A') }}</td>
-                                        <td>
-                                            <form method="POST" action="{{ route('admin.master-advisory.restore', $item->id) }}"
-                                                  style="margin:0;"
-                                                  onsubmit="return confirm('Restore this advisory to Published History?');">
-                                                @csrf
-                                                <button type="submit" class="btn btn-mini">Restore</button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        @endif
-                    </div>
-                </div>
-            @endif
-
-
-            </div>
-        </div>
-
-===== BLADE COMPOSE FORM =====
-                cursor: pointer;
-                font-weight: bold;
-                padding: 0 2px;
-            }
-
-            .recipient-group label {
-                font-size: 12px;
-            }
-        </style>
-
-        <div class="office-updates-pane {{ (!$isRole12 || $errors->any()) ? 'active' : '' }}"
-             data-office-pane="compose">
-        <form method="POST" action="{{ route('admin.master-advisory.store') }}">
-            @csrf
-
-            <div class="widget">
-                <div class="widget-title">
-                    <h4>{{ $isRole12 ? 'Publish Office Update' : 'New Advisory' }}</h4>
-                </div>
-                <div class="widget-body">
-                    <div class="control-group">
-                        <label>{{ $isRole12 ? 'Update Title *' : 'Advisory Title *' }}</label>
-                        <input type="text" name="title" class="span12"
-                               maxlength="200" required value="{{ old('title') }}">
-                    </div>
-                    <div class="control-group">
-                        <label>Short Description</label>
-                        <input type="text" name="summary" class="span12"
-                               maxlength="500" value="{{ old('summary') }}">
-                    </div>
-                    <div class="control-group">
-                        <label>Message *</label>
-                        <textarea name="body" class="span12" rows="8"
-                                  required>{{ old('body') }}</textarea>
-                    </div>
-
-                </div>
-            </div>
-
-            <div class="widget">
-                <div class="widget-body">
-
-                    <div style="margin-bottom:10px;">
-                        <span class="label label-info" id="recipient-count">0 selected in total</span>
-                    </div>
-
-                    <div class="advisory-tabs">
-                        @if(!$isRole12)
-                            <button type="button" class="advisory-tab active" data-tab="office">
-                                Office Advisory
-                            </button>
-                        @endif
-                        <button type="button"
-                                class="advisory-tab {{ $isRole12 ? 'active' : '' }}"
-                                data-tab="employee">
-                            {{ $isRole12 ? 'Employee Update' : 'Employee Advisory' }}
-                        </button>
-                    </div>
-
-                    @if(!$isRole12)
-                    <div class="advisory-pane active" data-pane="office">
-                    <div style="margin-bottom:10px;">
-                        <label style="display:inline-block;">
-                            <input type="checkbox" id="office-select-all">
-                            <strong>Select / Deselect All Offices</strong>
-                        </label>
-                    </div>
-                    @foreach($groups as $groupIndex => $group)
-                        <div class="recipient-group" style="border:1px solid #ddd;margin-bottom:12px;padding:12px;border-radius:4px;">
-                            <div style="font-weight:bold;border-bottom:1px solid #eee;padding-bottom:8px;margin-bottom:8px;">
-                                <label style="display:inline-block;">
-                                    <input type="checkbox" class="group-select"
-                                           data-group="office-group-{{ $groupIndex }}">
-                                    {{ $group['name'] }}
-                                </label>
-                                <span class="muted">({{ $group['items']->count() }} offices)</span>
-                            </div>
-                            <div class="recipient-list">
-                                @foreach($group['items'] as $office)
-                                    <label style="display:block;font-weight:normal;">
-                                        <input type="checkbox" class="recipient-item"
-                                               name="recipients[]"
-                                               data-group="office-group-{{ $groupIndex }}"
-                                               data-recipient-name="{{ e($office->office_name) }}"
-                                               value="office:{{ $office->id }}"
-                                               {{ in_array('office:'.$office->id, old('recipients', [])) ? 'checked' : '' }}>
-                                        {{ $office->office_name }}
-                                    </label>
-                                @endforeach
-                            </div>
-                        </div>
-                    @endforeach
-
-                    @endif
-
-                    @if(!$isRole12)
-                    <div class="recipient-group" style="border:1px solid #ddd;margin-bottom:12px;padding:12px;border-radius:4px;">
-                        <div style="font-weight:bold;border-bottom:1px solid #eee;padding-bottom:8px;margin-bottom:8px;">
-                            <label style="display:inline-block;">
-                                <input type="checkbox" class="group-select" data-group="branches-units">
-                                Branches and Units
-                            </label>
-                            <span class="muted">(Branches and registration Units)</span>
-                        </div>
-
-                        @foreach($branchItems as $branch)
-                            <div style="padding:8px 0;border-bottom:1px solid #eee;">
-                                <label style="font-weight:bold;">
-                                    <input type="checkbox" class="recipient-item"
-                                           name="recipients[]" data-group="branches-units"
-                                           data-recipient-name="{{ e($branch['name']) }}"
-                                           value="office:{{ $branch['office_id'] }}"
-                                           {{ in_array('office:'.$branch['office_id'], old('recipients', [])) ? 'checked' : '' }}>
-                                    {{ $branch['name'] }}
-                                </label>
-                                <div class="recipient-list" style="margin-left:22px;">
-                                    @foreach($branch['units'] as $unit)
-                                        <label style="font-weight:normal;color:#999;">
-                                            <input type="checkbox" class="recipient-item"
-                                                   name="recipients[]" data-group="branches-units"
-                                                   data-recipient-name="{{ e($unit->unit_name) }}"
-                                                   value="unit:{{ $unit->id }}"
-                                                   disabled
-                                                   {{ in_array('unit:'.$unit->id, old('recipients', [])) ? 'checked' : '' }}>
-                                            {{ $unit->unit_name }}
-                                            <small>(हाललाई बन्द — कर्मचारी Unit mapping पुष्टि हुन बाँकी)</small>
-                                        </label>
-                                    @endforeach
-                                </div>
-                            </div>
-                        @endforeach
-
-                        <div style="padding-top:10px;">
-                            <strong>Department-level Units</strong>
-                            <div class="recipient-list" style="margin-left:15px;">
-                                @foreach($departmentUnits as $unit)
-                                    <label style="font-weight:normal;color:#999;">
-                                        <input type="checkbox" class="recipient-item"
-                                               name="recipients[]" data-group="branches-units"
-                                               data-recipient-name="{{ e($unit->unit_name) }}"
-                                               value="unit:{{ $unit->id }}"
-                                               disabled
-                                               {{ in_array('unit:'.$unit->id, old('recipients', [])) ? 'checked' : '' }}>
-                                        {{ $unit->unit_name }}
-                                        <small>(हाललाई बन्द — कर्मचारी Unit mapping पुष्टि हुन बाँकी)</small>
-                                    </label>
-                                @endforeach
-                            </div>
-                        </div>
-                    </div>
-
-                    @endif
-
-                    @if(!$isRole12)
-                    </div>
-                    @endif
-
-                    <div class="advisory-pane {{ $isRole12 ? 'active' : '' }}"
-                         data-pane="employee">
-
-                        <div class="recipient-group">
-                            <div style="font-weight:bold;margin-bottom:8px;">
-                                {{ $isRole12 ? 'Employee Update' : 'Employee Advisory' }}
-                                <span class="muted">(Verified and active Employee Portal accounts)</span>
-                            </div>
-
-                            <input
-                                type="search"
-                                id="employee-search"
-                                data-search-url="{{ route('admin.master-advisory.employee-search') }}"
-                                placeholder="Search by Employee ID, Name, Office or Designation..."
-                                autocomplete="off"
-                                style="width:100%;max-width:520px;height:36px;box-sizing:border-box;padding:6px 10px;"
-                            >
-
-                            <div id="employee-search-status" class="muted" style="margin:7px 0;">
-                                Enter at least 2 letters or numbers to search.
-                            </div>
-
-                            <div id="employee-search-results" aria-live="polite"></div>
-
-                            <div id="selected-employee-inputs" style="display:none;">
-                                @foreach($selectedEmployees as $employee)
-                                    <input
-                                        type="checkbox"
-                                        class="recipient-item employee-selected"
-                                        name="recipients[]"
-                                        value="employee:{{ $employee->employee_master_id }}"
-                                        data-recipient-name="{{ $employee->employee_id }} - {{ $employee->full_name }} ({{ $employee->office_name }})"
-                                        checked
-                                    >
-                                @endforeach
-                            </div>
-                        </div>
-
-                        <div class="recipient-group">
-                            <div style="font-weight:bold;margin-bottom:8px;">
-                                {{ $isRole12 ? 'All Employees — Office-wise' : 'All Employees — Office-wise' }}
-                            </div>
-
-                            <p class="muted" style="margin:0 0 8px;">
-                                Select the relevant option to send the {{ $isRole12 ? 'Office Update' : 'Advisory' }} to all eligible Employee Portal accounts in an office.
-                            </p>
-
-                            <div class="recipient-list">
-                                @forelse($employeeOffices as $office)
-                                    <label style="font-weight:normal;">
-                                        <input
-                                            type="checkbox"
-                                            class="recipient-item"
-                                            name="recipients[]"
-                                            value="all_employees:{{ $office->office_id }}"
-                                            data-recipient-name="All Employees - {{ $office->office_name }}"
-                                            {{ in_array('all_employees:'.$office->office_id, old('recipients', [])) ? 'checked' : '' }}
-                                        >
-                                        All Employees — {{ $office->office_name }}
-                                        <small class="muted">({{ $office->employee_count }} eligible employees)</small>
-                                    </label>
-                                @empty
-                                    <p class="muted" style="margin:5px 0;">
-                                        No eligible active Employee Portal accounts are currently available.
-                                    </p>
-                                @endforelse
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="well" style="margin-top:15px;">
-                        <strong>Selected Recipients:</strong>
-                        <span id="selected-recipient-count">0</span>
-                        <div id="selected-recipient-list" style="margin-top:8px;color:#555;">
-                            No recipients selected.
-                        </div>
-                    </div>
-
-                    <button type="button" class="btn" id="clear-recipients">Clear Selection</button>
-                    <button type="submit" class="btn btn-primary"
-                            onclick="return confirm('Selected recipients will receive this Portal Advisory. Continue?');">
-                        {{ $isRole12 ? 'Publish Office Update' : 'Publish Main Advisory' }}
-                    </button>
-
-                    @if(now('Asia/Kathmandu')->greaterThanOrEqualTo(\Carbon\Carbon::parse('2026-12-20 00:00:00', 'Asia/Kathmandu')) && now('Asia/Kathmandu')->lt(\Carbon\Carbon::parse('2027-03-20 00:00:00', 'Asia/Kathmandu')))
-                        <button type="submit" class="btn btn-success"
-                                formaction="{{ route('admin.master-advisory.short-message.store') }}"
-                                onclick="return confirm('Selected recipients will receive this Short Message in their DoR Portal Inbox. Continue?');">
-                            Send Short Message
-                        </button>
-                    @else
-                        <button type="button" class="btn" disabled>
-                            Short Message Sending Closed
-                        </button>
-                    @endif
-                </div>
-            </div>
-        </form>
-        </div>
-    </div>
-</div>
-
-<script>
-(function () {
-    var officeAll = document.getElementById('office-select-all');
-    var count = document.getElementById('recipient-count');
-    var selectedCount = document.getElementById('selected-recipient-count');
-    var selectedList = document.getElementById('selected-recipient-list');
-    var officeSearch = document.getElementById('recipient-search');
-    var employeeSearch = document.getElementById('employee-search');
-    var employeeStatus = document.getElementById('employee-search-status');
-    var employeeResults = document.getElementById('employee-search-results');
-    var employeeInputs = document.getElementById('selected-employee-inputs');
-    var lastResults = [];
-===== BLADE JAVASCRIPT =====
-(function () {
-    var officeAll = document.getElementById('office-select-all');
-    var count = document.getElementById('recipient-count');
-    var selectedCount = document.getElementById('selected-recipient-count');
-    var selectedList = document.getElementById('selected-recipient-list');
-    var officeSearch = document.getElementById('recipient-search');
-    var employeeSearch = document.getElementById('employee-search');
-    var employeeStatus = document.getElementById('employee-search-status');
-    var employeeResults = document.getElementById('employee-search-results');
-    var employeeInputs = document.getElementById('selected-employee-inputs');
-    var lastResults = [];
-    var searchSequence = 0;
-
-    var tabButtons = Array.prototype.slice.call(
-        document.querySelectorAll('.advisory-tab')
-    );
-    var panes = Array.prototype.slice.call(
-        document.querySelectorAll('.advisory-pane')
-    );
-    var groups = Array.prototype.slice.call(
-        document.querySelectorAll('.group-select')
-    );
-
-    function recipientItems() {
-        return Array.prototype.slice.call(
-            document.querySelectorAll('.recipient-item')
-        );
-    }
-
-    function selectedEmployeeInput(id) {
-        return employeeInputs.querySelector(
-            'input[value="employee:' + String(id) + '"]'
-        );
-    }
-
-    function refresh() {
-        var items = recipientItems();
-        var enabled = items.filter(function (item) {
-            return !item.disabled;
-        });
-        var selected = enabled.filter(function (item) {
-            return item.checked;
-        });
-
-        groups.forEach(function (group) {
-            var members = enabled.filter(function (item) {
-                return item.dataset.group === group.dataset.group;
-            });
-            var checked = members.filter(function (item) {
-                return item.checked;
-            }).length;
-
-            group.checked = members.length > 0 && checked === members.length;
-            group.indeterminate = checked > 0 && checked < members.length;
-        });
-
-        var officePane = document.querySelector('[data-pane="office"]');
-        if (officeAll && officePane) {
-            var officeItems = enabled.filter(function (item) {
-                return officePane.contains(item);
-            });
-            var officeSelected = officeItems.filter(function (item) {
-                return item.checked;
-            });
-
-            officeAll.checked = officeItems.length > 0 &&
-                officeSelected.length === officeItems.length;
-            officeAll.indeterminate = officeSelected.length > 0 &&
-                officeSelected.length < officeItems.length;
+        if ($this->isOwnOfficeOnly()) {
+            $validated['office_id'] = (int) Auth::user()->office_id;
         }
 
-        count.textContent = selected.length + ' selected in total';
-        selectedCount.textContent = selected.length;
-        selectedList.textContent = '';
+        $designationMaster = DB::table('designation_masters')
+            ->where('id', $validated['designation_master_id'])
+            ->where('is_active', 1)
+            ->first();
 
-        if (!selected.length) {
-            selectedList.textContent = 'No recipients selected.';
-            return;
-        }
+        abort_unless($designationMaster, 422, 'Invalid designation.');
 
-        selected.forEach(function (item) {
-            var chip = document.createElement('span');
-            chip.className = 'selected-recipient-chip';
+        $legacyDesignationId = DB::table('designation_master_legacy_mappings')
+            ->where('designation_master_id', $designationMaster->id)
+            ->value('legacy_designation_id');
 
-            var name = document.createElement('span');
-            name.textContent = item.dataset.recipientName || item.value;
-            chip.appendChild(name);
+        $photoToken = $validated['photo_studio_token'] ?? null;
+        $newPhotoPath = $this->prepareEmployeePhoto($photoToken);
 
-            var remove = document.createElement('button');
-            remove.type = 'button';
-            remove.textContent = '×';
-            remove.setAttribute('aria-label', 'Remove ' + name.textContent);
-            remove.dataset.removeRecipient = item.value;
-            chip.appendChild(remove);
+        try {
+            DB::transaction(function () use ($validated, $designationMaster, $legacyDesignationId, $newPhotoPath) {
+            $now = now();
 
-            selectedList.appendChild(chip);
-        });
-    }
+            $employeeId = DB::table('employees')->insertGetId([
+                'employee_id' => trim($validated['employee_id']),
+                'photo_path' => $newPhotoPath,
+                'contact_status_master_id' => $validated['contact_status_master_id'],
+                'is_verified' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
 
-    function filterOfficeRecipients() {
-        if (!officeSearch) return;
+            DB::table('employee_details')->insert([
+                [
+                    'employee_master_id' => $employeeId,
+                    'language_id' => 1,
+                    'full_name' => trim($validated['name_nepali']),
+                    'bio' => $validated['bio_nepali'] ?? null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ],
+                [
+                    'employee_master_id' => $employeeId,
+                    'language_id' => 2,
+                    'full_name' => trim($validated['name_english']),
+                    'bio' => $validated['bio_english'] ?? null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ],
+            ]);
 
-        var pane = document.querySelector('[data-pane="office"]');
-        if (!pane) return;
+            DB::table('employee_office_assignments')->insert([
+                'employee_master_id' => $employeeId,
+                'office_id' => $validated['office_id'],
+                'designation' => $designationMaster->name_english,
+                'designation_id' => $legacyDesignationId,
+                'designation_master_id' => $designationMaster->id,
+                'assignment_type' => 'primary',
+                'is_primary' => 1,
+                'valid_from' => $validated['valid_from'],
+                'created_by' => Auth::id(),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
 
-        var term = officeSearch.value.trim().toLowerCase();
-
-        pane.querySelectorAll('.recipient-item').forEach(function (item) {
-            var label = item.closest('label');
-            var name = (item.dataset.recipientName || '').toLowerCase();
-
-            if (label) {
-                label.style.display = (!term || name.indexOf(term) !== -1)
-                    ? ''
-                    : 'none';
-            }
-        });
-
-        pane.querySelectorAll('.recipient-group').forEach(function (group) {
-            var labels = Array.prototype.slice.call(
-                group.querySelectorAll('label')
+            $this->syncEmployeeContact(
+                $employeeId, 'mobile', $validated['contact_number'],
+                true, $validated['valid_from'], $now
             );
-            var matches = !term || labels.some(function (label) {
-                return label.style.display !== 'none';
-            });
+            $this->syncEmployeeContact(
+                $employeeId, 'alternative_mobile', $validated['alternative_mobile'] ?? null,
+                false, $validated['valid_from'], $now
+            );
+            $this->syncEmployeeContact(
+                $employeeId, 'email', $validated['email_address'],
+                false, $validated['valid_from'], $now
+            );
 
-            group.style.display = matches ? '' : 'none';
-        });
+            $this->writeAudit($employeeId, 'created', [
+                'employee_id' => $validated['employee_id'],
+                'office_id' => $validated['office_id'],
+                'designation_master_id' => $designationMaster->id,
+                'legacy_designation_id' => $legacyDesignationId,
+            ]);
+            });
+        } catch (\Throwable $e) {
+            $this->discardEmployeePhoto($newPhotoPath);
+            throw $e;
+        }
+
+        $this->completeEmployeePhoto($photoToken, $newPhotoPath);
+
+        return redirect()
+            ->route('admin.contact-directory.employees.index')
+            ->with('success', 'Employee added successfully.');
     }
 
-    function renderEmployeeResults(results) {
-        lastResults = Array.isArray(results) ? results : [];
-        employeeResults.textContent = '';
+    public function edit(int $id)
+    {
+        $this->authorizeEmployeeMaster();
 
-        if (!lastResults.length) {
+        $employee = $this->assertCanManageEmployee($id);
+
+        $employmentStatus = DB::table('employment_status_masters')
+            ->where('status_code', $employee->employment_status)
+            ->value('status_name') ?: 'Unknown';
+
+        $assignment = DB::table('employee_office_assignments')
+            ->where('employee_master_id', $id)
+            ->where('is_primary', 1)
+            ->whereNull('valid_to')
+            ->first();
+
+        abort_unless($assignment, 404, 'Active primary assignment not found.');
+
+        if (!$assignment->designation_master_id && $assignment->designation_id) {
+            $assignment->designation_master_id = DB::table('designation_master_legacy_mappings')
+                ->where('legacy_designation_id', $assignment->designation_id)
+                ->value('designation_master_id');
+        }
+
+        $details = DB::table('employee_details')
+            ->where('employee_master_id', $id)
+            ->get()
+            ->keyBy('language_id');
+
+        $contacts = DB::table('employee_contacts')
+            ->where('employee_master_id', $id)
+            ->whereNull('valid_to')
+            ->orderByDesc('id')
+            ->get()
+            ->unique('contact_type')
+            ->keyBy('contact_type');
+
+        return view(
+            'contact_directory.admin.employees.form',
+            array_merge($this->formData(), [
+                'employee' => $employee,
+                'employmentStatus' => $employmentStatus,
+                'assignment' => $assignment,
+                'nameNepali' => $details->get(1)->full_name ?? '',
+                'nameEnglish' => $details->get(2)->full_name ?? '',
+                'bioNepali' => $details->get(1)->bio ?? '',
+                'bioEnglish' => $details->get(2)->bio ?? '',
+                'mobileNumber' => $contacts->get('mobile')->contact_value ?? '',
+                'alternativeMobile' => $contacts->get('alternative_mobile')->contact_value ?? '',
+                'emailAddress' => $contacts->get('email')->contact_value ?? '',
+                'pageTitle' => 'Edit Employee',
+                'formAction' => route('admin.contact-directory.employees.update', $id),
+                'isEdit' => true,
+            ])
+        );
+    }
+
+    public function update(Request $request, int $id)
+    {
+        $this->authorizeEmployeeMaster();
+
+        $employee = $this->assertCanManageEmployee($id);
+
+        $oldAssignment = DB::table('employee_office_assignments')
+            ->where('employee_master_id', $id)
+            ->where('is_primary', 1)
+            ->whereNull('valid_to')
+            ->first();
+
+        abort_unless($oldAssignment, 404);
+
+        $validated = $request->validate([
+            'employee_id' => [
+                'required', 'string', 'max:100',
+                Rule::unique('employees', 'employee_id')->ignore($id),
+            ],
+            'name_nepali' => ['required', 'string', 'max:255'],
+            'name_english' => ['required', 'string', 'max:255'],
+            'bio_nepali' => ['nullable', 'string', 'max:10000'],
+            'bio_english' => ['nullable', 'string', 'max:10000'],
+            'office_id' => [
+                'required',
+                Rule::exists('office', 'id')
+                    ->where('is_active', '1')
+                    ->where('is_deleted', '0'),
+            ],
+            'designation_master_id' => [
+                'required', 'integer',
+                Rule::exists('designation_masters', 'id')->where('is_active', 1),
+            ],
+            'valid_from' => ['required', 'date'],
+            'contact_status_master_id' => [
+                'required',
+                Rule::exists('contact_status_masters', 'id')
+                    ->where('is_active', 1),
+            ],
+            'contact_number' => ['required', 'regex:/^9[0-9]{9}$/'],
+            'alternative_mobile' => [
+                'nullable', 'regex:/^9[0-9]{9}$/',
+                'different:contact_number',
+            ],
+            'email_address' => ['required', 'email:rfc', 'max:255'],
+            'photo_studio_token' => ['nullable', 'regex:/^[a-f0-9]{48}$/'],
+        ]);
+
+        if ($this->isOwnOfficeOnly()) {
+            $validated['office_id'] = (int) Auth::user()->office_id;
+        }
+
+        if ((int) $validated['office_id'] !== (int) $oldAssignment->office_id) {
+            return back()->withInput()->withErrors([
+                'office_id' => 'Office cannot be changed from Employee Edit. Submit a Transfer Request instead.',
+            ]);
+        }
+
+        $designationMaster = DB::table('designation_masters')
+            ->where('id', $validated['designation_master_id'])
+            ->where('is_active', 1)
+            ->first();
+
+        abort_unless($designationMaster, 422, 'Invalid designation.');
+
+        $legacyDesignationId = DB::table('designation_master_legacy_mappings')
+            ->where('designation_master_id', $designationMaster->id)
+            ->value('legacy_designation_id');
+
+        $oldMasterId = $oldAssignment->designation_master_id;
+        if (!$oldMasterId && $oldAssignment->designation_id) {
+            $oldMasterId = DB::table('designation_master_legacy_mappings')
+                ->where('legacy_designation_id', $oldAssignment->designation_id)
+                ->value('designation_master_id');
+        }
+
+        $assignmentChanged =
+            (int) $oldAssignment->office_id !== (int) $validated['office_id']
+            || (int) $oldMasterId !== (int) $validated['designation_master_id']
+            || $oldAssignment->valid_from !== $validated['valid_from'];
+
+        if ($assignmentChanged && $validated['valid_from'] <= $oldAssignment->valid_from) {
+            return back()->withInput()->withErrors([
+                'valid_from' =>
+                    'Assignment change date must be later than the current assignment start date.',
+            ]);
+===== EMPLOYEE MASTER MIGRATION =====
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        // Existing Employee Master tables are preserved.
+        // Missing tables and constraints will be completed by a repair migration.
+        if (Schema::hasTable('employees')) {
             return;
         }
 
-        lastResults.forEach(function (employee) {
-            var row = document.createElement('div');
-            row.className = 'employee-search-result';
+        // 1. Central employee identity
+        Schema::create('employees', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
+            $table->charset = 'utf8mb4';
+            $table->collation = 'utf8mb4_unicode_ci';
 
-            var details = document.createElement('div');
-            var main = document.createElement('strong');
-            main.textContent = (employee.employee_id || '') + ' — ' +
-                (employee.full_name || 'Name unavailable');
-            details.appendChild(main);
+            $table->id();
+            $table->string('employee_id', 100)->nullable()->unique('emp_employee_id_uq');
+            $table->date('date_of_birth')->nullable();
+            $table->string('employment_status', 30)->default('unknown');
+            $table->date('retirement_date')->nullable();
+            $table->boolean('is_verified')->default(false);
+            $table->integer('verified_by')->nullable();
+            $table->timestamp('verified_at')->nullable();
+            $table->timestamps();
+            $table->softDeletes();
 
-            var meta = document.createElement('div');
-            meta.className = 'muted';
-            meta.textContent = (employee.office_name || '') +
-                (employee.designation ? ' · ' + employee.designation : '');
-            details.appendChild(meta);
-            row.appendChild(details);
+            $table->index('employment_status', 'emp_status_idx');
 
-            var add = document.createElement('button');
-            add.type = 'button';
-            add.className = 'btn btn-small';
-            add.textContent = 'Add';
-
-            var existing = selectedEmployeeInput(employee.employee_master_id);
-            if (existing && existing.checked) {
-                add.textContent = 'Added';
-                add.disabled = true;
-            }
-
-            add.addEventListener('click', function () {
-                var input = selectedEmployeeInput(employee.employee_master_id);
-
-                if (!input) {
-                    input = document.createElement('input');
-                    input.type = 'checkbox';
-                    input.className = 'recipient-item employee-selected';
-                    input.name = 'recipients[]';
-                    input.value = 'employee:' + employee.employee_master_id;
-                    input.dataset.recipientName =
-                        (employee.employee_id || '') + ' - ' +
-                        (employee.full_name || '') + ' (' +
-                        (employee.office_name || '') + ')';
-                    employeeInputs.appendChild(input);
-                }
-
-                input.checked = true;
-                add.textContent = 'Added';
-                add.disabled = true;
-                refresh();
-            });
-
-            row.appendChild(add);
-            employeeResults.appendChild(row);
+            $table->foreign('verified_by', 'emp_verified_user_fk')
+                ->references('id')->on('users')
+                ->nullOnDelete();
         });
-    }
 
-    if (employeeSearch) {
-        employeeSearch.addEventListener('input', function () {
-            var term = employeeSearch.value.trim();
-            var currentSequence = ++searchSequence;
+        // 2. Multilingual employee details
+        Schema::create('employee_details', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
+            $table->charset = 'utf8mb4';
+            $table->collation = 'utf8mb4_unicode_ci';
 
-            employeeResults.textContent = '';
+            $table->id();
+            $table->foreignId('employee_master_id')
+                ->constrained('employees')->restrictOnDelete();
+            $table->foreignId('language_id')
+                ->constrained('language')->restrictOnDelete();
 
-            if (term.length < 2) {
-                employeeStatus.textContent =
-                    'Enter at least 2 letters or numbers to search.';
-                lastResults = [];
-                return;
-            }
+            $table->string('full_name', 255);
+            $table->text('address')->nullable();
+            $table->timestamps();
 
-            employeeStatus.textContent = 'Searching...';
-
-            fetch(employeeSearch.dataset.searchUrl + '?q=' +
-                encodeURIComponent(term), {
-                    method: 'GET',
-                    credentials: 'same-origin',
-                    headers: {
-                        'Accept': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest'
-                    }
-                })
-                .then(function (response) {
-                    if (!response.ok) {
-                        throw new Error('Search request failed (' +
-                            response.status + ')');
-                    }
-                    return response.json();
-                })
-                .then(function (data) {
-                    if (currentSequence !== searchSequence) return;
-
-                    var results = Array.isArray(data.results)
-                        ? data.results
-                        : [];
-
-                    employeeStatus.textContent = results.length
-                        ? results.length + ' result(s) found. Add the required employee.'
-                        : 'कुनै eligible Employee भेटिएन।';
-
-                    renderEmployeeResults(results);
-                })
-                .catch(function () {
-                    if (currentSequence !== searchSequence) return;
-                    employeeStatus.textContent =
-                        'Search गर्न समस्या भयो। पुनः प्रयास गर्नुहोस्।';
-                    employeeResults.textContent = '';
-                });
+            $table->unique(
+                ['employee_master_id', 'language_id'],
+                'emp_details_lang_uq'
+            );
+            $table->index('full_name', 'emp_details_name_idx');
         });
-    }
 
-    tabButtons.forEach(function (button) {
-        button.addEventListener('click', function () {
-            tabButtons.forEach(function (tab) {
-                tab.classList.toggle('active', tab === button);
-            });
+        // 3. Office assignments and posting history
+        Schema::create('employee_office_assignments', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
+            $table->charset = 'utf8mb4';
+            $table->collation = 'utf8mb4_unicode_ci';
 
-            panes.forEach(function (pane) {
-                pane.classList.toggle(
-                    'active',
-                    pane.dataset.pane === button.dataset.tab
+            $table->id();
+            $table->foreignId('employee_master_id')
+                ->constrained('employees')->restrictOnDelete();
+            $table->unsignedBigInteger('office_id');
+            $table->string('designation', 255);
+            $table->string('assignment_type', 20)->default('primary');
+            $table->boolean('is_primary')->default(true);
+            $table->date('valid_from');
+            $table->date('valid_to')->nullable();
+            $table->string('source_reference', 255)->nullable();
+            $table->unsignedBigInteger('source_transfer_request_id')->nullable()->unique('emp_assign_transfer_uq');
+            $table->text('remarks')->nullable();
+            $table->integer('created_by');
+            $table->integer('verified_by')->nullable();
+            $table->timestamps();
+
+            // One open-ended primary assignment per employee.
+            $table->unsignedBigInteger('active_primary_employee_id')
+                ->nullable()
+                ->storedAs(
+                    'CASE WHEN is_primary = 1 AND valid_to IS NULL THEN employee_master_id ELSE NULL END'
                 );
-            });
 
-            refresh();
-        });
-    });
+            $table->unique('active_primary_employee_id', 'emp_one_primary_uq');
+            $table->index(['office_id', 'valid_to'], 'emp_assign_office_idx');
+            $table->index(['employee_master_id', 'valid_from'], 'emp_assign_history_idx');
 
-    groups.forEach(function (group) {
-        group.addEventListener('change', function () {
-            recipientItems().forEach(function (item) {
-                if (!item.disabled &&
-                    item.dataset.group === group.dataset.group) {
-                    item.checked = group.checked;
-                }
-            });
-            refresh();
-        });
-    });
-
-    if (officeAll) {
-        officeAll.addEventListener('change', function () {
-            var pane = document.querySelector('[data-pane="office"]');
-            if (!pane) return;
-
-            pane.querySelectorAll('.recipient-item').forEach(function (item) {
-                if (!item.disabled) item.checked = officeAll.checked;
-            });
-            refresh();
-        });
-    }
-
-    if (officeSearch) {
-        officeSearch.addEventListener('input', filterOfficeRecipients);
-    }
-
-    document.addEventListener('change', function (event) {
-        if (event.target.classList &&
-            event.target.classList.contains('recipient-item')) {
-            refresh();
-        }
-    });
-
-    selectedList.addEventListener('click', function (event) {
-        var button = event.target.closest('[data-remove-recipient]');
-        if (!button) return;
-
-        var value = button.dataset.removeRecipient;
-        recipientItems().forEach(function (item) {
-            if (item.value === value) item.checked = false;
+            $table->foreign('office_id', 'emp_assign_office_fk')
+                ->references('id')->on('office')->restrictOnDelete();
+            $table->foreign('created_by', 'emp_assign_creator_fk')
+                ->references('id')->on('users')->restrictOnDelete();
+            $table->foreign('verified_by', 'emp_assign_verifier_fk')
+                ->references('id')->on('users')->nullOnDelete();
         });
 
-        refresh();
-        renderEmployeeResults(lastResults);
-    });
+        // 4. Existing login account links
+        Schema::create('employee_user_accounts', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
+            $table->charset = 'utf8mb4';
+            $table->collation = 'utf8mb4_unicode_ci';
 
-    document.getElementById('clear-recipients').addEventListener('click', function () {
-        recipientItems().forEach(function (item) {
-            item.checked = false;
-        });
-        refresh();
-        renderEmployeeResults(lastResults);
-    });
+            $table->id();
+            $table->foreignId('employee_master_id')
+                ->constrained('employees')->restrictOnDelete();
+            $table->integer('user_id');
+            $table->boolean('is_primary')->default(false);
+            $table->timestamp('linked_at')->useCurrent();
+            $table->integer('linked_by');
+            $table->timestamp('unlinked_at')->nullable();
+            $table->integer('unlinked_by')->nullable();
 
-    refresh();
-})();
-</script>
-<script>
-(function () {
-    var buttons = document.querySelectorAll('.office-updates-tab');
-    var panes = document.querySelectorAll('.office-updates-pane');
+            // Active user link must be unique.
+            $table->integer('active_user_id')
+                ->nullable()
+                ->storedAs('CASE WHEN unlinked_at IS NULL THEN user_id ELSE NULL END');
 
-    buttons.forEach(function (button) {
-        button.addEventListener('click', function () {
-            buttons.forEach(function (item) {
-                item.classList.toggle('active', item === button);
-            });
-            panes.forEach(function (pane) {
-                pane.classList.toggle(
-                    'active',
-                    pane.dataset.officePane === button.dataset.officeTab
+            // One active primary login per employee.
+            $table->unsignedBigInteger('active_primary_employee_id')
+                ->nullable()
+                ->storedAs(
+                    'CASE WHEN unlinked_at IS NULL AND is_primary = 1 THEN employee_master_id ELSE NULL END'
                 );
-            });
+
+            $table->unique('active_user_id', 'emp_account_user_uq');
+            $table->unique('active_primary_employee_id', 'emp_account_primary_uq');
+            $table->index('employee_master_id', 'emp_account_employee_idx');
+
+            $table->foreign('user_id', 'emp_account_user_fk')
+                ->references('id')->on('users')->restrictOnDelete();
+            $table->foreign('linked_by', 'emp_account_linker_fk')
+                ->references('id')->on('users')->restrictOnDelete();
+            $table->foreign('unlinked_by', 'emp_account_unlinker_fk')
+                ->references('id')->on('users')->nullOnDelete();
         });
-    });
-})();
-</script>
-@endsection
+
+        // 5. Employee contact information
+        Schema::create('employee_contacts', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
+            $table->charset = 'utf8mb4';
+            $table->collation = 'utf8mb4_unicode_ci';
+
+            $table->id();
+            $table->foreignId('employee_master_id')
+                ->constrained('employees')->restrictOnDelete();
+            $table->string('contact_type', 30);
+            $table->string('contact_value', 255);
+            $table->boolean('is_primary')->default(false);
+            $table->boolean('is_verified')->default(false);
+            $table->timestamp('verified_at')->nullable();
+            $table->integer('verified_by')->nullable();
+            $table->boolean('is_public')->default(false);
+            $table->date('valid_from')->nullable();
+            $table->date('valid_to')->nullable();
+            $table->timestamps();
+
+            $table->index(
+                ['employee_master_id', 'contact_type'],
+                'emp_contact_type_idx'
+            );
+            $table->index('contact_value', 'emp_contact_value_idx');
+
+            $table->foreign('verified_by', 'emp_contact_verifier_fk')
+                ->references('id')->on('users')->nullOnDelete();
+        });
+
+        // 6. Office-specific responsibilities
+        Schema::create('employee_contact_responsibilities', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
+            $table->charset = 'utf8mb4';
+            $table->collation = 'utf8mb4_unicode_ci';
+
+            $table->id();
+            $table->foreignId('employee_master_id')
+                ->constrained('employees')->restrictOnDelete();
+            $table->unsignedBigInteger('office_id');
+            $table->string('responsibility_type', 50);
+            $table->string('responsibility_title', 255);
+            $table->date('valid_from')->nullable();
+            $table->date('valid_to')->nullable();
+            $table->boolean('is_public')->default(true);
+            $table->integer('verified_by')->nullable();
+            $table->timestamps();
+
+            $table->index(
+                ['office_id', 'responsibility_type'],
+                'emp_resp_office_type_idx'
+            );
+            $table->foreign('office_id', 'emp_resp_office_fk')
+                ->references('id')->on('office')->restrictOnDelete();
+            $table->foreign('verified_by', 'emp_resp_verifier_fk')
+                ->references('id')->on('users')->nullOnDelete();
+        });
+
+        // 7. Employee profile/contact change requests
+        Schema::create('employee_change_requests', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
+            $table->charset = 'utf8mb4';
+            $table->collation = 'utf8mb4_unicode_ci';
+
+            $table->id();
+            $table->foreignId('employee_master_id')
+                ->constrained('employees')->restrictOnDelete();
+            $table->string('request_type', 50);
+            $table->json('request_data');
+            $table->string('status', 20)->default('pending');
+            $table->integer('requested_by');
+            $table->integer('reviewed_by')->nullable();
+            $table->timestamp('reviewed_at')->nullable();
+            $table->text('remarks')->nullable();
+            $table->timestamps();
+
+            $table->index(
+                ['employee_master_id', 'status'],
+                'emp_change_status_idx'
+            );
+            $table->index('requested_by', 'emp_change_requester_idx');
+
+            $table->foreign('requested_by', 'emp_change_requester_fk')
+                ->references('id')->on('users')->restrictOnDelete();
+            $table->foreign('reviewed_by', 'emp_change_reviewer_fk')
+                ->references('id')->on('users')->nullOnDelete();
+        });
+
+        // 8. Transfer requests
+        Schema::create('employee_transfer_requests', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
+            $table->charset = 'utf8mb4';
+            $table->collation = 'utf8mb4_unicode_ci';
+
+            $table->id();
+            $table->foreignId('employee_master_id')
+                ->constrained('employees')->restrictOnDelete();
+            $table->unsignedBigInteger('from_assignment_id');
+            $table->unsignedBigInteger('from_office_id');
+            $table->unsignedBigInteger('to_office_id');
+            $table->string('proposed_designation', 255)->nullable();
+            $table->date('effective_date');
+            $table->text('transfer_reason');
+            $table->string('decision_reference', 255)->nullable();
+            $table->string('attachment_path', 500)->nullable();
+            $table->string('status', 40)->default('draft');
+            $table->integer('requested_by');
+            $table->integer('approved_by')->nullable();
+            $table->timestamp('approved_at')->nullable();
+            $table->timestamp('executed_at')->nullable();
+            $table->timestamps();
+
+            $table->index(
+                ['employee_master_id', 'status'],
+                'emp_transfer_status_idx'
+            );
+            $table->index(['from_office_id', 'status'], 'emp_transfer_from_idx');
+            $table->index(['to_office_id', 'status'], 'emp_transfer_to_idx');
+            $table->index('effective_date', 'emp_transfer_effective_idx');
+
+            $table->foreign('from_assignment_id', 'emp_transfer_assignment_fk')
+                ->references('id')->on('employee_office_assignments')
+                ->restrictOnDelete();
+            $table->foreign('from_office_id', 'emp_transfer_from_office_fk')
+                ->references('id')->on('office')->restrictOnDelete();
+            $table->foreign('to_office_id', 'emp_transfer_to_office_fk')
+                ->references('id')->on('office')->restrictOnDelete();
+            $table->foreign('requested_by', 'emp_transfer_requester_fk')
+                ->references('id')->on('users')->restrictOnDelete();
+            $table->foreign('approved_by', 'emp_transfer_approver_fk')
+                ->references('id')->on('users')->nullOnDelete();
+        });
+
+        // Link an assignment to at most one transfer request.
+        Schema::table('employee_office_assignments', function (Blueprint $table) {
+            $table->foreign(
+                'source_transfer_request_id',
+                'emp_assign_transfer_fk'
+            )->references('id')->on('employee_transfer_requests')
+                ->restrictOnDelete();
+        });
+
+        // 9. Transfer review history
+        Schema::create('employee_transfer_review_steps', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
+            $table->charset = 'utf8mb4';
+            $table->collation = 'utf8mb4_unicode_ci';
+
+            $table->id();
+            $table->foreignId('transfer_request_id')
+                ->constrained('employee_transfer_requests')->restrictOnDelete();
+            $table->string('review_stage', 30);
+            $table->unsignedSmallInteger('review_round')->default(1);
+            $table->unsignedBigInteger('office_id')->nullable();
+            $table->integer('reviewer_user_id')->nullable();
+            $table->string('status', 20)->default('pending');
+            $table->text('remarks')->nullable();
+            $table->timestamp('reviewed_at')->nullable();
+            $table->unsignedSmallInteger('step_order');
+
+            $table->unique(
+                ['transfer_request_id', 'review_stage', 'review_round'],
+                'emp_transfer_review_round_uq'
+            );
+            $table->index(
+                ['reviewer_user_id', 'status'],
+                'emp_transfer_reviewer_idx'
+            );
+
+            $table->foreign('office_id', 'emp_review_office_fk')
+                ->references('id')->on('office')->restrictOnDelete();
+            $table->foreign('reviewer_user_id', 'emp_review_user_fk')
+                ->references('id')->on('users')->nullOnDelete();
+        });
+
+        // 10. Append-only employee audit history
+        Schema::create('employee_audit_logs', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
+            $table->charset = 'utf8mb4';
+            $table->collation = 'utf8mb4_unicode_ci';
+
+            $table->id();
+            $table->foreignId('employee_master_id')
+                ->constrained('employees')->restrictOnDelete();
+            $table->integer('user_id')->nullable();
+            $table->string('action', 50);
+            $table->string('table_name', 100);
+            $table->unsignedBigInteger('record_id')->nullable();
+            $table->json('old_values')->nullable();
+            $table->json('new_values')->nullable();
+            $table->text('change_reason')->nullable();
+            $table->string('ip_address', 45)->nullable();
+            $table->string('user_agent', 500)->nullable();
+            $table->timestamp('created_at')->useCurrent();
+
+            $table->index(
+                ['employee_master_id', 'created_at'],
+                'emp_audit_history_idx'
+            );
+            $table->index(['user_id', 'created_at'], 'emp_audit_user_idx');
+            $table->index(['table_name', 'record_id'], 'emp_audit_record_idx');
+
+            $table->foreign('user_id', 'emp_audit_user_fk')
+                ->references('id')->on('users')->nullOnDelete();
+        });
+    }
+
+    public function down(): void
+    {
+        // Intentionally non-destructive:
+        // Employee Master tables may predate this migration record.
+        return;
+
+        Schema::dropIfExists('employee_audit_logs');
+        Schema::dropIfExists('employee_transfer_review_steps');
+
+        Schema::table('employee_office_assignments', function (Blueprint $table) {
+            $table->dropForeign('emp_assign_transfer_fk');
+        });
+
+        Schema::dropIfExists('employee_transfer_requests');
+        Schema::dropIfExists('employee_change_requests');
+        Schema::dropIfExists('employee_contact_responsibilities');
+        Schema::dropIfExists('employee_contacts');
+        Schema::dropIfExists('employee_user_accounts');
+        Schema::dropIfExists('employee_office_assignments');
+        Schema::dropIfExists('employee_details');
+        Schema::dropIfExists('employees');
+    }
+};
+===== HOME OFFICER DISPLAY DATA SOURCES =====
+app/Models/Home.php.before-lists-fix:234:    public static function getHomePageSpokeperson($showIn, $officeId, $langId)
+app/Models/Home.php:243:    public static function getHomePageSpokeperson($showIn, $officeId, $langId)
+app/Http/Controllers/HomeController.php:92:                $homespokeperson  = Home::getHomePageSpokeperson($officeId, $officeId, $sessionLangId);
+app/Http/Controllers/HomeController.php:93:                $homeDirectorGeneral  = Home::getHomePageDirectorGeneral($officeId, $officeId, $sessionLangId);
+app/Http/Controllers/HomeController.php:94:                // dd($homespokeperson);
+app/Http/Controllers/HomeController.php:95:                $homeInformationOfficer  = Home::getHomePageInformationOfficer(4, $officeId, $sessionLangId);
+app/Http/Controllers/HomeController.php:96:                $homeGrievanceOfficer = $subdomain == 'home'
+app/Http/Controllers/HomeController.php:101:                // dd($homeInformationOfficer);
+app/Http/Controllers/HomeController.php:125:                            'homespokeperson' => $homespokeperson,
+app/Http/Controllers/HomeController.php:126:                            'homeInformationOfficer' => $homeInformationOfficer,
+app/Http/Controllers/HomeController.php:127:                            'homeDirectorGeneral' => $homeDirectorGeneral,
+app/Http/Controllers/HomeController.php:128:                            'homeGrievanceOfficer' => $homeGrievanceOfficer,
+app/Http/Controllers/HomeController.php.backup-public-home-20261126:92:                $homespokeperson  = Home::getHomePageSpokeperson($officeId, $officeId, $sessionLangId);
+app/Http/Controllers/HomeController.php.backup-public-home-20261126:93:                $homeDirectorGeneral  = Home::getHomePageDirectorGeneral($officeId, $officeId, $sessionLangId);
+app/Http/Controllers/HomeController.php.backup-public-home-20261126:94:                // dd($homespokeperson);
+app/Http/Controllers/HomeController.php.backup-public-home-20261126:95:                $homeInformationOfficer  = Home::getHomePageInformationOfficer(4, $officeId, $sessionLangId);
+app/Http/Controllers/HomeController.php.backup-public-home-20261126:96:                $homeGrievanceOfficer = $subdomain == 'home'
+app/Http/Controllers/HomeController.php.backup-public-home-20261126:101:                // dd($homeInformationOfficer);
+app/Http/Controllers/HomeController.php.backup-public-home-20261126:125:                            'homespokeperson' => $homespokeperson,
+app/Http/Controllers/HomeController.php.backup-public-home-20261126:126:                            'homeInformationOfficer' => $homeInformationOfficer,
+app/Http/Controllers/HomeController.php.backup-public-home-20261126:127:                            'homeDirectorGeneral' => $homeDirectorGeneral,
+app/Http/Controllers/HomeController.php.backup-public-home-20261126:128:                            'homeGrievanceOfficer' => $homeGrievanceOfficer,
+app/Http/Controllers/HomeController.php.backup-home-template-20261126:92:                $homespokeperson  = Home::getHomePageSpokeperson($officeId, $officeId, $sessionLangId);
+app/Http/Controllers/HomeController.php.backup-home-template-20261126:93:                $homeDirectorGeneral  = Home::getHomePageDirectorGeneral($officeId, $officeId, $sessionLangId);
+app/Http/Controllers/HomeController.php.backup-home-template-20261126:94:                // dd($homespokeperson);
+app/Http/Controllers/HomeController.php.backup-home-template-20261126:95:                $homeInformationOfficer  = Home::getHomePageInformationOfficer(4, $officeId, $sessionLangId);
+app/Http/Controllers/HomeController.php.backup-home-template-20261126:96:                $homeGrievanceOfficer = $subdomain == 'home'
+app/Http/Controllers/HomeController.php.backup-home-template-20261126:101:                // dd($homeInformationOfficer);
+app/Http/Controllers/HomeController.php.backup-home-template-20261126:125:                            'homespokeperson' => $homespokeperson,
+app/Http/Controllers/HomeController.php.backup-home-template-20261126:126:                            'homeInformationOfficer' => $homeInformationOfficer,
+app/Http/Controllers/HomeController.php.backup-home-template-20261126:127:                            'homeDirectorGeneral' => $homeDirectorGeneral,
+app/Http/Controllers/HomeController.php.backup-home-template-20261126:128:                            'homeGrievanceOfficer' => $homeGrievanceOfficer,
+app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:91:                $homespokeperson  = Home::getHomePageSpokeperson($officeId, $officeId, $sessionLangId);
+app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:92:                $homeDirectorGeneral  = Home::getHomePageDirectorGeneral($officeId, $officeId, $sessionLangId);
+app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:93:                // dd($homespokeperson);
+app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:94:                $homeInformationOfficer  = Home::getHomePageInformationOfficer(4, $officeId, $sessionLangId);
+app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:95:                $homeGrievanceOfficer = $subdomain == 'home'
+app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:100:                // dd($homeInformationOfficer);
+app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:123:                            'homespokeperson' => $homespokeperson,
+app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:124:                            'homeInformationOfficer' => $homeInformationOfficer,
+app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:125:                            'homeDirectorGeneral' => $homeDirectorGeneral,
+app/Http/Controllers/HomeController.php.backup-friendly-errors-20261121:126:                            'homeGrievanceOfficer' => $homeGrievanceOfficer,
+app/Http/Controllers/Admin/HomeController.php:626:    public function getAddHomeGrievanceOfficer()
+app/Http/Controllers/Admin/HomeController.php.pre-data34-fix-20261117-065905:493:    public function getAddHomeGrievanceOfficer()
+resources/views/home/home.blade.php.backup-ssrn-20261117-091941:404:                            <h3 class="hentry__title">{{ $homespokeperson->home_heading }} </h3>
+resources/views/home/home.blade.php.backup-ssrn-20261117-091941:406:                            {!! $homespokeperson->home_description !!}
+resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:33:    if (!empty($homeDirectorGeneral)) {
+resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:34:        $headOfficeOfficers[] = $homeDirectorGeneral;
+resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:36:        if (!empty($homespokeperson)) {
+resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:37:            $headOfficeOfficers[] = $homespokeperson;
+resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:40:        if (!empty($homeInformationOfficer)) {
+resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:41:            $headOfficeOfficers[] = $homeInformationOfficer;
+resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:45:    if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer) && empty($isHomepageContactPanel)) {
+resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:46:        $headOfficeOfficers[] = $homeGrievanceOfficer;
+resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:60:            $isGrievanceOfficer = !empty($isHomepageContactPanel) && $officer === ($homeGrievanceOfficer ?? null);
+resources/views/home/contact_officers.blade.php.backup-remove-empty-header-20261203-203424:63:            $officerEmail = $officer === ($homeGrievanceOfficer ?? null)
+resources/views/home/contact_officers.blade.php.backup-20261128-213522:33:    if (!empty($homeDirectorGeneral)) {
+resources/views/home/contact_officers.blade.php.backup-20261128-213522:34:        $headOfficeOfficers[] = $homeDirectorGeneral;
+resources/views/home/contact_officers.blade.php.backup-20261128-213522:36:        if (!empty($homespokeperson)) {
+resources/views/home/contact_officers.blade.php.backup-20261128-213522:37:            $headOfficeOfficers[] = $homespokeperson;
+resources/views/home/contact_officers.blade.php.backup-20261128-213522:40:        if (!empty($homeInformationOfficer)) {
+resources/views/home/contact_officers.blade.php.backup-20261128-213522:41:            $headOfficeOfficers[] = $homeInformationOfficer;
+resources/views/home/contact_officers.blade.php.backup-20261128-213522:45:    if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer)) {
+resources/views/home/contact_officers.blade.php.backup-20261128-213522:46:        $headOfficeOfficers[] = $homeGrievanceOfficer;
+resources/views/home/contact_officers.blade.php.backup-20261128-213522:60:            $isGrievanceOfficer = !empty($isHomepageContactPanel) && $officer === ($homeGrievanceOfficer ?? null);
+resources/views/home/contact_officers.blade.php.backup-20261128-213522:63:            $officerEmail = $officer === ($homeGrievanceOfficer ?? null)
+resources/views/home/contact_officers.blade.php.backup-20261128-210920:33:    if (!empty($homeDirectorGeneral)) {
+resources/views/home/contact_officers.blade.php.backup-20261128-210920:34:        $headOfficeOfficers[] = $homeDirectorGeneral;
+resources/views/home/contact_officers.blade.php.backup-20261128-210920:36:        if (!empty($homespokeperson)) {
+resources/views/home/contact_officers.blade.php.backup-20261128-210920:37:            $headOfficeOfficers[] = $homespokeperson;
+resources/views/home/contact_officers.blade.php.backup-20261128-210920:40:        if (!empty($homeInformationOfficer)) {
+resources/views/home/contact_officers.blade.php.backup-20261128-210920:41:            $headOfficeOfficers[] = $homeInformationOfficer;
+resources/views/home/contact_officers.blade.php.backup-20261128-210920:45:    if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer)) {
+resources/views/home/contact_officers.blade.php.backup-20261128-210920:46:        $headOfficeOfficers[] = $homeGrievanceOfficer;
+resources/views/home/contact_officers.blade.php.backup-20261128-210920:60:            $isGrievanceOfficer = !empty($isHomepageContactPanel) && $officer === ($homeGrievanceOfficer ?? null);
+resources/views/home/contact_officers.blade.php.backup-20261128-210920:63:            $officerEmail = $officer === ($homeGrievanceOfficer ?? null)
+resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:33:    if (!empty($homeDirectorGeneral)) {
+resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:34:        $headOfficeOfficers[] = $homeDirectorGeneral;
+resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:36:        if (!empty($homespokeperson)) {
+resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:37:            $headOfficeOfficers[] = $homespokeperson;
+resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:40:        if (!empty($homeInformationOfficer)) {
+resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:41:            $headOfficeOfficers[] = $homeInformationOfficer;
+resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:45:    if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer)) {
+resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:46:        $headOfficeOfficers[] = $homeGrievanceOfficer;
+resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:60:            $isGrievanceOfficer = !empty($isHomepageContactPanel) && $officer === ($homeGrievanceOfficer ?? null);
+resources/views/home/contact_officers.blade.php.backup-grms-20261128-203635:63:            $officerEmail = $officer === ($homeGrievanceOfficer ?? null)
+resources/views/home/other_office_officers.blade.php.backup-officer-display-20261128-195707:5:$homespokeperson = \App\Models\Home::getHomeDataFrontend('dor-spoke-person', $officeId, $languageId);
+resources/views/home/other_office_officers.blade.php.backup-officer-display-20261128-195707:7:$homeInformationOfficer = \App\Models\Home::getHomeDataFrontend('information-officer', $officeId, $languageId);
+resources/views/home/other_office_officers.blade.php.backup-officer-display-20261128-195707:8:$homeGrievanceOfficer = \App\Models\Home::getHomeDataFrontend('grievance-hearing-officer', $officeId, $languageId);
+resources/views/home/other_office_officers.blade.php.backup-officer-display-20261128-195707:12:    $homespokeperson,
+resources/views/home/other_office_officers.blade.php.backup-officer-display-20261128-195707:13:    $homegeneralinfo ?: $homeInformationOfficer,
+resources/views/home/other_office_officers.blade.php.backup-officer-display-20261128-195707:14:    $homeGrievanceOfficer,
+resources/views/home/contact_officers.blade.php:33:    if (!empty($homeDirectorGeneral)) {
+resources/views/home/contact_officers.blade.php:34:        $headOfficeOfficers[] = $homeDirectorGeneral;
+resources/views/home/contact_officers.blade.php:36:        if (!empty($homespokeperson)) {
+resources/views/home/contact_officers.blade.php:37:            $headOfficeOfficers[] = $homespokeperson;
+resources/views/home/contact_officers.blade.php:40:        if (!empty($homeInformationOfficer)) {
+resources/views/home/contact_officers.blade.php:41:            $headOfficeOfficers[] = $homeInformationOfficer;
+resources/views/home/contact_officers.blade.php:45:    if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer) && empty($isHomepageContactPanel)) {
+resources/views/home/contact_officers.blade.php:46:        $headOfficeOfficers[] = $homeGrievanceOfficer;
+resources/views/home/contact_officers.blade.php:59:            $isGrievanceOfficer = !empty($isHomepageContactPanel) && $officer === ($homeGrievanceOfficer ?? null);
+resources/views/home/contact_officers.blade.php:62:            $officerEmail = $officer === ($homeGrievanceOfficer ?? null)
+resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:33:    if (!empty($homeDirectorGeneral)) {
+resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:34:        $headOfficeOfficers[] = $homeDirectorGeneral;
+resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:36:        if (!empty($homespokeperson)) {
+resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:37:            $headOfficeOfficers[] = $homespokeperson;
+resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:40:        if (!empty($homeInformationOfficer)) {
+resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:41:            $headOfficeOfficers[] = $homeInformationOfficer;
+resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:45:    if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer)) {
+resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:46:        $headOfficeOfficers[] = $homeGrievanceOfficer;
+resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:60:            $isGrievanceOfficer = !empty($isHomepageContactPanel) && $officer === ($homeGrievanceOfficer ?? null);
+resources/views/home/contact_officers.blade.php.backup-fix500-20261128-205711:63:            $officerEmail = $officer === ($homeGrievanceOfficer ?? null)
+resources/views/home/other_office_officers.blade.php:5:$homespokeperson = \App\Models\Home::getHomeDataFrontend('dor-spoke-person', $officeId, $languageId);
+resources/views/home/other_office_officers.blade.php:7:$homeInformationOfficer = \App\Models\Home::getHomeDataFrontend('information-officer', $officeId, $languageId);
+resources/views/home/other_office_officers.blade.php:8:$homeGrievanceOfficer = \App\Models\Home::getHomeDataFrontend('grievance-hearing-officer', $officeId, $languageId);
+resources/views/home/other_office_officers.blade.php:12:    $homespokeperson,
+resources/views/home/other_office_officers.blade.php:13:    $homegeneralinfo ?: $homeInformationOfficer,
+resources/views/home/other_office_officers.blade.php:14:    $homeGrievanceOfficer,
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:15:    @if ($homeDirectorGeneral)
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:18:                <a href="{{ '/home/home/' . $homeDirectorGeneral->home_url }}">
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:19:                    <img src="{{ asset('uploads/pages/' . $homeDirectorGeneral->home_attachment) }}" alt="" />
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:23:                <a href="{{ '/home/home/' . $homeDirectorGeneral->home_url }}">
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:24:                    <h5>{{ $languageId == 1 ? $homeDirectorGeneral->data_1 : $homeDirectorGeneral->data_2 }}</h5>
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:25:                    <p class="fw-bold">{!! $homeDirectorGeneral->home_heading !!}</p>
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:26:                    @if ($homeDirectorGeneral->data_3)
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:27:                        <p><i class="fa fa-phone-alt me-2"></i> {{ strtr((string) $homeDirectorGeneral->data_3, $englishDigits) }}</p>
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:29:                    @if ($homeDirectorGeneral->data_4)
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:30:                        <p><i class="far fa-envelope me-2"></i> {{ $homeDirectorGeneral->data_4 }}</p>
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:35:        @if ($homespokeperson)
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:38:                    <a href="{{ '/home/home/' . $homespokeperson->home_url }}">
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:39:                        <img src="{{ asset('uploads/pages/' . $homespokeperson->home_attachment) }}" alt="" />
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:43:                    <a href="{{ '/home/home/' . $homespokeperson->home_url }}">
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:44:                        <h5>{{ $languageId == 1 ? $homespokeperson->data_1 : $homespokeperson->data_2 }}</h5>
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:45:                        <p class="fw-bold">{!! $homespokeperson->home_heading !!}</p>
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:46:                        @if ($homespokeperson->data_3)
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:47:                            <p><i class="fa fa-phone-alt me-2"></i> {{ strtr((string) $homespokeperson->data_3, $englishDigits) }}</p>
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:49:                        @if ($homespokeperson->data_4)
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:50:                            <p><i class="far fa-envelope me-2"></i> {{ $homespokeperson->data_4 }}</p>
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:56:        @if ($homeInformationOfficer)
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:59:                    <a href="{{ '/home/home/' . $homeInformationOfficer->home_url }}">
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:60:                        <img src="{{ asset('uploads/pages/' . $homeInformationOfficer->home_attachment) }}" alt="" />
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:64:                    <a href="{{ '/home/home/' . $homeInformationOfficer->home_url }}">
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:65:                        <h5>{{ $languageId == 1 ? $homeInformationOfficer->data_1 : $homeInformationOfficer->data_2 }}
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:67:                        <p class="fw-bold">{!! $homeInformationOfficer->home_heading !!}</p>
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:68:                        @if ($homeInformationOfficer->data_3)
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:69:                            <p><i class="fa fa-phone-alt me-2"></i> {{ strtr((string) $homeInformationOfficer->data_3, $englishDigits) }}
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:72:                        @if ($homeInformationOfficer->data_4)
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:73:                            <p><i class="far fa-envelope me-2"></i> {{ $homeInformationOfficer->data_4 }}
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:82:    @if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer))
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:85:                ? $homeGrievanceOfficer->data_1
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:86:                : $homeGrievanceOfficer->data_2;
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:91:                <a href="{{ '/home/home/' . $homeGrievanceOfficer->home_url }}">
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:92:                    <img src="{{ asset('uploads/pages/' . $homeGrievanceOfficer->home_attachment) }}"
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:93:                        alt="{{ $homeGrievanceOfficer->home_heading }}" />
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:97:                <a href="{{ '/home/home/' . $homeGrievanceOfficer->home_url }}">
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:98:                    <h5>{{ $grievanceName ?: $homeGrievanceOfficer->home_heading }}</h5>
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:101:                    <p class="fw-bold">{{ $homeGrievanceOfficer->home_heading }}</p>
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:103:                @if ($homeGrievanceOfficer->data_3)
+resources/views/home/contact_officers.blade.php.before-head-office-spacing-20261117:105:                        <a href="tel:{{ strtr((string) $homeGrievanceOfficer->data_3, $englishDigits) }}">{{ strtr((string) $homeGrievanceOfficer->data_3, $englishDigits) }}</a>
+resources/views/home/other_office_officers.blade.php.before-profile-link-fix-20261117-205734:5:$homespokeperson = \App\Models\Home::getHomeDataFrontend('dor-spoke-person', $officeId, $languageId);
+resources/views/home/other_office_officers.blade.php.before-profile-link-fix-20261117-205734:7:$homeInformationOfficer = \App\Models\Home::getHomeDataFrontend('information-officer', $officeId, $languageId);
+resources/views/home/other_office_officers.blade.php.before-profile-link-fix-20261117-205734:8:$homeGrievanceOfficer = \App\Models\Home::getHomeDataFrontend('grievance-hearing-officer', $officeId, $languageId);
+resources/views/home/other_office_officers.blade.php.before-profile-link-fix-20261117-205734:12:    $homespokeperson,
+resources/views/home/other_office_officers.blade.php.before-profile-link-fix-20261117-205734:13:    $homegeneralinfo ?: $homeInformationOfficer,
+resources/views/home/other_office_officers.blade.php.before-profile-link-fix-20261117-205734:14:    $homeGrievanceOfficer,
+resources/views/home/other_office_officers.blade.php.backup-officer-name:5:$homespokeperson = \App\Models\Home::getHomeDataFrontend('dor-spoke-person', $officeId, $languageId);
+resources/views/home/other_office_officers.blade.php.backup-officer-name:7:$homeInformationOfficer = \App\Models\Home::getHomeDataFrontend('information-officer', $officeId, $languageId);
+resources/views/home/other_office_officers.blade.php.backup-officer-name:8:$homeGrievanceOfficer = \App\Models\Home::getHomeDataFrontend('grievance-hearing-officer', $officeId, $languageId);
+resources/views/home/other_office_officers.blade.php.backup-officer-name:12:    $homespokeperson,
+resources/views/home/other_office_officers.blade.php.backup-officer-name:13:    $homegeneralinfo ?: $homeInformationOfficer,
+resources/views/home/other_office_officers.blade.php.backup-officer-name:14:    $homeGrievanceOfficer,
+resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:33:    if (!empty($homeDirectorGeneral)) {
+resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:34:        $headOfficeOfficers[] = $homeDirectorGeneral;
+resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:36:        if (!empty($homespokeperson)) {
+resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:37:            $headOfficeOfficers[] = $homespokeperson;
+resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:40:        if (!empty($homeInformationOfficer)) {
+resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:41:            $headOfficeOfficers[] = $homeInformationOfficer;
+resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:45:    if (isset($is_home) && $is_home && !empty($homeGrievanceOfficer)) {
+resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:46:        $headOfficeOfficers[] = $homeGrievanceOfficer;
+resources/views/home/contact_officers.blade.php.backup-remove-contact-icons-20261128-201340:60:            $isGrievanceOfficer = !empty($isHomepageContactPanel) && $officer === ($homeGrievanceOfficer ?? null);
+===== SIDEBAR ROLE SECTIONS =====
+@php
+use App\Models\UserAccessControlModel;
+$user = Auth::user();
+$roleId = (int) ($user->user_type_id ?? 0);
+$is_restricted_admin = ($roleId === 13);
+$is_directory_admin = $user
+    && (string) $user->is_active === '1'
+    && $user->deleted_at === null
+    && (
+        $roleId === 18
+        || (
+            $roleId === 13
+            && \Illuminate\Support\Facades\DB::table('contact_directory_admins')
+                ->where('user_id', $user->id)
+                ->where('is_active', 1)
+                ->exists()
+        )
+    );
+
+$can_manage_employee_master = $user
+    && (string) $user->is_active === '1'
+    && $user->deleted_at === null
+    && (
+        in_array($roleId, [2, 12, 18], true)
+    );
+
+@endphp
+<div id="sidebar" class="nav-collapse collapse">
+
+    @if ($is_directory_admin)
+        <div class="sidebar-toggler hidden-phone"></div>
+        @if ($roleId === 18)
+        <ul class="sidebar-menu">
+            <li class="{{ request()->routeIs('admin.contact-directory.dashboard') ? 'active' : '' }}">
+                <a href="{{ route('admin.contact-directory.dashboard') }}">
+                    <span class="icon-box"><i class="icon-dashboard"></i></span> Dashboard
+                </a>
+            </li>
+            <li class="{{ request()->routeIs('admin.master-advisory.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.master-advisory.index') }}">
+                    <span class="icon-box"><i class="icon-envelope"></i></span>
+                    Master Advisory
+                </a>
+            </li>
+            @if ($can_manage_employee_master)
+                <li id="staffsmgmt" class="has-sub {{ request()->routeIs('admin.staffs', 'admin.contact-directory.employees.*', 'admin.contact-directory.pending-requests.*', 'admin.contact-directory.employment-status.*', 'admin.contact-directory.transfers.*', 'admin.contact-directory.account-access-requests.*') ? 'active' : '' }}">
+                    <a href="javascript:;">
+                        <span class="icon-box"><i class="icon-user"></i></span>
+                        Employee
+                        <span class="arrow"></span>
+                    </a>
+                    <ul class="sub">
+                        <li class="{{ request()->routeIs('admin.staffs') ? 'active' : '' }}">
+                            <a href="{{ route('admin.staffs') }}">Employee List</a>
+                        </li>
+                        <li class="{{ request()->routeIs('admin.contact-directory.employees.create') ? 'active' : '' }}">
+                            <a href="{{ route('admin.contact-directory.employees.create') }}">Add Employee</a>
+                        </li>
+                        <li class="{{ request()->routeIs('admin.contact-directory.transfers.*') ? 'active' : '' }}">
+                            <a href="{{ route('admin.contact-directory.transfers.index') }}">Transfer Employee</a>
+                        </li>
+                        <li class="{{ request()->routeIs('admin.contact-directory.pending-requests.*', 'admin.contact-directory.employment-status.*', 'admin.contact-directory.account-access-requests.*') ? 'active' : '' }}">
+                            <a href="{{ route('admin.contact-directory.pending-requests.index') }}">Pending Requests</a>
+                        </li>
+                    </ul>
+                </li>
+            @endif
+            <li class="{{ request()->routeIs('admin.contact-directory.registration-structure.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.contact-directory.registration-structure.index') }}">
+                    <span class="icon-box"><i class="icon-sitemap"></i></span> Branch/Unit
+                </a>
+            </li>
+            <li id="dor-calendar-holidays" class="{{ request()->routeIs('admin.dor-calendar.holidays.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.dor-calendar.holidays.index') }}">
+                    <span class="icon-box"><i class="icon-calendar"></i></span>
+                    Holiday Setup
+                </a>
+            </li>
+        </ul>
+        @else
+        <ul class="sidebar-menu">
+            <li class="{{ request()->routeIs('admin.contact-directory.dashboard') ? 'active' : '' }}">
+                <a href="{{ route('admin.contact-directory.dashboard') }}">
+                    <span class="icon-box"><i class="icon-dashboard"></i></span> Dashboard
+                </a>
+            </li>
+            <li class="{{ request()->routeIs('admin.contact-directory.index') ? 'active' : '' }}">
+                <a href="{{ route('admin.contact-directory.index') }}">
+                    <span class="icon-box"><i class="icon-book"></i></span> Contact Directory
+                </a>
+            </li>
+            @if ($can_manage_employee_master && $roleId === 18)
+                <li class="has-sub {{ request()->routeIs('admin.contact-directory.employees.*') ? 'active' : '' }}">
+                    <a href="javascript:;">
+                        <span class="icon-box"><i class="icon-user"></i></span>
+                        Employee Master
+                        <span class="arrow"></span>
+                    </a>
+                    <ul class="sub">
+                        <li class="{{ request()->routeIs('admin.contact-directory.employees.index') ? 'active' : '' }}">
+                            <a href="{{ route('admin.contact-directory.employees.index') }}">
+                                Employee List
+                            </a>
+                        </li>
+                        <li class="{{ request()->routeIs('admin.contact-directory.employees.create') ? 'active' : '' }}">
+                            <a href="{{ route('admin.contact-directory.employees.create') }}">
+                                Add Employee
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+            @endif
+        </ul>
+        @endif
+    @else
+    <div class="sidebar-toggler hidden-phone"></div>
+    <ul class="sidebar-menu">
+        <li class=" active">
+            <a href="{{ url('/admin/home') }}" class="">
+                <span class=" icon-box"> <i class="icon-dashboard"></i></span> Dashboard
+            </a>
+        </li>
+        @if ($roleId === 12 && $can_manage_employee_master)
+            <li class="{{ request()->routeIs('admin.master-advisory.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.master-advisory.inbox') }}">
+                    <span class="icon-box"><i class="icon-envelope"></i></span>
+                    Office Updates
+                </a>
+            </li>
+        @endif
+        @if ($user && (int) $user->user_type_id === 2)
+            <li class="{{ request()->routeIs('admin.master-advisory.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.master-advisory.index') }}">
+                    <span class="icon-box"><i class="icon-envelope"></i></span>
+                    Master Advisory
+                </a>
+            </li>
+            <li class="{{ request()->routeIs('admin.contact-directory.masters.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.contact-directory.masters.index', ['type' => 'designations']) }}">
+                    <span class="icon-box"><i class="icon-list"></i></span>
+                    Designation Master
+                </a>
+            </li>
+        @endif
+        @if ($can_manage_employee_master && $roleId === 18)
+            <li class="has-sub {{ request()->routeIs('admin.contact-directory.employees.*') ? 'active' : '' }}">
+                <a href="javascript:;">
+                    <span class="icon-box"><i class="icon-user"></i></span>
+                    Employee Master
+                    <span class="arrow"></span>
+                </a>
+                <ul class="sub">
+                    <li class="{{ request()->routeIs('admin.contact-directory.employees.index') ? 'active' : '' }}">
+                        <a href="{{ route('admin.contact-directory.employees.index') }}">
+                            Employee List
+                        </a>
+                    </li>
+                    <li class="{{ request()->routeIs('admin.contact-directory.employees.create') ? 'active' : '' }}">
+                        <a href="{{ route('admin.contact-directory.employees.create') }}">
+                            Add Employee
+                        </a>
+                    </li>
+                </ul>
+            </li>
+        @endif
+
+        @if ($roleId === 12 && $can_manage_employee_master)
+            <li id="staffsmgmt" class="has-sub {{ request()->routeIs('admin.staffs', 'admin.contact-directory.employees.*', 'admin.contact-directory.transfers.*', 'admin.contact-directory.employment-status.*', 'admin.contact-directory.account-access-requests.*', 'admin.contact-directory.pending-requests.*') ? 'active' : '' }}">
+                <a href="javascript:;">
+                    <span class="icon-box"><i class="icon-user"></i></span>
+                    Employee
+                    <span class="arrow"></span>
+                </a>
+                <ul class="sub">
+                    <li class="{{ request()->routeIs('admin.staffs') ? 'active' : '' }}">
+                        <a href="{{ route('admin.staffs') }}">Employee List</a>
+                    </li>
+                    <li class="{{ request()->routeIs('admin.contact-directory.employees.create') ? 'active' : '' }}">
+                        <a href="{{ route('admin.contact-directory.employees.create') }}">Add Employee</a>
+                    </li>
+                    <li class="{{ request()->routeIs('admin.contact-directory.transfers.*') ? 'active' : '' }}">
+                        <a href="{{ route('admin.contact-directory.transfers.index') }}">Transfer Employee</a>
+                    </li>
+                    <li class="{{ request()->routeIs('admin.contact-directory.pending-requests.*', 'admin.contact-directory.employment-status.*', 'admin.contact-directory.account-access-requests.*') ? 'active' : '' }}">
+                        <a href="{{ route('admin.contact-directory.pending-requests.index', ['tab' => 'registration']) }}">Pending Requests</a>
+                    </li>
+                </ul>
+            </li>
+        @endif
+
+        @if ($user && (int) $user->user_type_id === 2)
+            <li id="website-theme">
+                <a href="{{ route('admin.website-theme.index') }}">
+                    <span class="icon-box"><i class="icon-tint"></i></span>
+                    Configuration
+                </a>
+            </li>
+            <li id="dor-calendar-holidays" class="{{ request()->routeIs('admin.dor-calendar.holidays.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.dor-calendar.holidays.index') }}">
+                    <span class="icon-box"><i class="icon-calendar"></i></span>
+                    Holiday Setup
+                </a>
+            </li>
+            <li id="grms-settings">
+                <a href="{{ route('admin.contact-bcc-settings.index') }}">
+===== EMPLOYEE MASTER ROUTES =====
+    ]);
+    Route::post('contact-directory/registration-structure/branches/{id}/delete', [
+        'as' => 'admin.contact-directory.registration-structure.branches.delete',
+        'uses' => 'Admin\\EmployeeRegistrationStructureController@deleteBranch'
+    ]);
+    Route::post('contact-directory/registration-structure/units', [
+        'as' => 'admin.contact-directory.registration-structure.units.store',
+        'uses' => 'Admin\\EmployeeRegistrationStructureController@storeUnit'
+    ]);
+    Route::post('contact-directory/registration-structure/units/{id}/update', [
+        'as' => 'admin.contact-directory.registration-structure.units.update',
+        'uses' => 'Admin\\EmployeeRegistrationStructureController@updateUnit'
+    ]);
+    Route::post('contact-directory/registration-structure/units/{id}/delete', [
+        'as' => 'admin.contact-directory.registration-structure.units.delete',
+        'uses' => 'Admin\\EmployeeRegistrationStructureController@deleteUnit'
+    ]);
+
+    // Employee Master - separate from legacy Staff Directory
+    Route::get('contact-directory/employees', [
+        'as' => 'admin.contact-directory.employees.index',
+        'uses' => 'Admin\\EmployeeMasterController@index'
+    ]);
+    Route::get('contact-directory/employees/check-id', [
+        'as' => 'admin.contact-directory.employees.check-id',
+        'uses' => 'Admin\\EmployeeMasterController@checkEmployeeId'
+    ]);
+    Route::get('contact-directory/employees/create', [
+        'as' => 'admin.contact-directory.employees.create',
+        'uses' => 'Admin\\EmployeeMasterController@create'
+    ]);
+    Route::post('contact-directory/employees', [
+        'as' => 'admin.contact-directory.employees.store',
+        'uses' => 'Admin\\EmployeeMasterController@store'
+    ]);
+    Route::get('contact-directory/employees/{id}/edit', [
+        'as' => 'admin.contact-directory.employees.edit',
+        'uses' => 'Admin\\EmployeeMasterController@edit'
+    ]);
+    Route::put('contact-directory/employees/{id}', [
+        'as' => 'admin.contact-directory.employees.update',
+        'uses' => 'Admin\\EmployeeMasterController@update'
+    ]);
+    // Role 18 - Combined Pending Requests
+    Route::get('contact-directory/pending-requests', [
+        'as' => 'admin.contact-directory.pending-requests.index',
+        'uses' => 'Admin\\PendingRequestsController@index'
+    ]);
+
+    Route::post('contact-directory/pending-requests/registration/{id}/approve', [
+        'as' => 'admin.contact-directory.pending-requests.registration.approve',
 doradmin@dorweb:/var/www/dor$
