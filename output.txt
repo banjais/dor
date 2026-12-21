@@ -1,1750 +1,967 @@
-doradmin@dorweb:/var/www/dor$ cd /var/www/dor
+oradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-echo "===== 1. LOGIN CONTROLLER ====="
-sed -n '1,360p' app/Http/Controllers/Employee/EmployeeLoginController.php
+echo "========== MASTER PROFILE ROUTES =========="
+php artisan route:list --path=employee/master-profile
 
-echo "===== 2. ACCOUNT LOOKUP CONTROLLER ====="
-sed -n '1,460p' app/Http/Controllers/Employee/EmployeeAccountAccessController.php
+echo "========== UPDATE METHOD REMAINDER =========="
+sed -n '640,790p' \
+app/Http/Controllers/Employee/EmployeeMasterProfileCompletionController.php
 
-echo "===== 3. PORTAL ACCESS MIDDLEWARE ====="
-cat app/Http/Middleware/EnsureEmployeePortalAccess.php
+echo "========== PHOTO STUDIO ROUTE DEFINITIONS =========="
+grep -Rni -A5 -B5 "master.profile.photo\|master-profile/photo\|photo-studio" \
+routes
+========== MASTER PROFILE ROUTES ==========
 
-echo "===== 4. PROFILE SETUP MIDDLEWARE ====="
-cat app/Http/Middleware/EnsureEmployeeProfileSetup.php
+  GET|HEAD   employee/master-profile/complete employee.master-profile.complete › Employee\EmployeeMaste…
+  POST       employee/master-profile/complete employee.master-profile.complete.update › Employee\Employ…
+  GET|HEAD   employee/master-profile/photo-studio/download/{token} employee.master-profile.photo.downlo…
+  POST       employee/master-profile/photo-studio/preview employee.master-profile.photo.create › Employ…
+  GET|HEAD   employee/master-profile/photo-studio/preview/{token} employee.master-profile.photo.preview…
+  POST       employee/master-profile/photo-studio/reject employee.master-profile.photo.reject › Employe…
+  POST       employee/master-profile/send-otp employee.master-profile.send-otp › Employee\EmployeeMaste…
+  POST       employee/master-profile/verify-otp employee.master-profile.verify-otp › Employee\EmployeeM…
 
-echo "===== 5. EMPLOYEE ROUTES ====="
-grep -n -B 5 -A 18 -E "employee/(login|account|profile|dashboard)|EmployeeLoginController|EmployeePhotoStudioController|EmployeeProfileCompletionController" routes/web.php
+                                                                                      Showing [8] routes
 
-echo "===== 6. DASHBOARD CONTROLLER ====="
-sed -n '1,300p' app/Http/Controllers/Employee/EmployeeDashboardController.php
-
-echo "===== 7. LOGIN VIEW EMPLOYEE SECTION ====="
-grep -n -B 15 -A 35 -E "employee-contact|employee-id|employee_lookup|lookup-by-contact|employee_register|Register|Check" resources/views/users/login.blade.php
-
-echo "===== 8. PHOTO STUDIO ROUTES ====="
-grep -Rni -B 5 -A 10 "EmployeePhotoStudioController" routes
-
-echo "===== 9. MAIL SENDING PATTERN ====="
-grep -Rni -B 4 -A 8 "Helper::sendEmail" app/Http/Controllers/Employee app/Http/Controllers | head -220
-
-echo "===== 10. EMPLOYEE PROFILE RELATED TABLES ====="
-php artisan tinker --execute="foreach (['employees','employee_details','employee_contacts','employee_office_assignments','employee_user_accounts','users','designation_masters','employee_audit_logs'] as \$t) { echo PHP_EOL.'--- '.\$t.' ---'.PHP_EOL; foreach (DB::select('SHOW COLUMNS FROM '.DB::getTablePrefix().\$t) as \$c) echo \$c->Field.' '.\$c->Type.PHP_EOL; }"
-
-echo "===== 11. CURRENT ROUTE NAMES ====="
-php artisan route:list --path=employee --columns=method,uri,name,action,middleware
-===== 1. LOGIN CONTROLLER =====
-<?php
-
-namespace App\Http\Controllers\Employee;
-
-use App\Http\Controllers\Controller;
-use App\Models\IpMapping;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-
-class EmployeeLoginController extends Controller
-{
-    public function showLogin()
-    {
-        return view('users.login', [
-            'employeePortalOnly' => true,
-            'error_message' => '',
-        ]);
-    }
-
-    public function login(Request $request)
-    {
-        $validated = $request->validate([
-            'password' => ['required', 'string', 'max:100'],
-        ]);
-
-        $employeeId = (int) $request->session()->get(
-            'employee_access_lookup_id',
-            0
-        );
-
-        if (
-            $employeeId <= 0 ||
-            $request->session()->get('employee_lookup_state') !== 'linked'
-        ) {
-            return redirect()->route('employee.portal.login')->with(
-                'employee_login_error',
-                'पहिले आफ्नो आधिकारिक Employee ID जाँच गर्नुहोस्।'
-            );
+========== UPDATE METHOD REMAINDER ==========
+                \Illuminate\Validation\Rule::exists('designation_masters', 'id')
+                    ->where('is_active', 1),
+            ];
         }
 
-        $linked = DB::table('employees as employees')
-            ->join(
-                'employee_user_accounts as links',
-                'links.employee_master_id',
-                '=',
-                'employees.id'
-            )
-            ->join('users', 'users.id', '=', 'links.user_id')
-            ->where('employees.id', $employeeId)
-            ->where('employees.is_verified', 1)
-            ->whereNotNull('employees.employee_id')
-            ->whereRaw("TRIM(" . DB::getTablePrefix() . "employees.employee_id) <> ''")
-            ->where('employees.employment_status', 'active')
-            ->whereNull('employees.deleted_at')
-            ->whereNull('links.unlinked_at')
-            ->where('links.is_primary', 1)
-            ->where('users.user_type_id', 19)
-            ->where('users.is_active', '1')
-            ->whereNull('users.deleted_at')
-            ->first([
-                'employees.id as employee_master_id',
-                'employees.employee_id',
-                'links.user_id',
-                'users.office_id',
-            ]);
+        $validated = $request->validate($rules);
 
-        if (!$linked) {
-            $request->session()->forget([
-                'employee_access_lookup_id',
-                'employee_lookup_state',
-            ]);
+        $newPhotoPath = null;
 
-            return redirect()->route('employee.portal.login')->with(
-                'employee_login_error',
-                'यो Employee Account बाट login गर्न सकिएन।'
-            );
-        }
-
-        // Authenticate only the exact User linked to this Employee Master record.
-        $authenticated = Auth::guard('employee')->attempt([
-            'id' => $linked->user_id,
-            'password' => $validated['password'],
-            'is_active' => '1',
-        ]);
-
-        if (!$authenticated || (int) Auth::guard('employee')->id() !== (int) $linked->user_id) {
-            Auth::guard('employee')->logout();
-
-            return redirect()->route('employee.portal.login')->with(
-                'employee_login_error',
-                'Employee ID वा password मिलेन।'
-            );
-        }
-
-        $user = Auth::guard('employee')->user();
-
-        if (
-            (int) $user->user_type_id !== 19 ||
-            (string) $user->is_active !== '1' ||
-            $user->deleted_at !== null
-        ) {
-            Auth::guard('employee')->logout();
-
-            return redirect()->route('employee.portal.login')->with(
-                'employee_login_error',
-                'यो Employee Account बाट login गर्न सकिएन।'
-            );
-        }
-
-        $request->session()->regenerate();
-
-        $log = IpMapping::create([
-            'user_id' => $user->id,
-            'user_type_id' => $user->user_type_id,
-            'office_id' => $user->office_id,
-            'username' => $user->username,
-            'ip_address' => $request->ip(),
-            'login_ts' => now(),
-            'agent' => substr((string) $request->userAgent(), 0, 1000),
-        ]);
-
-        $request->session()->put('employee_log_id', $log->id);
-
-        $request->session()->forget([
-            'employee_access_lookup_id',
-            'employee_lookup_state',
-        ]);
-
-        // Return to an employee notice only when the intended URL is local and valid.
-        $intended = $request->session()->pull('url.intended');
-        if (is_string($intended) && $intended !== '') {
-            $parts = parse_url($intended);
-            $path = $parts['path'] ?? '';
-            $host = $parts['host'] ?? null;
-
-            if (
-                preg_match('#^/employee/advisories/\d+$#', $path) &&
-                ($host === null || strcasecmp($host, $request->getHost()) === 0)
+        try {
+            DB::transaction(function () use (
+                $employeeId,
+                $userId,
+                $existingMobile,
+                $assignment,
+                $assignmentComplete,
+                $validated,
+                $request,
+                &$newPhotoPath
             ) {
-                return redirect()->to($intended);
-            }
-        }
+                $oldValues = [];
+                $newValues = [];
 
-        return redirect()->route('employee.dashboard');
-    }
+                if (!$existingMobile) {
+                    $mobile = trim((string) $validated['mobile']);
 
-    public function logout(Request $request)
-    {
-        $logId = $request->session()->get('employee_log_id');
+                    $mobileUsed = DB::table('employee_contacts')
+                        ->whereIn('contact_type', ['mobile', 'phone'])
+                        ->whereNull('valid_to')
+                        ->where('contact_value', $mobile)
+                        ->where('employee_master_id', '<>', $employeeId)
+                        ->exists();
 
-        if ($logId) {
-            $log = IpMapping::find($logId);
+                    if ($mobileUsed) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            'mobile' => 'यो mobile number अर्को Employee Master मा प्रयोग भएको छ।',
+                        ]);
+                    }
 
-            if ($log) {
-                $log->logout_ts = now();
-                $log->save();
-            }
-        }
+                    DB::table('employee_contacts')->insert([
+                        'employee_master_id' => $employeeId,
+                        'contact_type' => 'mobile',
+                        'contact_value' => $mobile,
+                        'is_primary' => 1,
+                        'is_verified' => 0,
+                        'verified_at' => null,
+                        'verified_by' => null,
+                        'is_public' => 0,
+                        'valid_from' => today(),
+                        'valid_to' => null,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
 
-        Auth::guard('employee')->logout();
-
-        $request->session()->forget([
-            'employee_log_id',
-            'employee_access_lookup_id',
-            'employee_lookup_state',
-        ]);
-
-        return redirect()->route('employee.portal.login');
-    }
-}
-===== 2. ACCOUNT LOOKUP CONTROLLER =====
-<?php
-
-namespace App\Http\Controllers\Employee;
-
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-
-class EmployeeAccountAccessController extends Controller
-{
-    public function lookup(Request $request)
-    {
-        $validated = $request->validate([
-            'employee_id' => ['required', 'string', 'max:100'],
-        ]);
-
-        $this->clearPreliminaryRegistrationSession($request);
-
-        $request->session()->forget([
-            'employee_access_lookup_id',
-            'employee_lookup_state',
-            'employee_setup_otp_pending',
-            'employee_contact_lookup_attempts',
-            'employee_registration_account_request_id',
-        ]);
-
-        $employeeId = trim($validated['employee_id']);
-        $request->session()->put('employee_last_lookup_id', $employeeId);
-
-        $employee = DB::table('employees')
-            ->where('employee_id', $employeeId)
-            ->where('is_verified', 1)
-            ->whereNull('deleted_at')
-            ->whereNotNull('employee_id')
-            ->whereRaw("TRIM(employee_id) <> ''")
-            ->first(['id', 'employment_status']);
-
-        if (!$employee) {
-            $approvedRegistration = DB::table('employee_registration_requests')
-                ->whereRaw('LOWER(TRIM(employee_id)) = ?', [mb_strtolower($employeeId)])
-                ->where('status', 'approved')
-                ->whereNotNull('email_verified_at')
-                ->whereNotNull('email')
-                ->whereRaw("TRIM(email) <> ''")
-                ->orderByDesc('id')
-                ->first(['id', 'employee_id', 'email']);
-
-            if ($approvedRegistration) {
-                $request->session()->put([
-                    'employee_registration_account_request_id' => (int) $approvedRegistration->id,
-                    'employee_lookup_state' => 'registration_approved',
-                ]);
-
-                return back()->with('employee_lookup_valid', true);
-            }
-
-            $request->session()->put('employee_lookup_state', 'not_found');
-
-            return back()->with(
-                'employee_lookup_error',
-                'Employee ID not found or not registered. Please check it or try your registered contact below.'
-            );
-        }
-
-        $activeLink = DB::table('employee_user_accounts as links')
-            ->join('users', 'users.id', '=', 'links.user_id')
-            ->where('links.employee_master_id', $employee->id)
-            ->whereNull('links.unlinked_at')
-            ->first([
-                'users.id',
-                'users.user_type_id',
-                'users.is_active',
-                'users.deleted_at',
-                'links.is_primary',
-            ]);
-
-        if ($activeLink) {
-            if (
-                (int) $activeLink->user_type_id !== 19
-                || (string) $activeLink->is_active !== '1'
-                || $activeLink->deleted_at !== null
-                || (int) $activeLink->is_primary !== 1
-                || $employee->employment_status !== 'active'
-            ) {
-                return back()->with(
-                    'employee_lookup_error',
-                    'This Employee ID is not eligible for login. Please contact your office administrator.'
-                );
-            }
-
-            $request->session()->put([
-                'employee_access_lookup_id' => (int) $employee->id,
-                'employee_lookup_state' => 'linked',
-            ]);
-
-            return back()->with('employee_lookup_valid', true);
-        }
-
-        $latestRequest = DB::table('employee_account_access_requests')
-            ->where('employee_master_id', $employee->id)
-            ->orderByDesc('id')
-            ->first(['id', 'status']);
-
-        $state = 'request';
-
-        if ($latestRequest && $latestRequest->status === 'pending') {
-            $state = 'pending';
-        } elseif ($latestRequest && $latestRequest->status === 'approved') {
-            $state = 'approved';
-        } elseif ($latestRequest && $latestRequest->status === 'rejected') {
-            $state = 'request';
-        }
-
-        $request->session()->put([
-            'employee_access_lookup_id' => (int) $employee->id,
-            'employee_lookup_state' => $state,
-        ]);
-
-        return back()->with('employee_lookup_valid', true);
-    }
-
-    public function lookupByContact(Request $request)
-    {
-        $method = $request->input('contact_method');
-        $rules = [
-            'contact_method' => ['required', 'in:email,mobile'],
-            'contact_value' => ['required', 'string', 'max:254'],
-        ];
-        $rules['contact_value'][] = $method === 'email'
-            ? 'email'
-            : 'regex:/^9[0-9]{9}$/';
-
-        $data = $request->validate($rules);
-        $value = trim($data['contact_value']);
-        if ($method === 'email') {
-            $value = mb_strtolower($value);
-        }
-
-        $request->session()->forget([
-            'employee_access_lookup_id',
-            'employee_lookup_state',
-            'employee_setup_otp_pending',
-        ]);
-
-        $matches = DB::table('employees as e')
-            ->join('employee_contacts as ec', function ($join) use ($method, $value) {
-                $join->on('ec.employee_master_id', '=', 'e.id')
-                    ->where('ec.is_verified', 1)
-                    ->whereNotNull('ec.verified_at')
-                    ->whereNull('ec.valid_to');
-                if ($method === 'email') {
-                    $join->where('ec.contact_type', 'email')
-                        ->whereRaw('LOWER(TRIM(' . DB::getTablePrefix() . 'ec.contact_value)) = ?', [$value]);
-                } else {
-                    $join->whereIn('ec.contact_type', ['mobile', 'phone'])
-                        ->where('ec.contact_value', $value);
+                    $newValues['mobile_added'] = true;
                 }
-            })
-            ->where('e.is_verified', 1)
-            ->whereNull('e.deleted_at')
-            ->whereNotNull('e.employee_id')
-            ->where('e.employee_id', '<>', '')
-            ->where('e.employment_status', 'active')
-            ->distinct()->pluck('e.id')->unique()->values();
 
-        $employee = $matches->count() === 1
-            ? DB::table('employees')->where('id', $matches->first())
-                ->where('is_verified', 1)->whereNull('deleted_at')
-                ->where('employment_status', 'active')
-                ->first(['id', 'employment_status'])
-            : null;
+                if (!$assignmentComplete) {
+                    $designation = DB::table('designation_masters')
+                        ->where('id', (int) $validated['designation_master_id'])
+                        ->where('is_active', 1)
+                        ->first(['id', 'name_english']);
 
-        if (!$employee) {
-            $attempts = (array) $request->session()->get('employee_contact_lookup_attempts', []);
-            $attempts[$method] = true;
-            $request->session()->put('employee_contact_lookup_attempts', $attempts);
-            $request->session()->put(
-                $method === 'email' ? 'employee_registration_lookup_email' : 'employee_registration_lookup_mobile',
-                $value
-            );
-            $bothFailed = !empty($attempts['email']) && !empty($attempts['mobile']);
-            $request->session()->put('employee_lookup_state', $bothFailed ? 'contact_not_found' : 'contact_retry');
+                    if (!$designation) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            'designation_master_id' => 'छानिएको Designation उपलब्ध छैन।',
+                        ]);
+                    }
 
-            return back()->with('employee_contact_lookup_error',
-                $bothFailed
-                    ? 'No verified employee record matched either contact. You may register.'
-                    : 'No verified employee record matched. Please try the other contact method.');
-        }
+                    $legacyDesignationId = DB::table('designation_master_legacy_mappings')
+                        ->where('designation_master_id', $designation->id)
+                        ->value('legacy_designation_id');
 
-        $this->clearPreliminaryRegistrationSession($request);
-        $request->session()->forget('employee_contact_lookup_attempts');
-        $request->session()->put('employee_access_lookup_id', (int) $employee->id);
+                    $assignmentValues = [
+                        'office_id' => (int) $validated['office_id'],
+                        'designation' => $designation->name_english,
+                        'designation_id' => $legacyDesignationId,
+                        'designation_master_id' => (int) $designation->id,
+                        'assignment_type' => 'primary',
+                        'is_primary' => 1,
+                        'valid_from' => today(),
+                        'valid_to' => null,
+                        'updated_at' => now(),
+                    ];
 
-        $activeLink = DB::table('employee_user_accounts as links')
-            ->join('users', 'users.id', '=', 'links.user_id')
-            ->where('links.employee_master_id', $employee->id)
-            ->whereNull('links.unlinked_at')
-            ->first(['users.id', 'users.user_type_id', 'users.is_active', 'users.deleted_at', 'links.is_primary']);
+                    if ($assignment) {
+                        DB::table('employee_office_assignments')
+                            ->where('id', $assignment->id)
+                            ->where('employee_master_id', $employeeId)
+                            ->update($assignmentValues);
+                    } else {
+                        $assignmentValues['employee_master_id'] = $employeeId;
+                        $assignmentValues['created_by'] = $userId;
+                        $assignmentValues['created_at'] = now();
 
-        if ($activeLink) {
-            if ((int) $activeLink->user_type_id !== 19
-                || (string) $activeLink->is_active !== '1'
-                || $activeLink->deleted_at !== null
-                || (int) $activeLink->is_primary !== 1) {
-                $request->session()->forget('employee_access_lookup_id');
-                return back()->with('employee_contact_lookup_error', 'The employee account could not be verified.');
-            }
-            $state = 'linked';
-        } else {
-            $latestRequest = DB::table('employee_account_access_requests')
-                ->where('employee_master_id', $employee->id)
-                ->orderByDesc('id')->first(['id', 'status']);
-            $state = 'request';
-            if ($latestRequest && $latestRequest->status === 'pending') {
-                $state = 'pending';
-            } elseif ($latestRequest && $latestRequest->status === 'approved') {
-                $state = 'approved';
-            }
-        }
+                        DB::table('employee_office_assignments')->insert($assignmentValues);
+                    }
 
-        $request->session()->put('employee_lookup_state', $state);
-        return back()->with('employee_lookup_valid', true);
-    }
+                    $newValues['primary_assignment_completed'] = true;
+                }
 
-    public function submitRequest(Request $request)
-    {
-        $employeeId = (int) $request->session()->get(
-            'employee_access_lookup_id',
-            0
-        );
-
-        $lookupState = $request->session()->get('employee_lookup_state');
-
-        if ($employeeId <= 0 || $lookupState !== 'request') {
-            return back()->with(
-                'employee_lookup_error',
-                'Please check your Employee ID first.'
-            );
-        }
-
-        DB::transaction(function () use ($employeeId, $request) {
-            $employee = DB::table('employees')
-                ->where('id', $employeeId)
-                ->where('is_verified', 1)
-                ->whereNotNull('employee_id')
-                ->whereRaw("TRIM(employee_id) <> ''")
-                ->whereNull('deleted_at')
-                ->lockForUpdate()
-                ->first(['id']);
-
-            abort_unless(
-                $employee,
-                422,
-                'Employee record is not eligible for this request.'
-            );
-
-            $activeLinkExists = DB::table('employee_user_accounts')
-                ->where('employee_master_id', $employeeId)
-                ->whereNull('unlinked_at')
-                ->exists();
-
-            abort_if(
-                $activeLinkExists,
-                422,
-                'This employee already has an active account link.'
-            );
-
-            $pendingExists = DB::table('employee_account_access_requests')
-                ->where('employee_master_id', $employeeId)
-                ->where('status', 'pending')
-                ->exists();
-
-            if ($pendingExists) {
-                return;
-            }
-
-            DB::table('employee_account_access_requests')->insert([
+                DB::table('employee_audit_logs')->insert([
+                    'employee_master_id' => $employeeId,
+                    'user_id' => $userId,
+                    'action' => 'master_profile_completed',
+                    'table_name' => 'employees',
+                    'record_id' => $employeeId,
+                    'old_values' => json_encode($oldValues),
+                    'new_values' => json_encode($newValues),
+                    'change_reason' => 'Employee Master profile completion by linked employee.',
+                    'ip_address' => $request->ip(),
+                    'user_agent' => substr((string) $request->userAgent(), 0, 500),
+                    'created_at' => now(),
+                ]);
+            });
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            throw $exception;
+        } catch (\Throwable $exception) {
+            Log::error('Employee master profile completion failed.', [
                 'employee_master_id' => $employeeId,
-                'status' => 'pending',
-                'request_ip' => $request->ip(),
-                'user_agent' => substr(
-                    (string) $request->userAgent(),
-                    0,
-                    500
-                ),
-                'created_at' => now(),
-                'updated_at' => now(),
+                'exception' => get_class($exception),
             ]);
-        });
 
-        $request->session()->forget([
-            'employee_access_lookup_id',
-            'employee_lookup_state',
-            'employee_setup_otp_pending',
-        ]);
-
-        return redirect()
-            ->route('employee.portal.login')
-            ->with(
-                'employee_access_request_message',
-                'Your request has been submitted. The concerned office will review it after the necessary checks.'
+            return back()->withInput()->with(
+                'master_profile_error',
+                'Profile विवरण सुरक्षित गर्न सकिएन। कार्यालय प्रशासनमा सम्पर्क गर्नुहोस्।'
             );
-    }
+        }
 
-    private function clearPreliminaryRegistrationSession(Request $request): void
-    {
         $request->session()->forget([
-            'employee_registration_request_id',
-            'employee_registration_otp_pending',
-            'employee_registration_email_verified',
-            'employee_registration_lookup_email',
-            'employee_registration_lookup_mobile',
+            'employee_master_profile_email_verified',
+            'employee_master_profile_otp',
+            'employee_master_profile_otp_pending',
         ]);
-    }
 
-}
-===== 3. PORTAL ACCESS MIDDLEWARE =====
-<?php
-
-namespace App\Http\Middleware;
-
-use Closure;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-
-class EnsureEmployeePortalAccess
-{
-    public function handle($request, Closure $next)
-    {
-        $user = Auth::guard('employee')->user();
-
-        if (!$user || (int) $user->user_type_id !== 19) {
-            abort(403);
-        }
-
-        $valid = DB::table('employee_user_accounts as links')
-            ->join('employees as employees', 'employees.id', '=', 'links.employee_master_id')
-            ->where('links.user_id', $user->id)
-            ->whereNull('links.unlinked_at')
-            ->where('links.is_primary', 1)
-            ->whereNull('employees.deleted_at')
-            ->where('employees.is_verified', 1)
-            ->whereNotNull('employees.employee_id')
-            ->whereRaw("TRIM(" . DB::getTablePrefix() . "employees.employee_id) <> ''")
-            ->where('employees.employment_status', 'active')
-            ->exists();
-
-        if ((string) $user->is_active !== '1'
-            || $user->deleted_at !== null
-            || !$valid) {
-            abort(403);
-        }
-
-        return $next($request);
-    }
-}
-===== 4. PROFILE SETUP MIDDLEWARE =====
-<?php
-
-namespace App\Http\Middleware;
-
-use Closure;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-
-class EnsureEmployeeProfileSetup
-{
-    public function handle($request, Closure $next)
-    {
-        $user = Auth::guard('employee')->user();
-
-        if (
-            !$user ||
-            (int) $user->user_type_id !== 19 ||
-            (string) $user->is_active !== '1' ||
-            $user->deleted_at !== null
-        ) {
-            abort(403);
-        }
-
-        $valid = DB::table('employee_user_accounts as links')
-            ->join('employees as employees', 'employees.id', '=', 'links.employee_master_id')
-            ->join('users as account_user', 'account_user.id', '=', 'links.user_id')
-            ->join('employee_registration_requests as registrations', function ($join) {
-                $join->whereRaw('TRIM(registrations.employee_id) = TRIM(employees.employee_id)')
-                    ->whereRaw('LOWER(TRIM(registrations.email)) = LOWER(TRIM(account_user.email_address))');
-            })
-            ->where('links.user_id', $user->id)
-            ->whereNull('links.unlinked_at')
-            ->where('links.is_primary', 1)
-            ->whereNull('employees.deleted_at')
-            ->where('employees.is_verified', 0)
-            ->whereNotNull('employees.employee_id')
-            ->whereRaw("TRIM(employees.employee_id) <> ''")
-            ->where('registrations.status', 'approved')
-            ->whereNotNull('registrations.email_verified_at')
-            ->exists();
-
-        if (!$valid) {
-            abort(403);
-        }
-
-        return $next($request);
-    }
-}
-===== 5. EMPLOYEE ROUTES =====
-9-    'uses' => 'Admin\LoginController@getLogin',
-10-])->where('officeSlug', '[A-Za-z0-9_-]+');
-11-Route::post('admin/login', array('uses' => 'Admin\LoginController@postLogin'))->middleware('throttle:5,1');
-12-
-13-// Independent Employee Portal login page
-14:Route::get('employee/login', [
-15-    'as' => 'employee.portal.login',
-16:    'uses' => 'Employee\\EmployeeLoginController@showLogin',
-17-])->middleware('guest:employee');
-18-
-19-// Employee password login (requires a verified Employee ID lookup)
-20:Route::post('employee/login', [
-21-    'as' => 'employee.login',
-22:    'uses' => 'Employee\\EmployeeLoginController@login',
-23-])->middleware(['guest:employee', 'throttle:employee-login']);
-24-
-25-// Employee account activation (single-use email link)
-26-Route::get('employee/activate/{token}', [
-27-    'as' => 'employee.activation.show',
-28-    'uses' => 'Employee\\EmployeeAccountActivationController@show',
-29-])->where('token', '[a-f0-9]{64}')->middleware('throttle:5,1');
-30-
-31-Route::post('employee/activate/{token}', [
-32-    'as' => 'employee.activation.store',
-33-    'uses' => 'Employee\\EmployeeAccountActivationController@store',
-34-])->where('token', '[a-f0-9]{64}')->middleware('throttle:5,1');
-35-
-36-// Independent Employee Portal password recovery (separate from Web/Circular)
-37-Route::get('employee/forgot-password', [
-38-    'as' => 'employee.password.request',
-39-    'uses' => 'Employee\\EmployeePasswordResetController@showRequest',
-40-])->middleware('guest:employee');
---
-53-    'as' => 'employee.password.update',
-54-    'uses' => 'Employee\\EmployeePasswordResetController@reset',
-55-])->where('token', '[a-f0-9]{64}')->middleware('throttle:10,1');
-56-
-57-// Employee account access request (public, session + CSRF protected)
-58:Route::post('employee/account/lookup', [
-59-    'as' => 'employee.account.lookup',
-60-    'uses' => 'Employee\EmployeeAccountAccessController@lookup',
-61-])->middleware('throttle:employee-id-lookup');
-62-
-63:Route::post('employee/account/lookup-by-contact', [
-64-    'as' => 'employee.account.lookup-by-contact',
-65-    'uses' => 'Employee\\EmployeeAccountAccessController@lookupByContact',
-66-])->middleware('throttle:employee-contact-lookup');
-67-
-68:Route::post('employee/account/request', [
-69-    'as' => 'employee.account.request',
-70-    'uses' => 'Employee\EmployeeAccountAccessController@submitRequest',
-71-])->middleware('throttle:employee-account-request');
-72-
-73-// Employee account setup OTP
-74:Route::post('employee/account/send-otp', [
-75-    'as' => 'employee.account.send-otp',
-76-    'uses' => 'Employee\EmployeeAccountSetupController@sendOtp',
-77-])->middleware('throttle:employee-account-setup-send');
-78-
-79-
-80-
-81-// Employee account setup OTP verification
-82:Route::post('employee/account/verify', [
-83-    'as' => 'employee.account.verify',
-84-    'uses' => 'Employee\\EmployeeAccountSetupController@verifyAndRegister',
-85-])->middleware('throttle:employee-account-setup-verify');
-86-
-87-// Approved self-registration account setup (separate from legacy access approval)
-88-Route::post('employee/registration-account/send-otp', [
-89-    'as' => 'employee.registration-account.send-otp',
-90-    'uses' => 'Employee\\EmployeeRegistrationAccountController@sendOtp',
-91-])->middleware('throttle:employee-registration-account-send');
-92-
-93-Route::post('employee/registration-account/verify', [
-94-    'as' => 'employee.registration-account.verify',
-95-    'uses' => 'Employee\\EmployeeRegistrationAccountController@verifyAndRegister',
-96-])->middleware('throttle:employee-registration-account-verify');
-97-
-98-// Employee preliminary registration page
-99-Route::get('employee/register', [
-100-    'as' => 'employee.registration.form',
---
-149-        'uses' => 'Employee\\EmployeeDashboardController@deleteAdvisory',
-150-    ])->whereNumber('id');
-151-
-152-    Route::post('logout', [
-153-        'as' => 'employee.logout',
-154:        'uses' => 'Employee\\EmployeeLoginController@logout',
-155-    ]);
-156-});
-157-
-158-// Employee preliminary Profile Completion
-159-Route::group([
-160-    'middleware' => ['auth:employee', 'employee.profile.setup'],
-161:    'prefix' => 'employee/profile',
-162-], function () {
-163-    Route::get('complete', [
-164-        'as' => 'employee.profile.complete',
-165:        'uses' => 'Employee\\EmployeeProfileCompletionController@show',
-166-    ]);
-167-
-168-    Route::post('complete', [
-169-        'as' => 'employee.profile.complete.update',
-170:        'uses' => 'Employee\\EmployeeProfileCompletionController@update',
-171-    ]);
-172-
-173-    Route::post('photo-studio/preview', [
-174-        'as' => 'employee.profile.photo.create',
-175:        'uses' => 'Employee\\EmployeePhotoStudioController@createPreview',
-176-    ]);
-177-
-178-    Route::get('photo-studio/preview/{token}', [
-179-        'as' => 'employee.profile.photo.preview',
-180:        'uses' => 'Employee\\EmployeePhotoStudioController@showPreview',
-181-    ])->where('token', '[a-f0-9]{48}');
-182-
-183-    Route::get('photo-studio/download/{token}', [
-184-        'as' => 'employee.profile.photo.download',
-185:        'uses' => 'Employee\\EmployeePhotoStudioController@downloadPreview',
-186-    ])->where('token', '[a-f0-9]{48}');
-187-
-188-    Route::post('photo-studio/reject', [
-189-        'as' => 'employee.profile.photo.reject',
-190:        'uses' => 'Employee\\EmployeePhotoStudioController@rejectPreview',
-191-    ]);
-192-});
-193-
-194-// Logout must remain accessible to preliminary Employee accounts.
-195:Route::post('employee/profile/logout', [
-196-    'as' => 'employee.profile.logout',
-197:    'uses' => 'Employee\\EmployeeLoginController@logout',
-198-])->middleware('auth:employee');
-199-
-200-// Public email OTP password reset for Super Admin, Office Admin and Circular Admin
-201-Route::get('admin/forgot-password', array('as' => 'admin.password.request', 'uses' => 'Admin\PasswordResetOtpController@showForgotPassword'));
-202-Route::get('admin/forgot-password/{officeSlug}', [
-203-    'as' => 'admin.password.request.office',
-204-    'uses' => 'Admin\PasswordResetOtpController@showForgotPassword',
-205-])->where('officeSlug', '[A-Za-z0-9_-]+');
-206-Route::post('admin/forgot-password', array('as' => 'admin.password.email', 'uses' => 'Admin\PasswordResetOtpController@sendOtp'))->middleware('throttle:5,1');
-207-Route::get('admin/reset-password', array('as' => 'admin.password.reset', 'uses' => 'Admin\PasswordResetOtpController@showResetForm'));
-208-Route::post('admin/reset-password', array('as' => 'admin.password.verify', 'uses' => 'Admin\PasswordResetOtpController@resetPassword'))->middleware('throttle:10,1');
-209-
-210-Route::group(array('middleware' => ['auth', 'restrict.admin.roles'], 'prefix' => 'admin'), function () {
-211-
-212-    // Route::get('/logout', array('as' => 'admin.logout', 'uses' => 'Admin\LoginController@logoutUser'))
-213-    //     ->after('invalidate-browser-cache');
-214-
-215-    Route::get('/logout', array('as' => 'admin.logout', 'uses' => 'Admin\LoginController@logoutUser'));
-===== 6. DASHBOARD CONTROLLER =====
-<?php
-
-namespace App\Http\Controllers\Employee;
-
-use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Pagination\LengthAwarePaginator;
-
-class EmployeeDashboardController extends Controller
-{
-    public function index()
-    {
-        $user = Auth::guard('employee')->user();
-
-        $employee = DB::table('employee_user_accounts as links')
-            ->join('employees as employees', 'employees.id', '=', 'links.employee_master_id')
-            ->where('links.user_id', $user->id)
-            ->whereNull('links.unlinked_at')
-            ->where('links.is_primary', 1)
-            ->whereNull('employees.deleted_at')
-            ->where('employees.is_verified', 1)
-            ->whereNotNull('employees.employee_id')
-            ->whereRaw("TRIM(" . DB::getTablePrefix() . "employees.employee_id) <> ''")
-            ->where('employees.employment_status', 'active')
-            ->first([
-                'employees.id',
-                'employees.employee_id',
-                'employees.photo_path',
-                'employees.employment_status',
-            ]);
-
-        abort_unless($employee, 403);
-
-        $details = DB::table('employee_details')
-            ->where('employee_master_id', $employee->id)
-            ->orderBy('language_id')
-            ->get(['language_id', 'full_name', 'bio']);
-
-        $assignment = DB::table('employee_office_assignments as assignments')
-            ->leftJoin('office_detail as office_en', function ($join) {
-                $join->on('office_en.office_id', '=', 'assignments.office_id')
-                    ->where('office_en.language_id', 2);
-            })
-            ->leftJoin('office_detail as office_np', function ($join) {
-                $join->on('office_np.office_id', '=', 'assignments.office_id')
-                    ->where('office_np.language_id', 1);
-            })
-            ->leftJoin('designation_masters as designations', 'designations.id', '=', 'assignments.designation_master_id')
-            ->where('assignments.employee_master_id', $employee->id)
-            ->where('assignments.is_primary', 1)
-            ->whereNull('assignments.valid_to')
-            ->first([
-                'assignments.office_id',
-                'office_en.office_name as office_name_en',
-                'office_np.office_name as office_name_np',
-                'designations.name_english',
-                'designations.name_nepali',
-                'assignments.designation',
-            ]);
-
-        if ($assignment) {
-            $assignment->office_name = !empty($assignment->office_name_en)
-                ? $assignment->office_name_en
-                : ($assignment->office_name_np ?? null);
-        }
-
-        $notices = $this->getNoticeCollection($user->id)->take(8)->values();
-
-        $unreadNoticeCount = $this->getNoticeCollection($user->id)
-            ->whereNull('read_at')
-            ->count();
-
-        return view('employee.dashboard', compact(
-            'employee',
-            'details',
-            'assignment',
-            'notices',
-            'unreadNoticeCount'
-        ));
-    }
-
-
-    public function advisoryHistory()
-    {
-        $user = Auth::guard('employee')->user();
-        abort_unless($user && (int) ($user->user_type_id ?? 0) === 19, 403);
-
-        $allNotices = $this->getNoticeCollection($user->id);
-        $perPage = 20;
-        $page = LengthAwarePaginator::resolveCurrentPage();
-
-        $notices = new LengthAwarePaginator(
-            $allNotices->forPage($page, $perPage)->values(),
-            $allNotices->count(),
-            $perPage,
-            $page,
-            [
-                'path' => request()->url(),
-                'query' => request()->query(),
-            ]
+        return redirect()->route('employee.dashboard')->with(
+            'success',
+            'Employee Profile विवरण सफलतापूर्वक पूरा भयो।'
         );
-
-        return view('employee.advisories.index', compact('notices'));
     }
-
-    public function showAdvisory($id)
-    {
-        $user = Auth::guard('employee')->user();
-        abort_unless($user, 403);
-
-        $delivery = DB::table('master_advisory_deliveries as r')
-            ->join('master_advisories as a', 'a.id', '=', 'r.advisory_id')
-            ->where('r.advisory_id', $id)
-            ->where('r.user_id', $user->id)
-            ->whereNull('r.deleted_at')
-            ->whereNotNull('a.published_at')
-            ->first([
-                'r.id as delivery_id',
-                'r.read_at',
-                'a.id',
-                'a.title',
-                'a.summary',
-                'a.body',
-                'a.published_at',
-                'a.created_by',
-            ]);
-
-        abort_unless($delivery, 404);
-
-        if (!$delivery->read_at) {
-            DB::table('master_advisory_deliveries')
-                ->where('id', $delivery->delivery_id)
-                ->whereNull('read_at')
-                ->update([
-                    'read_at' => now(),
-                    'updated_at' => now(),
-                ]);
-        }
-
-        $creatorOffice = DB::table('users as u')
-            ->leftJoin('office_detail as d', function ($join) {
-                $join->on('d.office_id', '=', 'u.office_id')
-                    ->where('d.language_id', 2);
-            })
-            ->where('u.id', $delivery->created_by)
-            ->value('d.office_name');
-
-        $delivery->creator_office = $creatorOffice;
-
-        return view('employee.advisory.show', [
-            'advisory' => $delivery,
-        ]);
-    }
-
-    public function deleteAdvisory($id)
-    {
-        $user = Auth::guard('employee')->user();
-
-        abort_unless($user && (int) ($user->user_type_id ?? 0) === 19, 403);
-
-        $deleted = DB::table('master_advisory_deliveries')
-            ->where('advisory_id', $id)
-            ->where('user_id', $user->id)
-            ->whereNull('deleted_at')
-            ->update([
-                'deleted_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-        abort_unless($deleted, 404);
-
-        return redirect()
-            ->route('employee.dashboard')
-            ->with('success', 'Notice removed from your inbox.');
-    }
-
-
-    private function getNoticeCollection($userId)
-    {
-        $advisories = DB::table('master_advisory_deliveries as r')
-            ->join('master_advisories as a', 'a.id', '=', 'r.advisory_id')
-            ->leftJoin('users as creator', 'creator.id', '=', 'a.created_by')
-            ->leftJoin('office_detail as creator_office', function ($join) {
-                $join->on('creator_office.office_id', '=', 'creator.office_id')
-                    ->where('creator_office.language_id', 2);
-            })
-            ->where('r.user_id', $userId)
-            ->whereNull('r.deleted_at')
-            ->whereNotNull('a.published_at')
-            ->get([
-                'a.id',
-                'a.title',
-                'a.summary',
-                'a.body',
-                'a.published_at as sent_at',
-                'r.read_at',
-                'creator.user_type_id as creator_role',
-                'creator_office.office_name as creator_office',
-            ])
-            ->map(function ($notice) {
-                $notice->notice_type = 'advisory';
-                $notice->notice_label = (int) ($notice->creator_role ?? 0) === 12
-                    ? 'Office Advisory'
-                    : 'Main Advisory';
-                return $notice;
-            });
-
-        $shortMessages = DB::table('master_short_message_deliveries as r')
-            ->join('master_short_messages as m', 'm.id', '=', 'r.message_id')
-            ->leftJoin('users as creator', 'creator.id', '=', 'm.created_by')
-            ->leftJoin('office_detail as creator_office', function ($join) {
-                $join->on('creator_office.office_id', '=', 'creator.office_id')
-                    ->where('creator_office.language_id', 2);
-            })
-            ->where('r.user_id', $userId)
-            ->whereNull('r.deleted_at')
-            ->where('m.expires_at', '>', now('Asia/Kathmandu'))
-            ->get([
-                'm.id',
-                'm.title',
-                'm.body',
-                'm.sent_at',
-                'm.expires_at',
-                'r.read_at',
-                'creator.user_type_id as creator_role',
-                'creator_office.office_name as creator_office',
-            ])
-            ->map(function ($notice) {
-                $notice->notice_type = 'short_message';
-                $notice->summary = null;
-                $notice->notice_label = 'Short Message';
-                return $notice;
-            });
-
-        return $advisories
-            ->concat($shortMessages)
-            ->sortByDesc('sent_at')
-            ->values();
-    }
-
-    public function showNotice($type, $id)
-    {
-        $user = Auth::guard('employee')->user();
-        abort_unless($user && (int) ($user->user_type_id ?? 0) === 19, 403);
-        abort_unless(in_array($type, ['advisory', 'short-message'], true), 404);
-
-        if ($type === 'advisory') {
-            $notice = DB::table('master_advisory_deliveries as r')
-                ->join('master_advisories as a', 'a.id', '=', 'r.advisory_id')
-                ->leftJoin('users as creator', 'creator.id', '=', 'a.created_by')
-                ->leftJoin('office_detail as creator_office', function ($join) {
-                    $join->on('creator_office.office_id', '=', 'creator.office_id')
-                        ->where('creator_office.language_id', 2);
-                })
-                ->where('r.advisory_id', $id)
-                ->where('r.user_id', $user->id)
-                ->whereNull('r.deleted_at')
-                ->whereNotNull('a.published_at')
-                ->first([
-                    'r.id as delivery_id',
-                    'r.read_at',
-                    'a.id',
-                    'a.title',
-                    'a.summary',
-                    'a.body',
-                    'a.published_at as sent_at',
-                    'creator_office.office_name as creator_office',
-                ]);
-
-            abort_unless($notice, 404);
-
-            if (!$notice->read_at) {
-                DB::table('master_advisory_deliveries')
-                    ->where('id', $notice->delivery_id)
-                    ->where('user_id', $user->id)
-                    ->whereNull('read_at')
-                    ->update(['read_at' => now(), 'updated_at' => now()]);
-            }
-        } else {
-            $notice = DB::table('master_short_message_deliveries as r')
-                ->join('master_short_messages as m', 'm.id', '=', 'r.message_id')
-                ->leftJoin('users as creator', 'creator.id', '=', 'm.created_by')
-                ->leftJoin('office_detail as creator_office', function ($join) {
-                    $join->on('creator_office.office_id', '=', 'creator.office_id')
-                        ->where('creator_office.language_id', 2);
-                })
-                ->where('r.message_id', $id)
-                ->where('r.user_id', $user->id)
-                ->whereNull('r.deleted_at')
-                ->where('m.expires_at', '>', now('Asia/Kathmandu'))
-                ->first([
-                    'r.id as delivery_id',
-                    'r.read_at',
-                    'm.id',
-                    'm.title',
-                    'm.body',
-                    'm.sent_at',
-                    'm.expires_at',
-                    'creator_office.office_name as creator_office',
-===== 7. LOGIN VIEW EMPLOYEE SECTION =====
-350-/* Employee login */
-351-#login-body .employee-login-row {
-352-    min-height: 0;
-353-}
-354-
-355-.employee-compact-input {
-356-    display: block;
-357-    width: 100%;
-358-    max-width: none;
-359-    height: 38px;
-360-    box-sizing: border-box;
-361-    font-size: 13px;
-362-}
-363-
-364-.employee-compact-input::placeholder,
-365:#employee-id::placeholder {
-366-    color: #a3a3a3;
-367-    opacity: 1;
-368-    font-family: 'Open Sans', sans-serif;
-369-    font-size: 12px;
-370-}
-371-
-372-#login-body .employee-progress {
-373-    margin-left: 4px;
-374-    color: #888;
-375-    font-size: 11px;
-376-    white-space: nowrap;
-377-}
-378-
-379-#login-body .employee-action-row {
-380-    display: flex;
-381-    justify-content: flex-end;
-382-    align-items: center;
-383-    flex-wrap: nowrap;
-384-    gap: 8px;
-385-}
-386-
-387-#login-body .employee-action-row .btn {
-388-    min-width: 82px;
-389-}
-390-
-391-#login-body .employee-message-slot .alert {
-392-    max-height: 90px;
-393-}
-394-
-395-/* Footer */
-396-#login-body footer.main-footer {
-397-    flex: 0 0 auto;
-398-    margin-top: auto;
-399-    background: var(--theme-footer-bg) !important;
-400-    border-top: 1px solid var(--theme-footer-bg);
+}
+========== PHOTO STUDIO ROUTE DEFINITIONS ==========
+routes/web.php.bak-pub-nepali-date-20261125-448-
+routes/web.php.bak-pub-nepali-date-20261125-449-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.bak-pub-nepali-date-20261125-450-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.bak-pub-nepali-date-20261125-451-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.bak-pub-nepali-date-20261125-452-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.bak-pub-nepali-date-20261125:453:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.bak-pub-nepali-date-20261125:454:        'as' => 'admin.photo-studio.create',
+routes/web.php.bak-pub-nepali-date-20261125-455-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.bak-pub-nepali-date-20261125-456-    ]);
+routes/web.php.bak-pub-nepali-date-20261125:457:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.bak-pub-nepali-date-20261125:458:        'as' => 'admin.photo-studio.preview',
+routes/web.php.bak-pub-nepali-date-20261125-459-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.bak-pub-nepali-date-20261125-460-    ]);
+routes/web.php.bak-pub-nepali-date-20261125:461:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.bak-pub-nepali-date-20261125:462:        'as' => 'admin.photo-studio.download',
+routes/web.php.bak-pub-nepali-date-20261125-463-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.bak-pub-nepali-date-20261125-464-    ]);
+routes/web.php.bak-pub-nepali-date-20261125:465:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.bak-pub-nepali-date-20261125:466:        'as' => 'admin.photo-studio.reject',
+routes/web.php.bak-pub-nepali-date-20261125-467-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.bak-pub-nepali-date-20261125-468-    ]);
+routes/web.php.bak-pub-nepali-date-20261125-469-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.bak-pub-nepali-date-20261125-470-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.bak-pub-nepali-date-20261125-471-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-737-                @else
-738-                    <span class="active" aria-current="page">Web / Circular</span>
-739-                    <a href="{{ route('employee.portal.login') }}">Employee</a>
-740-                @endif
-741-                <a href="https://mail.nepal.gov.np"
-742-                   target="_blank"
-743-                   rel="noopener noreferrer">Mail</a>
-744-                <a href="https://dor.gov.np/home"
-745-                   class="login-home-tab"
-746-                   aria-label="Home"
-747-                   title="Home"><i class="fa fa-home" aria-hidden="true"></i></a>
-748-            </nav>
-749-        </div>
-750-
-751-                @php
-752:                    $employeeState = session('employee_lookup_state');
-753-
-754-                    // Display-only reset; preserve shared session and OTP workflows.
-755-                    $employeeFreshStart = $employeeState === 'linked'
-756:                        && !session('employee_lookup_valid');
-757-
-758-                    $employeeDisplayState = $employeeFreshStart ? null : $employeeState;
-759:                    $employeeLookupValid = !$employeeFreshStart && session('employee_lookup_valid');
-760-
-761-                    $employeeMessages = [];
-762-                    $employeeMessageType = 'info';
-763-
-764-                    if ($errors->any()) {
-765-                        $employeeMessages = $errors->all();
-766-                        $employeeMessageType = 'danger';
-767:                    } elseif (session('employee_lookup_error')) {
-768:                        $employeeMessages[] = session('employee_lookup_error');
-769-                        $employeeMessageType = 'danger';
-770-                    } elseif (session('employee_contact_lookup_error')) {
-771-                        $employeeMessages[] = session('employee_contact_lookup_error');
-772-                        $employeeMessageType = 'danger';
-773-                    } elseif (session('employee_registration_error')) {
-774-                        $employeeMessages[] = session('employee_registration_error');
-775-                        $employeeMessageType = 'danger';
-776-                    } elseif (session('employee_login_success')) {
-777-                        $employeeMessages[] = session('employee_login_success');
-778-                        $employeeMessageType = 'success';
-779-                    } elseif (session('employee_login_error')) {
-780-                        $employeeMessages[] = session('employee_login_error');
-781-                        $employeeMessageType = 'danger';
-782-                    } elseif (session('employee_account_error')) {
-783-                        $employeeMessages[] = session('employee_account_error');
-784-                        $employeeMessageType = 'danger';
-785-                    } elseif (session('employee_account_otp_sent')) {
-786-                        $employeeMessages[] = session('employee_account_otp_sent');
-787-                        $employeeMessageType = 'success';
-788-                    } elseif (session('employee_otp_sent')) {
-789-                        $employeeMessages[] = session('employee_otp_sent');
-790-                        $employeeMessageType = 'success';
-791-                    } elseif (session('employee_access_request_message')) {
-792-                        $employeeMessages[] = session('employee_access_request_message');
-793-                        $employeeMessageType = 'info';
-794-                    } elseif ($employeeDisplayState === 'linked') {
-795-                        $employeeMessages[] = 'Employee account found. Enter your password to log in.';
-796-                        $employeeMessageType = 'success';
-797-                    } elseif ($employeeDisplayState === 'pending') {
-798-                        $employeeMessages[] = 'Your Employee Account Access Request is under review. Please wait for the concerned office.';
-799-                    } elseif ($employeeDisplayState === 'approved') {
-800-                        $employeeMessages[] = 'Your access request is approved. You can now verify your email and create your account.';
-801-                        $employeeMessageType = 'success';
-802-                    } elseif ($employeeDisplayState === 'registration_approved') {
-803-                        $employeeMessages[] = 'Your Registration is approved. Continue with account setup using the email verified during registration.';
-804-                        $employeeMessageType = 'success';
-805-                    } elseif ($employeeDisplayState === 'request') {
-806-                        $employeeMessages[] = 'Employee ID verified. You can now submit an Employee Account Access Request.';
-807-                        $employeeMessageType = 'success';
-808-                    } elseif ($employeeDisplayState === 'contact_not_found') {
-809-                        $employeeMessages[] = 'No matching Employee Master record was found using the supplied contact. You may proceed to Preliminary Registration.';
-810-                        $employeeMessageType = 'warning';
-811-                    } elseif (in_array($employeeDisplayState, ['not_found', 'contact_retry'], true)) {
-812:                        $employeeMessages[] = 'Employee ID was not found. Check your registered email or mobile in the next step.';
-813-                        $employeeMessageType = 'warning';
-814-                    }
-815-
-816-                    $employeeStep = match ($employeeDisplayState) {
-817-                        'linked', 'pending', 'approved', 'registration_approved', 'request' => 3,
-818-                        'not_found', 'contact_retry' => 2,
-819-                        'contact_not_found' => 3,
-820-                        default => 1,
-821-                    };
-822-                @endphp
-823-
-824-        <div id="login">
-825-
-826-            @if(!$employeePortalOnly)
-827-            <div id="admin-login-panel"
-828-                 class="login-tab-panel {{ $showEmployeeTab ? '' : 'active' }}">
-829-            <div class="login-message-slot" role="status" aria-live="polite">
-830-                @if(!empty($error_message))
-831-                    <div class="alert alert-danger" role="alert">
-832-                        {{ $error_message }}
-833-                    </div>
-834-                @endif
-835-            </div>
-836-            <form name="login" id="loginform" class="form-vertical no-padding no-margin" action="{{ route('admin.login') }}" method="post">
-837-                @csrf
-838-                @if (!empty($officeContext))
-839-                    <input type="hidden" name="office" value="{{ $officeContext['office'] }}">
-840-                    <input type="hidden" name="office_sig" value="{{ $officeContext['office_sig'] }}">
-841-                @endif
-842-                <div class="row">
-843-                    <div class="col-3">
-844-                        <div class="lock">
-845-                            <i class="fa fa-lock"></i>
-846-                        </div>
-847-                    </div>
+routes/web.php.bak-grms-routes-20261117-338-
+routes/web.php.bak-grms-routes-20261117-339-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.bak-grms-routes-20261117-340-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.bak-grms-routes-20261117-341-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.bak-grms-routes-20261117-342-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.bak-grms-routes-20261117:343:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.bak-grms-routes-20261117:344:        'as' => 'admin.photo-studio.create',
+routes/web.php.bak-grms-routes-20261117-345-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.bak-grms-routes-20261117-346-    ]);
+routes/web.php.bak-grms-routes-20261117:347:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.bak-grms-routes-20261117:348:        'as' => 'admin.photo-studio.preview',
+routes/web.php.bak-grms-routes-20261117-349-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.bak-grms-routes-20261117-350-    ]);
+routes/web.php.bak-grms-routes-20261117:351:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.bak-grms-routes-20261117:352:        'as' => 'admin.photo-studio.download',
+routes/web.php.bak-grms-routes-20261117-353-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.bak-grms-routes-20261117-354-    ]);
+routes/web.php.bak-grms-routes-20261117:355:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.bak-grms-routes-20261117:356:        'as' => 'admin.photo-studio.reject',
+routes/web.php.bak-grms-routes-20261117-357-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.bak-grms-routes-20261117-358-    ]);
+routes/web.php.bak-grms-routes-20261117-359-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.bak-grms-routes-20261117-360-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.bak-grms-routes-20261117-361-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-909-                    </div>
-910-                    <div class="col-9">
-911-                        <div class="control-wrap">
-912-                            <h4>Employee Login</h4>
-913-
-914-
-915-
-916-
-917-                @if(!in_array($employeeDisplayState, ['not_found', 'contact_retry', 'linked', 'pending', 'approved', 'registration_approved', 'request'], true))
-918-                    <form method="POST" action="{{ route('employee.account.lookup') }}">
-919-                        @csrf
-920-                        <div class="form-group">
-921-                            <input
-922-                                type="text"
-923-                                class="form-control employee-compact-input"
-924:                                id="employee-id"
-925-                                name="employee_id"
-926:                                placeholder="Registered Employee ID"
-927-                                value="{{ old('employee_id', session('employee_last_lookup_id')) }}"
-928-                                maxlength="100"
-929-                                autocomplete="off"
-930-                                required
-931-                            >
-932-                        </div>
-933-                        <div class="employee-action-row">
-934:                            <button type="submit" class="btn btn-secondary">Check</button>
-935-                            @if($employeeDisplayState === 'contact_not_found')
-936-                                <a href="{{ route('employee.registration.form') }}"
-937:                                   class="btn btn-primary">Register</a>
-938-                            @else
-939:                                <button type="button" class="btn btn-secondary" disabled>Register</button>
-940-                            @endif
-941-                            @if($employeeStep < 3)
-942-                                <span class="employee-progress">{{ $employeeStep }}/3</span>
-943-                            @endif
-944-                        </div>
-945-                    </form>
-946-                @endif
-947-
-948-                @if(in_array($employeeDisplayState, ['not_found', 'contact_retry']))
-949:                    <form method="POST" action="{{ route('employee.account.lookup-by-contact') }}" class="mt-3">
-950-                        @csrf
-951:                        <input type="hidden" id="employee-contact-method" name="contact_method" value="email">
-952-                        <div class="form-group">
-953-                            <input type="text" class="form-control employee-compact-input"
-954:                                   id="employee-contact-value" name="contact_value"
-955-                                   value="{{ old('contact_value') }}" maxlength="254"
-956:                                   placeholder="Registered Email / Mobile" autocomplete="email" required>
-957-                        </div>
-958-                        <div class="employee-action-row">
-959:                            <button type="submit" class="btn btn-secondary">Check</button>
-960-                            @if($employeeStep < 3)
-961-                                <span class="employee-progress">{{ $employeeStep }}/3</span>
-962-                            @endif
-963-                        </div>
-964-                    </form>
-965-                    <script>
-966-                        (function () {
-967:                            var method = document.getElementById('employee-contact-method');
-968:                            var input = document.getElementById('employee-contact-value');
-969-                            if (!method || !input) return;
-970-
-971-                            function updateContactMethod() {
-972-                                var value = input.value.trim();
-973-                                var isEmail = value.indexOf('@') !== -1;
-974-                                method.value = isEmail ? 'email' : 'mobile';
-975-                                input.setAttribute('autocomplete', isEmail ? 'email' : 'tel');
-976-                            }
-977-
-978-                            input.addEventListener('input', updateContactMethod);
-979-                            updateContactMethod();
-980-                        })();
-981-                    </script>
-982-                @endif
-983-
-984-                @if($employeeLookupValid || $employeeDisplayState === 'registration_approved')
-985-                    @if($employeeDisplayState === 'linked')
-986-                        <form method="POST" action="{{ route('employee.login') }}">
-987-                            @csrf
-988-                            <div class="form-group">
-989-                                <label for="employee-password">Employee Password</label>
-990-                                <input
-991-                                    type="password"
-992-                                    class="form-control"
-993-                                    id="employee-password"
-994-                                    name="password"
-995-                                    autocomplete="current-password"
-996-                                    required
-997-                                >
-998-                            </div>
-999-                            <button type="submit" class="btn btn-block btn-primary">
-1000-                                Employee Login
-1001-                            </button>
-1002-                            <a href="{{ route('employee.password.request') }}"
-1003-                               class="block-hint pull-right"
+routes/web.php.bak_legacy_mapping_20261203_160642-478-
+routes/web.php.bak_legacy_mapping_20261203_160642-479-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.bak_legacy_mapping_20261203_160642-480-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.bak_legacy_mapping_20261203_160642-481-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.bak_legacy_mapping_20261203_160642-482-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.bak_legacy_mapping_20261203_160642:483:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.bak_legacy_mapping_20261203_160642:484:        'as' => 'admin.photo-studio.create',
+routes/web.php.bak_legacy_mapping_20261203_160642-485-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.bak_legacy_mapping_20261203_160642-486-    ]);
+routes/web.php.bak_legacy_mapping_20261203_160642:487:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.bak_legacy_mapping_20261203_160642:488:        'as' => 'admin.photo-studio.preview',
+routes/web.php.bak_legacy_mapping_20261203_160642-489-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.bak_legacy_mapping_20261203_160642-490-    ]);
+routes/web.php.bak_legacy_mapping_20261203_160642:491:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.bak_legacy_mapping_20261203_160642:492:        'as' => 'admin.photo-studio.download',
+routes/web.php.bak_legacy_mapping_20261203_160642-493-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.bak_legacy_mapping_20261203_160642-494-    ]);
+routes/web.php.bak_legacy_mapping_20261203_160642:495:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
+routes/web.php.bak_legacy_mapping_20261203_160642:496:        'as' => 'admin.photo-studio.existing-download',
+routes/web.php.bak_legacy_mapping_20261203_160642-497-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
+routes/web.php.bak_legacy_mapping_20261203_160642-498-    ]);
+routes/web.php.bak_legacy_mapping_20261203_160642:499:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.bak_legacy_mapping_20261203_160642:500:        'as' => 'admin.photo-studio.reject',
+routes/web.php.bak_legacy_mapping_20261203_160642-501-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.bak_legacy_mapping_20261203_160642-502-    ]);
+routes/web.php.bak_legacy_mapping_20261203_160642-503-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.bak_legacy_mapping_20261203_160642-504-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.bak_legacy_mapping_20261203_160642-505-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-1058-                                        required
-1059-                                    >
-1060-                                </div>
-1061-
-1062-                                <button type="submit" class="btn btn-block btn-success">
-1063-                                    Verify OTP and Create Employee Account
-1064-                                </button>
-1065-                            </form>
-1066-                        @endif
-1067-
-1068-                    @elseif($employeeDisplayState === 'registration_approved')
-1069-                        @if(!session('employee_registration_account_otp_pending'))
-1070-                            <form method="POST" action="{{ route('employee.registration-account.send-otp') }}">
-1071-                                @csrf
-1072-                                <button type="submit" class="btn btn-block btn-primary">
-1073:                                    Send Account Setup OTP to Registered Email
-1074-                                </button>
-1075-                            </form>
-1076-                        @else
-1077-                            <form method="POST" action="{{ route('employee.registration-account.verify') }}" class="mt-3">
-1078-                                @csrf
-1079-
-1080-                                <div class="form-group">
-1081-                                    <label for="registration_account_otp">Email OTP</label>
-1082-                                    <input
-1083-                                        type="text"
-1084-                                        name="otp"
-1085-                                        id="registration_account_otp"
-1086-                                        class="form-control"
-1087-                                        inputmode="numeric"
-1088-                                        pattern="[0-9]{6}"
-1089-                                        maxlength="6"
-1090-                                        autocomplete="one-time-code"
-1091-                                        required
-1092-                                    >
-1093-                                </div>
-1094-
-1095-                                <div class="form-group">
-1096-                                    <label for="registration_account_password">New Password</label>
-1097-                                    <input
-1098-                                        type="password"
-1099-                                        name="password"
-1100-                                        id="registration_account_password"
-1101-                                        class="form-control"
-1102-                                        minlength="8"
-1103-                                        autocomplete="new-password"
-1104-                                        required
-1105-                                    >
-1106-                                </div>
-1107-
-1108-                                <div class="form-group">
-===== 8. PHOTO STUDIO ROUTES =====
-routes/web.php-170-        'uses' => 'Employee\\EmployeeProfileCompletionController@update',
-routes/web.php-171-    ]);
-routes/web.php-172-
-routes/web.php-173-    Route::post('photo-studio/preview', [
-routes/web.php-174-        'as' => 'employee.profile.photo.create',
-routes/web.php:175:        'uses' => 'Employee\\EmployeePhotoStudioController@createPreview',
-routes/web.php-176-    ]);
-routes/web.php-177-
-routes/web.php-178-    Route::get('photo-studio/preview/{token}', [
-routes/web.php-179-        'as' => 'employee.profile.photo.preview',
-routes/web.php:180:        'uses' => 'Employee\\EmployeePhotoStudioController@showPreview',
-routes/web.php-181-    ])->where('token', '[a-f0-9]{48}');
-routes/web.php-182-
-routes/web.php-183-    Route::get('photo-studio/download/{token}', [
-routes/web.php-184-        'as' => 'employee.profile.photo.download',
-routes/web.php:185:        'uses' => 'Employee\\EmployeePhotoStudioController@downloadPreview',
-routes/web.php-186-    ])->where('token', '[a-f0-9]{48}');
-routes/web.php-187-
-routes/web.php-188-    Route::post('photo-studio/reject', [
-routes/web.php-189-        'as' => 'employee.profile.photo.reject',
-routes/web.php:190:        'uses' => 'Employee\\EmployeePhotoStudioController@rejectPreview',
-routes/web.php-191-    ]);
-routes/web.php-192-});
-routes/web.php-193-
-routes/web.php-194-// Logout must remain accessible to preliminary Employee accounts.
-routes/web.php-195-Route::post('employee/profile/logout', [
-routes/web.php-196-    'as' => 'employee.profile.logout',
-routes/web.php-197-    'uses' => 'Employee\\EmployeeLoginController@logout',
-routes/web.php-198-])->middleware('auth:employee');
-routes/web.php-199-
-routes/web.php-200-// Public email OTP password reset for Super Admin, Office Admin and Circular Admin
-===== 9. MAIL SENDING PATTERN =====
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-316-            <p>If you did not request this, please ignore this email.</p>
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-317-        ';
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-318-
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-319-        try {
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612:320:            $sent = \Helper::sendEmail(
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-321-                $deliveryEmail,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-322-                $subject,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-323-                $content,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-324-                [],
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-325-                '',
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-326-                [],
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-327-                null,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-328-                null,
+routes/web.php.bak-flash-tabs-20261116-224537-326-
+routes/web.php.bak-flash-tabs-20261116-224537-327-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.bak-flash-tabs-20261116-224537-328-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.bak-flash-tabs-20261116-224537-329-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.bak-flash-tabs-20261116-224537-330-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.bak-flash-tabs-20261116-224537:331:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.bak-flash-tabs-20261116-224537:332:        'as' => 'admin.photo-studio.create',
+routes/web.php.bak-flash-tabs-20261116-224537-333-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.bak-flash-tabs-20261116-224537-334-    ]);
+routes/web.php.bak-flash-tabs-20261116-224537:335:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.bak-flash-tabs-20261116-224537:336:        'as' => 'admin.photo-studio.preview',
+routes/web.php.bak-flash-tabs-20261116-224537-337-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.bak-flash-tabs-20261116-224537-338-    ]);
+routes/web.php.bak-flash-tabs-20261116-224537:339:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.bak-flash-tabs-20261116-224537:340:        'as' => 'admin.photo-studio.download',
+routes/web.php.bak-flash-tabs-20261116-224537-341-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.bak-flash-tabs-20261116-224537-342-    ]);
+routes/web.php.bak-flash-tabs-20261116-224537:343:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.bak-flash-tabs-20261116-224537:344:        'as' => 'admin.photo-studio.reject',
+routes/web.php.bak-flash-tabs-20261116-224537-345-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.bak-flash-tabs-20261116-224537-346-    ]);
+routes/web.php.bak-flash-tabs-20261116-224537-347-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.bak-flash-tabs-20261116-224537-348-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.bak-flash-tabs-20261116-224537-349-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-199-            <p>If you did not request this, please ignore this email.</p>
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-200-        ';
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-201-
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-202-        try {
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php:203:            $sent = \Helper::sendEmail(
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-204-                $deliveryEmail,
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-205-                $subject,
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-206-                $content,
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-207-                [],
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-208-                '',
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-209-                [],
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-210-                null,
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-211-                null,
+routes/web.php.bak-ticker-sort-20261123-221638-442-
+routes/web.php.bak-ticker-sort-20261123-221638-443-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.bak-ticker-sort-20261123-221638-444-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.bak-ticker-sort-20261123-221638-445-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.bak-ticker-sort-20261123-221638-446-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.bak-ticker-sort-20261123-221638:447:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.bak-ticker-sort-20261123-221638:448:        'as' => 'admin.photo-studio.create',
+routes/web.php.bak-ticker-sort-20261123-221638-449-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.bak-ticker-sort-20261123-221638-450-    ]);
+routes/web.php.bak-ticker-sort-20261123-221638:451:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.bak-ticker-sort-20261123-221638:452:        'as' => 'admin.photo-studio.preview',
+routes/web.php.bak-ticker-sort-20261123-221638-453-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.bak-ticker-sort-20261123-221638-454-    ]);
+routes/web.php.bak-ticker-sort-20261123-221638:455:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.bak-ticker-sort-20261123-221638:456:        'as' => 'admin.photo-studio.download',
+routes/web.php.bak-ticker-sort-20261123-221638-457-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.bak-ticker-sort-20261123-221638-458-    ]);
+routes/web.php.bak-ticker-sort-20261123-221638:459:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.bak-ticker-sort-20261123-221638:460:        'as' => 'admin.photo-studio.reject',
+routes/web.php.bak-ticker-sort-20261123-221638-461-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.bak-ticker-sort-20261123-221638-462-    ]);
+routes/web.php.bak-ticker-sort-20261123-221638-463-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.bak-ticker-sort-20261123-221638-464-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.bak-ticker-sort-20261123-221638-465-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-528-            <p>If you did not request this, please ignore this email.</p>
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-529-        ';
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-530-
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-531-        try {
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php:532:            $sent = \Helper::sendEmail(
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-533-                $deliveryEmail,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-534-                $subject,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-535-                $content,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-536-                [],
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-537-                '',
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-538-                [],
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-539-                null,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-540-                null,
+routes/web.php.backup-home-template-20261126-449-
+routes/web.php.backup-home-template-20261126-450-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.backup-home-template-20261126-451-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.backup-home-template-20261126-452-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.backup-home-template-20261126-453-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.backup-home-template-20261126:454:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.backup-home-template-20261126:455:        'as' => 'admin.photo-studio.create',
+routes/web.php.backup-home-template-20261126-456-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.backup-home-template-20261126-457-    ]);
+routes/web.php.backup-home-template-20261126:458:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.backup-home-template-20261126:459:        'as' => 'admin.photo-studio.preview',
+routes/web.php.backup-home-template-20261126-460-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.backup-home-template-20261126-461-    ]);
+routes/web.php.backup-home-template-20261126:462:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.backup-home-template-20261126:463:        'as' => 'admin.photo-studio.download',
+routes/web.php.backup-home-template-20261126-464-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.backup-home-template-20261126-465-    ]);
+routes/web.php.backup-home-template-20261126:466:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.backup-home-template-20261126:467:        'as' => 'admin.photo-studio.reject',
+routes/web.php.backup-home-template-20261126-468-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.backup-home-template-20261126-469-    ]);
+routes/web.php.backup-home-template-20261126-470-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.backup-home-template-20261126-471-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.backup-home-template-20261126-472-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-app/Http/Controllers/Employee/EmployeeAccountSetupController.php-252-            <p>If you did not request this, please contact your office.</p>
-app/Http/Controllers/Employee/EmployeeAccountSetupController.php-253-        ';
-app/Http/Controllers/Employee/EmployeeAccountSetupController.php-254-
-app/Http/Controllers/Employee/EmployeeAccountSetupController.php-255-        try {
-app/Http/Controllers/Employee/EmployeeAccountSetupController.php:256:            $sent = \Helper::sendEmail(
-app/Http/Controllers/Employee/EmployeeAccountSetupController.php-257-                $deliveryEmail,
-app/Http/Controllers/Employee/EmployeeAccountSetupController.php-258-                $subject,
-app/Http/Controllers/Employee/EmployeeAccountSetupController.php-259-                $content,
-app/Http/Controllers/Employee/EmployeeAccountSetupController.php-260-                [],
-app/Http/Controllers/Employee/EmployeeAccountSetupController.php-261-                '',
-app/Http/Controllers/Employee/EmployeeAccountSetupController.php-262-                [],
-app/Http/Controllers/Employee/EmployeeAccountSetupController.php-263-                null,
-app/Http/Controllers/Employee/EmployeeAccountSetupController.php-264-                null,
+routes/web.php.backup-appsheet-441-
+routes/web.php.backup-appsheet-442-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.backup-appsheet-443-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.backup-appsheet-444-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.backup-appsheet-445-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.backup-appsheet:446:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.backup-appsheet:447:        'as' => 'admin.photo-studio.create',
+routes/web.php.backup-appsheet-448-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.backup-appsheet-449-    ]);
+routes/web.php.backup-appsheet:450:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.backup-appsheet:451:        'as' => 'admin.photo-studio.preview',
+routes/web.php.backup-appsheet-452-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.backup-appsheet-453-    ]);
+routes/web.php.backup-appsheet:454:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.backup-appsheet:455:        'as' => 'admin.photo-studio.download',
+routes/web.php.backup-appsheet-456-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.backup-appsheet-457-    ]);
+routes/web.php.backup-appsheet:458:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.backup-appsheet:459:        'as' => 'admin.photo-studio.reject',
+routes/web.php.backup-appsheet-460-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.backup-appsheet-461-    ]);
+routes/web.php.backup-appsheet-462-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.backup-appsheet-463-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.backup-appsheet-464-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237-316-            <p>If you did not request this, please ignore this email.</p>
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237-317-        ';
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237-318-
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237-319-        try {
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237:320:            $sent = \Helper::sendEmail(
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237-321-                $deliveryEmail,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237-322-                $subject,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237-323-                $content,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237-324-                [],
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237-325-                '',
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237-326-                [],
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237-327-                null,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194237-328-                null,
+routes/web.php.backup_employee_master_20261208_100033-558-
+routes/web.php.backup_employee_master_20261208_100033-559-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.backup_employee_master_20261208_100033-560-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.backup_employee_master_20261208_100033-561-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.backup_employee_master_20261208_100033-562-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.backup_employee_master_20261208_100033:563:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.backup_employee_master_20261208_100033:564:        'as' => 'admin.photo-studio.create',
+routes/web.php.backup_employee_master_20261208_100033-565-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.backup_employee_master_20261208_100033-566-    ]);
+routes/web.php.backup_employee_master_20261208_100033:567:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.backup_employee_master_20261208_100033:568:        'as' => 'admin.photo-studio.preview',
+routes/web.php.backup_employee_master_20261208_100033-569-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.backup_employee_master_20261208_100033-570-    ]);
+routes/web.php.backup_employee_master_20261208_100033:571:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.backup_employee_master_20261208_100033:572:        'as' => 'admin.photo-studio.download',
+routes/web.php.backup_employee_master_20261208_100033-573-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.backup_employee_master_20261208_100033-574-    ]);
+routes/web.php.backup_employee_master_20261208_100033:575:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
+routes/web.php.backup_employee_master_20261208_100033:576:        'as' => 'admin.photo-studio.existing-download',
+routes/web.php.backup_employee_master_20261208_100033-577-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
+routes/web.php.backup_employee_master_20261208_100033-578-    ]);
+routes/web.php.backup_employee_master_20261208_100033:579:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.backup_employee_master_20261208_100033:580:        'as' => 'admin.photo-studio.reject',
+routes/web.php.backup_employee_master_20261208_100033-581-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.backup_employee_master_20261208_100033-582-    ]);
+routes/web.php.backup_employee_master_20261208_100033-583-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.backup_employee_master_20261208_100033-584-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.backup_employee_master_20261208_100033-585-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-app/Http/Controllers/Employee/EmployeePasswordResetController.php-116-            $resetUrl = route('employee.password.reset', ['token' => $token]);
-app/Http/Controllers/Employee/EmployeePasswordResetController.php-117-
-app/Http/Controllers/Employee/EmployeePasswordResetController.php-118-            // Use the default government SMTP mailer for every recipient domain.
-app/Http/Controllers/Employee/EmployeePasswordResetController.php-119-            // Separate simple HTML and Plain Text templates improve compatibility.
-app/Http/Controllers/Employee/EmployeePasswordResetController.php:120:            $sent = \Helper::sendEmail(
-app/Http/Controllers/Employee/EmployeePasswordResetController.php-121-                $deliveryEmail,
-app/Http/Controllers/Employee/EmployeePasswordResetController.php-122-                'Department of Roads - Employee Password Reset',
-app/Http/Controllers/Employee/EmployeePasswordResetController.php-123-                '',
-app/Http/Controllers/Employee/EmployeePasswordResetController.php-124-                [],
-app/Http/Controllers/Employee/EmployeePasswordResetController.php-125-                '',
-app/Http/Controllers/Employee/EmployeePasswordResetController.php-126-                [],
-app/Http/Controllers/Employee/EmployeePasswordResetController.php-127-                null,
-app/Http/Controllers/Employee/EmployeePasswordResetController.php-128-                null,
+routes/web.php.backup_master_routes_20261204_185432-492-
+routes/web.php.backup_master_routes_20261204_185432-493-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.backup_master_routes_20261204_185432-494-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.backup_master_routes_20261204_185432-495-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.backup_master_routes_20261204_185432-496-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.backup_master_routes_20261204_185432:497:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.backup_master_routes_20261204_185432:498:        'as' => 'admin.photo-studio.create',
+routes/web.php.backup_master_routes_20261204_185432-499-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.backup_master_routes_20261204_185432-500-    ]);
+routes/web.php.backup_master_routes_20261204_185432:501:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.backup_master_routes_20261204_185432:502:        'as' => 'admin.photo-studio.preview',
+routes/web.php.backup_master_routes_20261204_185432-503-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.backup_master_routes_20261204_185432-504-    ]);
+routes/web.php.backup_master_routes_20261204_185432:505:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.backup_master_routes_20261204_185432:506:        'as' => 'admin.photo-studio.download',
+routes/web.php.backup_master_routes_20261204_185432-507-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.backup_master_routes_20261204_185432-508-    ]);
+routes/web.php.backup_master_routes_20261204_185432:509:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
+routes/web.php.backup_master_routes_20261204_185432:510:        'as' => 'admin.photo-studio.existing-download',
+routes/web.php.backup_master_routes_20261204_185432-511-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
+routes/web.php.backup_master_routes_20261204_185432-512-    ]);
+routes/web.php.backup_master_routes_20261204_185432:513:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.backup_master_routes_20261204_185432:514:        'as' => 'admin.photo-studio.reject',
+routes/web.php.backup_master_routes_20261204_185432-515-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.backup_master_routes_20261204_185432-516-    ]);
+routes/web.php.backup_master_routes_20261204_185432-517-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.backup_master_routes_20261204_185432-518-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.backup_master_routes_20261204_185432-519-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-app/Http/Controllers/HomeController.php-519-                        $contactBcc = [];
-app/Http/Controllers/HomeController.php-520-                    }
-app/Http/Controllers/HomeController.php-521-
-app/Http/Controllers/HomeController.php-522-                    $email = !empty($toEmail)
-app/Http/Controllers/HomeController.php:523:                        ? Helper::sendEmail(
-app/Http/Controllers/HomeController.php-524-                            $toEmail,
-app/Http/Controllers/HomeController.php-525-                            $subject,
-app/Http/Controllers/HomeController.php-526-                            $home,
-app/Http/Controllers/HomeController.php-527-                            [],
-app/Http/Controllers/HomeController.php-528-                            '',
-app/Http/Controllers/HomeController.php-529-                            $contactCc,
-app/Http/Controllers/HomeController.php-530-                            null,
-app/Http/Controllers/HomeController.php-531-                            null,
+routes/web.php.pre-flash-box-settings-20261117-080141-328-
+routes/web.php.pre-flash-box-settings-20261117-080141-329-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.pre-flash-box-settings-20261117-080141-330-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.pre-flash-box-settings-20261117-080141-331-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.pre-flash-box-settings-20261117-080141-332-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.pre-flash-box-settings-20261117-080141:333:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.pre-flash-box-settings-20261117-080141:334:        'as' => 'admin.photo-studio.create',
+routes/web.php.pre-flash-box-settings-20261117-080141-335-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.pre-flash-box-settings-20261117-080141-336-    ]);
+routes/web.php.pre-flash-box-settings-20261117-080141:337:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.pre-flash-box-settings-20261117-080141:338:        'as' => 'admin.photo-studio.preview',
+routes/web.php.pre-flash-box-settings-20261117-080141-339-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.pre-flash-box-settings-20261117-080141-340-    ]);
+routes/web.php.pre-flash-box-settings-20261117-080141:341:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.pre-flash-box-settings-20261117-080141:342:        'as' => 'admin.photo-studio.download',
+routes/web.php.pre-flash-box-settings-20261117-080141-343-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.pre-flash-box-settings-20261117-080141-344-    ]);
+routes/web.php.pre-flash-box-settings-20261117-080141:345:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.pre-flash-box-settings-20261117-080141:346:        'as' => 'admin.photo-studio.reject',
+routes/web.php.pre-flash-box-settings-20261117-080141-347-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.pre-flash-box-settings-20261117-080141-348-    ]);
+routes/web.php.pre-flash-box-settings-20261117-080141-349-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.pre-flash-box-settings-20261117-080141-350-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.pre-flash-box-settings-20261117-080141-351-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-app/Http/Controllers/HomeController.php-553-                        ? config('general.email.test_email_to')
-app/Http/Controllers/HomeController.php-554-                        : $uniqueOfficeEmails;
-app/Http/Controllers/HomeController.php-555-
-app/Http/Controllers/HomeController.php-556-                    $email = !empty($toEmail)
-app/Http/Controllers/HomeController.php:557:                        ? Helper::sendEmail($toEmail, $subject, $home, [], '', $feedbackCc, null, null, null, null, true)
-app/Http/Controllers/HomeController.php-558-                        : false;
-app/Http/Controllers/HomeController.php-559-                }
-app/Http/Controllers/HomeController.php-560-
-app/Http/Controllers/HomeController.php-561-                if ($email) {
-app/Http/Controllers/HomeController.php-562-                    Session::flash('class', 'alert alert-success');
-app/Http/Controllers/HomeController.php-563-                    Session::flash('message', 'Your feedback is sent successfully.');
-app/Http/Controllers/HomeController.php-564-                } else {
-app/Http/Controllers/HomeController.php-565-                    Session::flash('class', 'alert alert-danger');
+routes/web.php-140-    Route::post('complete', [
+routes/web.php-141-        'as' => 'employee.master-profile.complete.update',
+routes/web.php-142-        'uses' => 'Employee\\EmployeeMasterProfileCompletionController@update',
+routes/web.php-143-    ]);
+routes/web.php-144-
+routes/web.php:145:    Route::post('photo-studio/preview', [
+routes/web.php:146:        'as' => 'employee.master-profile.photo.create',
+routes/web.php-147-        'uses' => 'Employee\\EmployeePhotoStudioController@createPreview',
+routes/web.php-148-    ]);
+routes/web.php-149-
+routes/web.php:150:    Route::get('photo-studio/preview/{token}', [
+routes/web.php:151:        'as' => 'employee.master-profile.photo.preview',
+routes/web.php-152-        'uses' => 'Employee\\EmployeePhotoStudioController@showPreview',
+routes/web.php-153-    ])->where('token', '[a-f0-9]{48}');
+routes/web.php-154-
+routes/web.php:155:    Route::get('photo-studio/download/{token}', [
+routes/web.php:156:        'as' => 'employee.master-profile.photo.download',
+routes/web.php-157-        'uses' => 'Employee\\EmployeePhotoStudioController@downloadPreview',
+routes/web.php-158-    ])->where('token', '[a-f0-9]{48}');
+routes/web.php-159-
+routes/web.php:160:    Route::post('photo-studio/reject', [
+routes/web.php:161:        'as' => 'employee.master-profile.photo.reject',
+routes/web.php-162-        'uses' => 'Employee\\EmployeePhotoStudioController@rejectPreview',
+routes/web.php-163-    ]);
+routes/web.php-164-});
+routes/web.php-165-
+routes/web.php-166-// Employee Self-Service Portal
 --
-app/Http/Controllers/HomeController.php-1112-            if ($is_email_test_mode) $toEmail = config('general.email.test_email_to');
-app/Http/Controllers/HomeController.php-1113-
-app/Http/Controllers/HomeController.php-1114-            // dd($toEmail);
-app/Http/Controllers/HomeController.php-1115-
-app/Http/Controllers/HomeController.php:1116:            $email = Helper::sendEmail($toEmail, $subject, $home);
-app/Http/Controllers/HomeController.php-1117-
-app/Http/Controllers/HomeController.php-1118-            Session::flash('class', 'alert alert-success');
-app/Http/Controllers/HomeController.php-1119-            Session::flash('message', 'Your login request has been sent successfully. We will do the needful as soon as possible. Thank you.');
-app/Http/Controllers/HomeController.php-1120-            return redirect()->back();
-app/Http/Controllers/HomeController.php-1121-        }
-app/Http/Controllers/HomeController.php-1122-    }
-app/Http/Controllers/HomeController.php-1123-
-app/Http/Controllers/HomeController.php-1124-    public function siteMap($subdomain = 'home')
+routes/web.php-217-    Route::post('complete', [
+routes/web.php-218-        'as' => 'employee.profile.complete.update',
+routes/web.php-219-        'uses' => 'Employee\\EmployeeProfileCompletionController@update',
+routes/web.php-220-    ]);
+routes/web.php-221-
+routes/web.php:222:    Route::post('photo-studio/preview', [
+routes/web.php-223-        'as' => 'employee.profile.photo.create',
+routes/web.php-224-        'uses' => 'Employee\\EmployeePhotoStudioController@createPreview',
+routes/web.php-225-    ]);
+routes/web.php-226-
+routes/web.php:227:    Route::get('photo-studio/preview/{token}', [
+routes/web.php-228-        'as' => 'employee.profile.photo.preview',
+routes/web.php-229-        'uses' => 'Employee\\EmployeePhotoStudioController@showPreview',
+routes/web.php-230-    ])->where('token', '[a-f0-9]{48}');
+routes/web.php-231-
+routes/web.php:232:    Route::get('photo-studio/download/{token}', [
+routes/web.php-233-        'as' => 'employee.profile.photo.download',
+routes/web.php-234-        'uses' => 'Employee\\EmployeePhotoStudioController@downloadPreview',
+routes/web.php-235-    ])->where('token', '[a-f0-9]{48}');
+routes/web.php-236-
+routes/web.php:237:    Route::post('photo-studio/reject', [
+routes/web.php-238-        'as' => 'employee.profile.photo.reject',
+routes/web.php-239-        'uses' => 'Employee\\EmployeePhotoStudioController@rejectPreview',
+routes/web.php-240-    ]);
+routes/web.php-241-});
+routes/web.php-242-
 --
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-469-                    ? config('general.email.test_email_to')
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-470-                    : $uniqueOfficeEmails;
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-471-
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-472-                $email = !empty($toEmail)
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117:473:                    ? Helper::sendEmail($toEmail, $subject, $home, [], '', $feedbackCc, null, null, null, null, true)
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-474-                    : false;
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-475-
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-476-                if ($email) {
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-477-                    Session::flash('class', 'alert alert-success');
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-478-                    Session::flash('message', 'Your feedback is sent successfully.');
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-479-                } else {
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-480-                    Session::flash('class', 'alert alert-danger');
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-481-                    Session::flash('message', 'Feedback could not be sent. Please contact the concerned office.');
+routes/web.php-1057-
+routes/web.php-1058-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php-1059-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php-1060-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php-1061-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php:1062:    Route::post('photo-studio/{type}/preview', [
+routes/web.php:1063:        'as' => 'admin.photo-studio.create',
+routes/web.php-1064-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php-1065-    ]);
+routes/web.php:1066:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php:1067:        'as' => 'admin.photo-studio.preview',
+routes/web.php-1068-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php-1069-    ]);
+routes/web.php:1070:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php:1071:        'as' => 'admin.photo-studio.download',
+routes/web.php-1072-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php-1073-    ]);
+routes/web.php:1074:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
+routes/web.php:1075:        'as' => 'admin.photo-studio.existing-download',
+routes/web.php-1076-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
+routes/web.php-1077-    ]);
+routes/web.php:1078:    Route::post('photo-studio/{type}/reject', [
+routes/web.php:1079:        'as' => 'admin.photo-studio.reject',
+routes/web.php-1080-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php-1081-    ]);
+routes/web.php-1082-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php-1083-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php-1084-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-1023-            if ($is_email_test_mode) $toEmail = config('general.email.test_email_to');
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-1024-
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-1025-            // dd($toEmail);
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-1026-
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117:1027:            $email = Helper::sendEmail($toEmail, $subject, $home);
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-1028-
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-1029-            Session::flash('class', 'alert alert-success');
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-1030-            Session::flash('message', 'Your login request has been sent successfully. We will do the needful as soon as possible. Thank you.');
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-1031-            return redirect()->back();
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-1032-        }
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-1033-    }
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-1034-
-app/Http/Controllers/HomeController.php.bak-contact-bcc-20261117-1035-    public function siteMap()
+routes/web.php.backup_mapping_review_20261205_185546-546-
+routes/web.php.backup_mapping_review_20261205_185546-547-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.backup_mapping_review_20261205_185546-548-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.backup_mapping_review_20261205_185546-549-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.backup_mapping_review_20261205_185546-550-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.backup_mapping_review_20261205_185546:551:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.backup_mapping_review_20261205_185546:552:        'as' => 'admin.photo-studio.create',
+routes/web.php.backup_mapping_review_20261205_185546-553-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.backup_mapping_review_20261205_185546-554-    ]);
+routes/web.php.backup_mapping_review_20261205_185546:555:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.backup_mapping_review_20261205_185546:556:        'as' => 'admin.photo-studio.preview',
+routes/web.php.backup_mapping_review_20261205_185546-557-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.backup_mapping_review_20261205_185546-558-    ]);
+routes/web.php.backup_mapping_review_20261205_185546:559:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.backup_mapping_review_20261205_185546:560:        'as' => 'admin.photo-studio.download',
+routes/web.php.backup_mapping_review_20261205_185546-561-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.backup_mapping_review_20261205_185546-562-    ]);
+routes/web.php.backup_mapping_review_20261205_185546:563:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
+routes/web.php.backup_mapping_review_20261205_185546:564:        'as' => 'admin.photo-studio.existing-download',
+routes/web.php.backup_mapping_review_20261205_185546-565-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
+routes/web.php.backup_mapping_review_20261205_185546-566-    ]);
+routes/web.php.backup_mapping_review_20261205_185546:567:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.backup_mapping_review_20261205_185546:568:        'as' => 'admin.photo-studio.reject',
+routes/web.php.backup_mapping_review_20261205_185546-569-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.backup_mapping_review_20261205_185546-570-    ]);
+routes/web.php.backup_mapping_review_20261205_185546-571-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.backup_mapping_review_20261205_185546-572-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.backup_mapping_review_20261205_185546-573-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-469-                    ? config('general.email.test_email_to')
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-470-                    : $uniqueOfficeEmails;
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-471-
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-472-                $email = !empty($toEmail)
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117:473:                    ? Helper::sendEmail($toEmail, $subject, $home, [], '', $feedbackCc, null, null, null, null, true)
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-474-                    : false;
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-475-
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-476-                if ($email) {
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-477-                    Session::flash('class', 'alert alert-success');
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-478-                    Session::flash('message', 'Your feedback is sent successfully.');
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-479-                } else {
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-480-                    Session::flash('class', 'alert alert-danger');
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-481-                    Session::flash('message', 'Feedback could not be sent. Please contact the concerned office.');
+routes/web.php.backup_contact_photo_route_20261204_171900-488-
+routes/web.php.backup_contact_photo_route_20261204_171900-489-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.backup_contact_photo_route_20261204_171900-490-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.backup_contact_photo_route_20261204_171900-491-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.backup_contact_photo_route_20261204_171900-492-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.backup_contact_photo_route_20261204_171900:493:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.backup_contact_photo_route_20261204_171900:494:        'as' => 'admin.photo-studio.create',
+routes/web.php.backup_contact_photo_route_20261204_171900-495-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.backup_contact_photo_route_20261204_171900-496-    ]);
+routes/web.php.backup_contact_photo_route_20261204_171900:497:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.backup_contact_photo_route_20261204_171900:498:        'as' => 'admin.photo-studio.preview',
+routes/web.php.backup_contact_photo_route_20261204_171900-499-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.backup_contact_photo_route_20261204_171900-500-    ]);
+routes/web.php.backup_contact_photo_route_20261204_171900:501:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.backup_contact_photo_route_20261204_171900:502:        'as' => 'admin.photo-studio.download',
+routes/web.php.backup_contact_photo_route_20261204_171900-503-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.backup_contact_photo_route_20261204_171900-504-    ]);
+routes/web.php.backup_contact_photo_route_20261204_171900:505:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
+routes/web.php.backup_contact_photo_route_20261204_171900:506:        'as' => 'admin.photo-studio.existing-download',
+routes/web.php.backup_contact_photo_route_20261204_171900-507-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
+routes/web.php.backup_contact_photo_route_20261204_171900-508-    ]);
+routes/web.php.backup_contact_photo_route_20261204_171900:509:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.backup_contact_photo_route_20261204_171900:510:        'as' => 'admin.photo-studio.reject',
+routes/web.php.backup_contact_photo_route_20261204_171900-511-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.backup_contact_photo_route_20261204_171900-512-    ]);
+routes/web.php.backup_contact_photo_route_20261204_171900-513-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.backup_contact_photo_route_20261204_171900-514-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.backup_contact_photo_route_20261204_171900-515-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-1023-            if ($is_email_test_mode) $toEmail = config('general.email.test_email_to');
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-1024-
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-1025-            // dd($toEmail);
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-1026-
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117:1027:            $email = Helper::sendEmail($toEmail, $subject, $home);
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-1028-
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-1029-            Session::flash('class', 'alert alert-success');
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-1030-            Session::flash('message', 'Your login request has been sent successfully. We will do the needful as soon as possible. Thank you.');
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-1031-            return redirect()->back();
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-1032-        }
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-1033-    }
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-1034-
-app/Http/Controllers/HomeController.php.bak-contact-to-cc-routing-20261117-1035-    public function siteMap()
+routes/web.php.bak_20261201_135040-453-
+routes/web.php.bak_20261201_135040-454-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.bak_20261201_135040-455-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.bak_20261201_135040-456-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.bak_20261201_135040-457-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.bak_20261201_135040:458:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.bak_20261201_135040:459:        'as' => 'admin.photo-studio.create',
+routes/web.php.bak_20261201_135040-460-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.bak_20261201_135040-461-    ]);
+routes/web.php.bak_20261201_135040:462:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.bak_20261201_135040:463:        'as' => 'admin.photo-studio.preview',
+routes/web.php.bak_20261201_135040-464-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.bak_20261201_135040-465-    ]);
+routes/web.php.bak_20261201_135040:466:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.bak_20261201_135040:467:        'as' => 'admin.photo-studio.download',
+routes/web.php.bak_20261201_135040-468-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.bak_20261201_135040-469-    ]);
+routes/web.php.bak_20261201_135040:470:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
+routes/web.php.bak_20261201_135040:471:        'as' => 'admin.photo-studio.existing-download',
+routes/web.php.bak_20261201_135040-472-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
+routes/web.php.bak_20261201_135040-473-    ]);
+routes/web.php.bak_20261201_135040:474:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.bak_20261201_135040:475:        'as' => 'admin.photo-studio.reject',
+routes/web.php.bak_20261201_135040-476-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.bak_20261201_135040-477-    ]);
+routes/web.php.bak_20261201_135040-478-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.bak_20261201_135040-479-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.bak_20261201_135040-480-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-316-            <p>If you did not request this, please ignore this email.</p>
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-317-        ';
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-318-
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-319-        try {
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612:320:            $sent = \Helper::sendEmail(
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-321-                $deliveryEmail,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-322-                $subject,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-323-                $content,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-324-                [],
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-325-                '',
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-326-                [],
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-327-                null,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php.before_short_registration_20261212_194612-328-                null,
+routes/web.php.before-document-search-20261118-093902-354-
+routes/web.php.before-document-search-20261118-093902-355-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.before-document-search-20261118-093902-356-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.before-document-search-20261118-093902-357-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.before-document-search-20261118-093902-358-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.before-document-search-20261118-093902:359:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.before-document-search-20261118-093902:360:        'as' => 'admin.photo-studio.create',
+routes/web.php.before-document-search-20261118-093902-361-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.before-document-search-20261118-093902-362-    ]);
+routes/web.php.before-document-search-20261118-093902:363:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.before-document-search-20261118-093902:364:        'as' => 'admin.photo-studio.preview',
+routes/web.php.before-document-search-20261118-093902-365-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.before-document-search-20261118-093902-366-    ]);
+routes/web.php.before-document-search-20261118-093902:367:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.before-document-search-20261118-093902:368:        'as' => 'admin.photo-studio.download',
+routes/web.php.before-document-search-20261118-093902-369-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.before-document-search-20261118-093902-370-    ]);
+routes/web.php.before-document-search-20261118-093902:371:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.before-document-search-20261118-093902:372:        'as' => 'admin.photo-studio.reject',
+routes/web.php.before-document-search-20261118-093902-373-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.before-document-search-20261118-093902-374-    ]);
+routes/web.php.before-document-search-20261118-093902-375-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.before-document-search-20261118-093902-376-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.before-document-search-20261118-093902-377-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-199-            <p>If you did not request this, please ignore this email.</p>
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-200-        ';
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-201-
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-202-        try {
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php:203:            $sent = \Helper::sendEmail(
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-204-                $deliveryEmail,
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-205-                $subject,
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-206-                $content,
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-207-                [],
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-208-                '',
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-209-                [],
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-210-                null,
-app/Http/Controllers/Employee/EmployeeRegistrationAccountController.php-211-                null,
+routes/web.php.before-calendar-routes-354-
+routes/web.php.before-calendar-routes-355-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.before-calendar-routes-356-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.before-calendar-routes-357-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.before-calendar-routes-358-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.before-calendar-routes:359:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.before-calendar-routes:360:        'as' => 'admin.photo-studio.create',
+routes/web.php.before-calendar-routes-361-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.before-calendar-routes-362-    ]);
+routes/web.php.before-calendar-routes:363:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.before-calendar-routes:364:        'as' => 'admin.photo-studio.preview',
+routes/web.php.before-calendar-routes-365-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.before-calendar-routes-366-    ]);
+routes/web.php.before-calendar-routes:367:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.before-calendar-routes:368:        'as' => 'admin.photo-studio.download',
+routes/web.php.before-calendar-routes-369-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.before-calendar-routes-370-    ]);
+routes/web.php.before-calendar-routes:371:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.before-calendar-routes:372:        'as' => 'admin.photo-studio.reject',
+routes/web.php.before-calendar-routes-373-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.before-calendar-routes-374-    ]);
+routes/web.php.before-calendar-routes-375-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.before-calendar-routes-376-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.before-calendar-routes-377-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 --
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-528-            <p>If you did not request this, please ignore this email.</p>
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-529-        ';
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-530-
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-531-        try {
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php:532:            $sent = \Helper::sendEmail(
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-533-                $deliveryEmail,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-534-                $subject,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-535-                $content,
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-536-                [],
-app/Http/Controllers/Employee/EmployeeRegistrationRequestController.php-537-                '',
-===== 10. EMPLOYEE PROFILE RELATED TABLES =====
-
---- employees ---
-id bigint(20) unsigned
-employee_id varchar(100)
-photo_path varchar(500)
-date_of_birth date
-employment_status varchar(30)
-contact_status_master_id bigint(20) unsigned
-retirement_date date
-is_verified tinyint(1)
-verified_by int(11)
-verified_at timestamp
-created_at timestamp
-updated_at timestamp
-deleted_at timestamp
-
---- employee_details ---
-id bigint(20) unsigned
-employee_master_id bigint(20) unsigned
-language_id bigint(20) unsigned
-full_name varchar(255)
-address text
-bio text
-created_at timestamp
-updated_at timestamp
-
---- employee_contacts ---
-id bigint(20) unsigned
-employee_master_id bigint(20) unsigned
-contact_type varchar(30)
-contact_value varchar(255)
-is_primary tinyint(1)
-is_verified tinyint(1)
-verified_at timestamp
-verified_by int(11)
-is_public tinyint(1)
-valid_from date
-valid_to date
-created_at timestamp
-updated_at timestamp
-
---- employee_office_assignments ---
-id bigint(20) unsigned
-employee_master_id bigint(20) unsigned
-office_id bigint(20) unsigned
-designation varchar(255)
-designation_id int(11)
-designation_master_id bigint(20) unsigned
-assignment_type varchar(20)
-is_primary tinyint(1)
-valid_from date
-valid_to date
-source_reference varchar(255)
-source_transfer_request_id bigint(20) unsigned
-remarks text
-created_by int(11)
-verified_by int(11)
-created_at timestamp
-updated_at timestamp
-active_primary_employee_id bigint(20) unsigned
-
---- employee_user_accounts ---
-id bigint(20) unsigned
-employee_master_id bigint(20) unsigned
-user_id int(11)
-is_primary tinyint(1)
-linked_at timestamp
-linked_by int(11)
-unlinked_at timestamp
-unlinked_by int(11)
-active_user_id int(11)
-active_primary_employee_id bigint(20) unsigned
-
---- users ---
-id int(11)
-email_address varchar(100)
-office_id int(11)
-project_id int(10)
-user_type_id int(11)
-username varchar(100)
-password varchar(100)
-remember_token varchar(200)
-password_changed_on datetime
-created_by int(11)
-updated_by int(11)
-is_active enum('0','1')
-created_at datetime
-updated_at datetime
-deleted_at datetime
-
---- designation_masters ---
-id bigint(20) unsigned
-code varchar(50)
-name_nepali varchar(255)
-name_english varchar(255)
-description text
-is_active tinyint(1)
-display_order int(10) unsigned
-created_at timestamp
-updated_at timestamp
-
---- employee_audit_logs ---
-id bigint(20) unsigned
-employee_master_id bigint(20) unsigned
-user_id int(11)
-action varchar(50)
-table_name varchar(100)
-record_id bigint(20) unsigned
-old_values longtext
-new_values longtext
-change_reason text
-ip_address varchar(45)
-user_agent varchar(500)
-created_at timestamp
-===== 11. CURRENT ROUTE NAMES =====
-
-
-  The "--columns" option does not exist.
-
-
+routes/web.php.backup_hierarchy_20261205_185846-550-
+routes/web.php.backup_hierarchy_20261205_185846-551-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.backup_hierarchy_20261205_185846-552-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.backup_hierarchy_20261205_185846-553-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.backup_hierarchy_20261205_185846-554-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.backup_hierarchy_20261205_185846:555:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.backup_hierarchy_20261205_185846:556:        'as' => 'admin.photo-studio.create',
+routes/web.php.backup_hierarchy_20261205_185846-557-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.backup_hierarchy_20261205_185846-558-    ]);
+routes/web.php.backup_hierarchy_20261205_185846:559:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.backup_hierarchy_20261205_185846:560:        'as' => 'admin.photo-studio.preview',
+routes/web.php.backup_hierarchy_20261205_185846-561-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.backup_hierarchy_20261205_185846-562-    ]);
+routes/web.php.backup_hierarchy_20261205_185846:563:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.backup_hierarchy_20261205_185846:564:        'as' => 'admin.photo-studio.download',
+routes/web.php.backup_hierarchy_20261205_185846-565-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.backup_hierarchy_20261205_185846-566-    ]);
+routes/web.php.backup_hierarchy_20261205_185846:567:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
+routes/web.php.backup_hierarchy_20261205_185846:568:        'as' => 'admin.photo-studio.existing-download',
+routes/web.php.backup_hierarchy_20261205_185846-569-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
+routes/web.php.backup_hierarchy_20261205_185846-570-    ]);
+routes/web.php.backup_hierarchy_20261205_185846:571:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.backup_hierarchy_20261205_185846:572:        'as' => 'admin.photo-studio.reject',
+routes/web.php.backup_hierarchy_20261205_185846-573-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.backup_hierarchy_20261205_185846-574-    ]);
+routes/web.php.backup_hierarchy_20261205_185846-575-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.backup_hierarchy_20261205_185846-576-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.backup_hierarchy_20261205_185846-577-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
+--
+routes/web.php.backup-public-home-20261126-449-
+routes/web.php.backup-public-home-20261126-450-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.backup-public-home-20261126-451-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.backup-public-home-20261126-452-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.backup-public-home-20261126-453-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.backup-public-home-20261126:454:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.backup-public-home-20261126:455:        'as' => 'admin.photo-studio.create',
+routes/web.php.backup-public-home-20261126-456-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.backup-public-home-20261126-457-    ]);
+routes/web.php.backup-public-home-20261126:458:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.backup-public-home-20261126:459:        'as' => 'admin.photo-studio.preview',
+routes/web.php.backup-public-home-20261126-460-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.backup-public-home-20261126-461-    ]);
+routes/web.php.backup-public-home-20261126:462:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.backup-public-home-20261126:463:        'as' => 'admin.photo-studio.download',
+routes/web.php.backup-public-home-20261126-464-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.backup-public-home-20261126-465-    ]);
+routes/web.php.backup-public-home-20261126:466:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.backup-public-home-20261126:467:        'as' => 'admin.photo-studio.reject',
+routes/web.php.backup-public-home-20261126-468-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.backup-public-home-20261126-469-    ]);
+routes/web.php.backup-public-home-20261126-470-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.backup-public-home-20261126-471-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.backup-public-home-20261126-472-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
+--
+routes/web.php.bak-download-20261116-150141-326-
+routes/web.php.bak-download-20261116-150141-327-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.bak-download-20261116-150141-328-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.bak-download-20261116-150141-329-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.bak-download-20261116-150141-330-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.bak-download-20261116-150141:331:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.bak-download-20261116-150141:332:        'as' => 'admin.photo-studio.create',
+routes/web.php.bak-download-20261116-150141-333-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.bak-download-20261116-150141-334-    ]);
+routes/web.php.bak-download-20261116-150141:335:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.bak-download-20261116-150141:336:        'as' => 'admin.photo-studio.preview',
+routes/web.php.bak-download-20261116-150141-337-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.bak-download-20261116-150141-338-    ]);
+routes/web.php.bak-download-20261116-150141:339:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.bak-download-20261116-150141:340:        'as' => 'admin.photo-studio.reject',
+routes/web.php.bak-download-20261116-150141-341-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.bak-download-20261116-150141-342-    ]);
+routes/web.php.bak-download-20261116-150141-343-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.bak-download-20261116-150141-344-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.bak-download-20261116-150141-345-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
+--
+routes/web.php.before-document-search-20261118-094635-354-
+routes/web.php.before-document-search-20261118-094635-355-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.before-document-search-20261118-094635-356-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.before-document-search-20261118-094635-357-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.before-document-search-20261118-094635-358-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.before-document-search-20261118-094635:359:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.before-document-search-20261118-094635:360:        'as' => 'admin.photo-studio.create',
+routes/web.php.before-document-search-20261118-094635-361-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.before-document-search-20261118-094635-362-    ]);
+routes/web.php.before-document-search-20261118-094635:363:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.before-document-search-20261118-094635:364:        'as' => 'admin.photo-studio.preview',
+routes/web.php.before-document-search-20261118-094635-365-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.before-document-search-20261118-094635-366-    ]);
+routes/web.php.before-document-search-20261118-094635:367:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.before-document-search-20261118-094635:368:        'as' => 'admin.photo-studio.download',
+routes/web.php.before-document-search-20261118-094635-369-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.before-document-search-20261118-094635-370-    ]);
+routes/web.php.before-document-search-20261118-094635:371:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.before-document-search-20261118-094635:372:        'as' => 'admin.photo-studio.reject',
+routes/web.php.before-document-search-20261118-094635-373-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.before-document-search-20261118-094635-374-    ]);
+routes/web.php.before-document-search-20261118-094635-375-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.before-document-search-20261118-094635-376-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.before-document-search-20261118-094635-377-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
+--
+routes/web.php.backup_office_edit_20261205_184922-526-
+routes/web.php.backup_office_edit_20261205_184922-527-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.backup_office_edit_20261205_184922-528-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.backup_office_edit_20261205_184922-529-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.backup_office_edit_20261205_184922-530-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.backup_office_edit_20261205_184922:531:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.backup_office_edit_20261205_184922:532:        'as' => 'admin.photo-studio.create',
+routes/web.php.backup_office_edit_20261205_184922-533-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.backup_office_edit_20261205_184922-534-    ]);
+routes/web.php.backup_office_edit_20261205_184922:535:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.backup_office_edit_20261205_184922:536:        'as' => 'admin.photo-studio.preview',
+routes/web.php.backup_office_edit_20261205_184922-537-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.backup_office_edit_20261205_184922-538-    ]);
+routes/web.php.backup_office_edit_20261205_184922:539:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.backup_office_edit_20261205_184922:540:        'as' => 'admin.photo-studio.download',
+routes/web.php.backup_office_edit_20261205_184922-541-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.backup_office_edit_20261205_184922-542-    ]);
+routes/web.php.backup_office_edit_20261205_184922:543:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
+routes/web.php.backup_office_edit_20261205_184922:544:        'as' => 'admin.photo-studio.existing-download',
+routes/web.php.backup_office_edit_20261205_184922-545-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
+routes/web.php.backup_office_edit_20261205_184922-546-    ]);
+routes/web.php.backup_office_edit_20261205_184922:547:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.backup_office_edit_20261205_184922:548:        'as' => 'admin.photo-studio.reject',
+routes/web.php.backup_office_edit_20261205_184922-549-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.backup_office_edit_20261205_184922-550-    ]);
+routes/web.php.backup_office_edit_20261205_184922-551-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.backup_office_edit_20261205_184922-552-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.backup_office_edit_20261205_184922-553-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
+--
+routes/web.php.backup_contact_master_20261204_185248-492-
+routes/web.php.backup_contact_master_20261204_185248-493-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.backup_contact_master_20261204_185248-494-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.backup_contact_master_20261204_185248-495-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.backup_contact_master_20261204_185248-496-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.backup_contact_master_20261204_185248:497:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.backup_contact_master_20261204_185248:498:        'as' => 'admin.photo-studio.create',
+routes/web.php.backup_contact_master_20261204_185248-499-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.backup_contact_master_20261204_185248-500-    ]);
+routes/web.php.backup_contact_master_20261204_185248:501:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.backup_contact_master_20261204_185248:502:        'as' => 'admin.photo-studio.preview',
+routes/web.php.backup_contact_master_20261204_185248-503-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.backup_contact_master_20261204_185248-504-    ]);
+routes/web.php.backup_contact_master_20261204_185248:505:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.backup_contact_master_20261204_185248:506:        'as' => 'admin.photo-studio.download',
+routes/web.php.backup_contact_master_20261204_185248-507-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.backup_contact_master_20261204_185248-508-    ]);
+routes/web.php.backup_contact_master_20261204_185248:509:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
+routes/web.php.backup_contact_master_20261204_185248:510:        'as' => 'admin.photo-studio.existing-download',
+routes/web.php.backup_contact_master_20261204_185248-511-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
+routes/web.php.backup_contact_master_20261204_185248-512-    ]);
+routes/web.php.backup_contact_master_20261204_185248:513:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.backup_contact_master_20261204_185248:514:        'as' => 'admin.photo-studio.reject',
+routes/web.php.backup_contact_master_20261204_185248-515-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.backup_contact_master_20261204_185248-516-    ]);
+routes/web.php.backup_contact_master_20261204_185248-517-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.backup_contact_master_20261204_185248-518-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.backup_contact_master_20261204_185248-519-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
+--
+routes/web.php.bak-flash-control-20261117-348-
+routes/web.php.bak-flash-control-20261117-349-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.bak-flash-control-20261117-350-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.bak-flash-control-20261117-351-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.bak-flash-control-20261117-352-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.bak-flash-control-20261117:353:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.bak-flash-control-20261117:354:        'as' => 'admin.photo-studio.create',
+routes/web.php.bak-flash-control-20261117-355-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.bak-flash-control-20261117-356-    ]);
+routes/web.php.bak-flash-control-20261117:357:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.bak-flash-control-20261117:358:        'as' => 'admin.photo-studio.preview',
+routes/web.php.bak-flash-control-20261117-359-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.bak-flash-control-20261117-360-    ]);
+routes/web.php.bak-flash-control-20261117:361:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.bak-flash-control-20261117:362:        'as' => 'admin.photo-studio.download',
+routes/web.php.bak-flash-control-20261117-363-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.bak-flash-control-20261117-364-    ]);
+routes/web.php.bak-flash-control-20261117:365:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.bak-flash-control-20261117:366:        'as' => 'admin.photo-studio.reject',
+routes/web.php.bak-flash-control-20261117-367-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.bak-flash-control-20261117-368-    ]);
+routes/web.php.bak-flash-control-20261117-369-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.bak-flash-control-20261117-370-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.bak-flash-control-20261117-371-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
+--
+routes/web.php.bak-before-circular-email-otp-20261116-185939-326-
+routes/web.php.bak-before-circular-email-otp-20261116-185939-327-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.bak-before-circular-email-otp-20261116-185939-328-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.bak-before-circular-email-otp-20261116-185939-329-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.bak-before-circular-email-otp-20261116-185939-330-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.bak-before-circular-email-otp-20261116-185939:331:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.bak-before-circular-email-otp-20261116-185939:332:        'as' => 'admin.photo-studio.create',
+routes/web.php.bak-before-circular-email-otp-20261116-185939-333-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.bak-before-circular-email-otp-20261116-185939-334-    ]);
+routes/web.php.bak-before-circular-email-otp-20261116-185939:335:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.bak-before-circular-email-otp-20261116-185939:336:        'as' => 'admin.photo-studio.preview',
+routes/web.php.bak-before-circular-email-otp-20261116-185939-337-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.bak-before-circular-email-otp-20261116-185939-338-    ]);
+routes/web.php.bak-before-circular-email-otp-20261116-185939:339:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.bak-before-circular-email-otp-20261116-185939:340:        'as' => 'admin.photo-studio.download',
+routes/web.php.bak-before-circular-email-otp-20261116-185939-341-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.bak-before-circular-email-otp-20261116-185939-342-    ]);
+routes/web.php.bak-before-circular-email-otp-20261116-185939:343:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.bak-before-circular-email-otp-20261116-185939:344:        'as' => 'admin.photo-studio.reject',
+routes/web.php.bak-before-circular-email-otp-20261116-185939-345-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.bak-before-circular-email-otp-20261116-185939-346-    ]);
+routes/web.php.bak-before-circular-email-otp-20261116-185939-347-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.bak-before-circular-email-otp-20261116-185939-348-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.bak-before-circular-email-otp-20261116-185939-349-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
+--
+routes/web.php.bak-contact-bcc-20261117-338-
+routes/web.php.bak-contact-bcc-20261117-339-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.bak-contact-bcc-20261117-340-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.bak-contact-bcc-20261117-341-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.bak-contact-bcc-20261117-342-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.bak-contact-bcc-20261117:343:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.bak-contact-bcc-20261117:344:        'as' => 'admin.photo-studio.create',
+routes/web.php.bak-contact-bcc-20261117-345-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.bak-contact-bcc-20261117-346-    ]);
+routes/web.php.bak-contact-bcc-20261117:347:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.bak-contact-bcc-20261117:348:        'as' => 'admin.photo-studio.preview',
+routes/web.php.bak-contact-bcc-20261117-349-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.bak-contact-bcc-20261117-350-    ]);
+routes/web.php.bak-contact-bcc-20261117:351:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.bak-contact-bcc-20261117:352:        'as' => 'admin.photo-studio.download',
+routes/web.php.bak-contact-bcc-20261117-353-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.bak-contact-bcc-20261117-354-    ]);
+routes/web.php.bak-contact-bcc-20261117:355:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.bak-contact-bcc-20261117:356:        'as' => 'admin.photo-studio.reject',
+routes/web.php.bak-contact-bcc-20261117-357-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.bak-contact-bcc-20261117-358-    ]);
+routes/web.php.bak-contact-bcc-20261117-359-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.bak-contact-bcc-20261117-360-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.bak-contact-bcc-20261117-361-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
+--
+routes/web.php.backup_office_master_20261205_182506-516-
+routes/web.php.backup_office_master_20261205_182506-517-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.backup_office_master_20261205_182506-518-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.backup_office_master_20261205_182506-519-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.backup_office_master_20261205_182506-520-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.backup_office_master_20261205_182506:521:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.backup_office_master_20261205_182506:522:        'as' => 'admin.photo-studio.create',
+routes/web.php.backup_office_master_20261205_182506-523-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.backup_office_master_20261205_182506-524-    ]);
+routes/web.php.backup_office_master_20261205_182506:525:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.backup_office_master_20261205_182506:526:        'as' => 'admin.photo-studio.preview',
+routes/web.php.backup_office_master_20261205_182506-527-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.backup_office_master_20261205_182506-528-    ]);
+routes/web.php.backup_office_master_20261205_182506:529:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.backup_office_master_20261205_182506:530:        'as' => 'admin.photo-studio.download',
+routes/web.php.backup_office_master_20261205_182506-531-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.backup_office_master_20261205_182506-532-    ]);
+routes/web.php.backup_office_master_20261205_182506:533:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
+routes/web.php.backup_office_master_20261205_182506:534:        'as' => 'admin.photo-studio.existing-download',
+routes/web.php.backup_office_master_20261205_182506-535-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
+routes/web.php.backup_office_master_20261205_182506-536-    ]);
+routes/web.php.backup_office_master_20261205_182506:537:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.backup_office_master_20261205_182506:538:        'as' => 'admin.photo-studio.reject',
+routes/web.php.backup_office_master_20261205_182506-539-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.backup_office_master_20261205_182506-540-    ]);
+routes/web.php.backup_office_master_20261205_182506-541-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.backup_office_master_20261205_182506-542-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.backup_office_master_20261205_182506-543-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
+--
+routes/web.php.backup_type_20261205_185012-534-
+routes/web.php.backup_type_20261205_185012-535-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.backup_type_20261205_185012-536-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.backup_type_20261205_185012-537-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.backup_type_20261205_185012-538-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.backup_type_20261205_185012:539:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.backup_type_20261205_185012:540:        'as' => 'admin.photo-studio.create',
+routes/web.php.backup_type_20261205_185012-541-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.backup_type_20261205_185012-542-    ]);
+routes/web.php.backup_type_20261205_185012:543:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.backup_type_20261205_185012:544:        'as' => 'admin.photo-studio.preview',
+routes/web.php.backup_type_20261205_185012-545-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.backup_type_20261205_185012-546-    ]);
+routes/web.php.backup_type_20261205_185012:547:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.backup_type_20261205_185012:548:        'as' => 'admin.photo-studio.download',
+routes/web.php.backup_type_20261205_185012-549-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.backup_type_20261205_185012-550-    ]);
+routes/web.php.backup_type_20261205_185012:551:    Route::get('photo-studio/{type}/existing/{recordId}/download', [
+routes/web.php.backup_type_20261205_185012:552:        'as' => 'admin.photo-studio.existing-download',
+routes/web.php.backup_type_20261205_185012-553-        'uses' => 'Admin\PhotoStudioController@downloadExistingPhoto'
+routes/web.php.backup_type_20261205_185012-554-    ]);
+routes/web.php.backup_type_20261205_185012:555:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.backup_type_20261205_185012:556:        'as' => 'admin.photo-studio.reject',
+routes/web.php.backup_type_20261205_185012-557-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.backup_type_20261205_185012-558-    ]);
+routes/web.php.backup_type_20261205_185012-559-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.backup_type_20261205_185012-560-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.backup_type_20261205_185012-561-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
+--
+routes/web.php.backup-remove-appsheet-446-
+routes/web.php.backup-remove-appsheet-447-    Route::get('office_chiefs',  array('as' => 'admin.office_chiefs', 'uses' => 'Admin\OfficeChiefController@getIndex'));
+routes/web.php.backup-remove-appsheet-448-    Route::get('office_chiefs/add',  array('as' => 'admin.office_chiefs.add', 'uses' => 'Admin\OfficeChiefController@getAddStaff'));
+routes/web.php.backup-remove-appsheet-449-    Route::post('office_chiefs/add',  array('as' => 'admin.office_chiefs.store', 'uses' => 'Admin\OfficeChiefController@addStaff'));
+routes/web.php.backup-remove-appsheet-450-    // Internal AI Photo Studio (Staff and Office Chief)
+routes/web.php.backup-remove-appsheet:451:    Route::post('photo-studio/{type}/preview', [
+routes/web.php.backup-remove-appsheet:452:        'as' => 'admin.photo-studio.create',
+routes/web.php.backup-remove-appsheet-453-        'uses' => 'Admin\PhotoStudioController@createPreview'
+routes/web.php.backup-remove-appsheet-454-    ]);
+routes/web.php.backup-remove-appsheet:455:    Route::get('photo-studio/{type}/preview/{token}', [
+routes/web.php.backup-remove-appsheet:456:        'as' => 'admin.photo-studio.preview',
+routes/web.php.backup-remove-appsheet-457-        'uses' => 'Admin\PhotoStudioController@showPreview'
+routes/web.php.backup-remove-appsheet-458-    ]);
+routes/web.php.backup-remove-appsheet:459:    Route::get('photo-studio/{type}/download/{token}', [
+routes/web.php.backup-remove-appsheet:460:        'as' => 'admin.photo-studio.download',
+routes/web.php.backup-remove-appsheet-461-        'uses' => 'Admin\PhotoStudioController@downloadPreview'
+routes/web.php.backup-remove-appsheet-462-    ]);
+routes/web.php.backup-remove-appsheet:463:    Route::post('photo-studio/{type}/reject', [
+routes/web.php.backup-remove-appsheet:464:        'as' => 'admin.photo-studio.reject',
+routes/web.php.backup-remove-appsheet-465-        'uses' => 'Admin\PhotoStudioController@rejectPreview'
+routes/web.php.backup-remove-appsheet-466-    ]);
+routes/web.php.backup-remove-appsheet-467-    Route::get('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder', 'uses' => 'Admin\OfficeChiefController@getsortStaff'));
+routes/web.php.backup-remove-appsheet-468-    Route::post('office_chiefs/sort_office_chiefs',  array('as' => 'admin.office_chiefs.sortorder.update', 'uses' => 'Admin\OfficeChiefController@sortStaff'));
+routes/web.php.backup-remove-appsheet-469-    Route::get('office_chiefs/edit/{id}',  array('as' => 'admin.office_chiefs.edit', 'uses' => 'Admin\OfficeChiefController@getEditStaff'));
 doradmin@dorweb:/var/www/dor$
