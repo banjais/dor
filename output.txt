@@ -1,3090 +1,3763 @@
-p(41) : eval()'d code:4
-   Illuminate\Database\QueryException  SQLSTATE[42S02]: Base table or view not found: 1146 Table 'dor_upgrade.pndc_pndc_contact_directory_office_type_assignments' doesn't exist (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: DESCRIBE pndc_pndc_contact_directory_office_type_assignments).
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-php artisan tinker --execute="
-\$tables = collect(DB::select('SHOW TABLES'))
-    ->map(fn(\$r) => array_values((array) \$r)[0])
-    ->filter(fn(\$t) => preg_match('/employee|designation|assignment/i', \$t))
-    ->values();
+echo "===== ROLE MAP STRUCTURE ====="
+php artisan tinker --execute='
+dump(DB::select("DESCRIBE pndc_user_map"));
+dump(DB::select("DESCRIBE pndc_users"));
+'
 
-foreach (\$tables as \$table) {
-    dump('--- ' . \$table . ' ---');
-    dump(DB::select('DESCRIBE ' . \$table));
-}
-"
-"--- pndc_contact_directory_office_type_assignments ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:7 [
-  0 => {#7224
+echo "===== ROLE 12 OFFICE LIST ====="
+php artisan tinker --execute='
+dump(DB::select("
+    SELECT DISTINCT
+        u.office_id,
+        o.office_subdomain,
+        od.office_name,
+        COUNT(DISTINCT u.id) AS role12_users
+    FROM pndc_users u
+    JOIN pndc_user_map um ON um.user_id = u.id
+    JOIN pndc_office o ON o.id = u.office_id
+    LEFT JOIN pndc_office_detail od
+        ON od.office_id = o.id AND od.language_id = 2
+    WHERE um.user_type_id = 12
+      AND u.is_deleted = 0
+      AND o.is_deleted = 0
+    GROUP BY u.office_id, o.office_subdomain, od.office_name
+    ORDER BY u.office_id
+"));
+'
+
+echo "===== ALL CONTACT-RELATED HOME RECORDS ====="
+php artisan tinker --execute='
+dump(DB::select("
+    SELECT
+        h.office_id,
+        o.office_subdomain,
+        h.id AS home_record_id,
+        h.home_url,
+        h.show_in,
+        h.is_active,
+        h.is_deleted,
+        d.home_id,
+        d.language_id,
+        d.home_heading,
+        d.officer_name,
+        h.data_3,
+        h.data_4
+    FROM pndc_home h
+    JOIN pndc_office o ON o.id = h.office_id
+    LEFT JOIN pndc_home_detail d ON d.home_id = h.id
+    WHERE h.is_deleted = 0
+      AND (
+sed -n '230,430p' resources/views/home/other_office_officers.blade.php
+===== ROLE MAP STRUCTURE =====
+array:13 [
+  0 => {#6982
     +"Field": "id"
-    +"Type": "bigint(20) unsigned"
+    +"Type": "int(11)"
     +"Null": "NO"
     +"Key": "PRI"
     +"Default": null
     +"Extra": "auto_increment"
   }
-  1 => {#7229
-    +"Field": "office_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
+  1 => {#6980
+    +"Field": "user_id"
+    +"Type": "int(11)"
+    +"Null": "YES"
     +"Key": "MUL"
     +"Default": null
     +"Extra": ""
   }
-  2 => {#7226
-    +"Field": "office_type_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
+  2 => {#6979
+    +"Field": "user_type_id"
+    +"Type": "int(11)"
+    +"Null": "YES"
+    +"Key": ""
     +"Default": null
     +"Extra": ""
   }
-  3 => {#7225
+  3 => {#6978
+    +"Field": "user_name"
+    +"Type": "varchar(100)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  4 => {#6977
+    +"Field": "password"
+    +"Type": "varchar(100)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  5 => {#6976
+    +"Field": "remember_token"
+    +"Type": "varchar(200)"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  6 => {#6975
+    +"Field": "password_changed_on"
+    +"Type": "datetime"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  7 => {#6974
     +"Field": "is_active"
-    +"Type": "tinyint(1)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "1"
-    +"Extra": ""
-  }
-  4 => {#7223
-    +"Field": "created_by"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7222
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7221
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_designation_master_legacy_mappings ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:6 [
-  0 => {#7229
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7221
-    +"Field": "legacy_designation_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "UNI"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7225
-    +"Field": "legacy_heading"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7226
-    +"Field": "designation_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7224
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7227
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_designation_masters ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:9 [
-  0 => {#7229
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7227
-    +"Field": "code"
-    +"Type": "varchar(50)"
-    +"Null": "NO"
-    +"Key": "UNI"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7225
-    +"Field": "name_nepali"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7221
-    +"Field": "name_english"
-    +"Type": "varchar(255)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7223
-    +"Field": "description"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7219
-    +"Field": "is_active"
-    +"Type": "tinyint(1)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": "1"
-    +"Extra": ""
-  }
-  6 => {#7218
-    +"Field": "display_order"
-    +"Type": "int(10) unsigned"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "0"
-    +"Extra": ""
-  }
-  7 => {#7217
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7216
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_account_access_requests ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:10 [
-  0 => {#7221
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7216
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7219
-    +"Field": "status"
-    +"Type": "varchar(20)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "pending"
-    +"Extra": ""
-  }
-  3 => {#7223
-    +"Field": "reviewed_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7225
-    +"Field": "reviewed_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7227
-    +"Field": "remarks"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7229
-    +"Field": "request_ip"
-    +"Type": "varchar(45)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7226
-    +"Field": "user_agent"
-    +"Type": "varchar(500)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7209
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7211
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_account_activation_tokens ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:8 [
-  0 => {#7225
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7211
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7229
-    +"Field": "user_id"
-    +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7227
-    +"Field": "token_hash"
-    +"Type": "char(64)"
-    +"Null": "NO"
-    +"Key": "UNI"
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7223
-    +"Field": "expires_at"
-    +"Type": "timestamp"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7219
-    +"Field": "used_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7216
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7221
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_account_email_reservations ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:6 [
-  0 => {#7229
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7221
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "UNI"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7223
-    +"Field": "user_id"
-    +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": "UNI"
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7227
-    +"Field": "email_normalized"
-    +"Type": "varchar(100)"
-    +"Null": "NO"
-    +"Key": "UNI"
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7211
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7225
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_account_setup_otps ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:10 [
-  0 => {#7229
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7225
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7223
-    +"Field": "access_request_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7221
-    +"Field": "otp_hash"
-    +"Type": "varchar(255)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7219
-    +"Field": "email_sent_to"
-    +"Type": "varchar(100)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7206
-    +"Field": "expires_at"
-    +"Type": "timestamp"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7208
-    +"Field": "attempts"
-    +"Type": "tinyint(3) unsigned"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "0"
-    +"Extra": ""
-  }
-  7 => {#7214
-    +"Field": "used_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7212
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7228
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_audit_logs ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:12 [
-  0 => {#7219
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7228
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7208
-    +"Field": "user_id"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7206
-    +"Field": "action"
-    +"Type": "varchar(50)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7221
-    +"Field": "table_name"
-    +"Type": "varchar(100)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7223
-    +"Field": "record_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7225
-    +"Field": "old_values"
-    +"Type": "longtext"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7229
-    +"Field": "new_values"
-    +"Type": "longtext"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7227
-    +"Field": "change_reason"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7204
-    +"Field": "ip_address"
-    +"Type": "varchar(45)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7210
-    +"Field": "user_agent"
-    +"Type": "varchar(500)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  11 => {#7218
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "current_timestamp()"
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_change_requests ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:11 [
-  0 => {#7225
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7218
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7227
-    +"Field": "request_type"
-    +"Type": "varchar(50)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7229
-    +"Field": "request_data"
-    +"Type": "longtext"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7223
-    +"Field": "status"
-    +"Type": "varchar(20)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "pending"
-    +"Extra": ""
-  }
-  5 => {#7221
-    +"Field": "requested_by"
-    +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7206
-    +"Field": "reviewed_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7208
-    +"Field": "reviewed_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7228
-    +"Field": "remarks"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7219
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7214
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_contact_responsibilities ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:12 [
-  0 => {#7221
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7214
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7208
-    +"Field": "office_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7206
-    +"Field": "responsibility_type"
-    +"Type": "varchar(50)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7223
-    +"Field": "responsibility_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7229
-    +"Field": "responsibility_title"
-    +"Type": "varchar(255)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7227
-    +"Field": "valid_from"
-    +"Type": "date"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7218
-    +"Field": "valid_to"
-    +"Type": "date"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7225
-    +"Field": "is_public"
-    +"Type": "tinyint(1)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "1"
-    +"Extra": ""
-  }
-  9 => {#7204
-    +"Field": "verified_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7207
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  11 => {#7215
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_contacts ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:13 [
-  0 => {#7227
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7215
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7225
-    +"Field": "contact_type"
-    +"Type": "varchar(30)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7218
-    +"Field": "contact_value"
-    +"Type": "varchar(255)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7229
-    +"Field": "is_primary"
-    +"Type": "tinyint(1)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "0"
-    +"Extra": ""
-  }
-  5 => {#7223
-    +"Field": "is_verified"
-    +"Type": "tinyint(1)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "0"
-    +"Extra": ""
-  }
-  6 => {#7206
-    +"Field": "verified_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7208
-    +"Field": "verified_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7214
-    +"Field": "is_public"
-    +"Type": "tinyint(1)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "0"
-    +"Extra": ""
-  }
-  9 => {#7221
-    +"Field": "valid_from"
-    +"Type": "date"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7228
-    +"Field": "valid_to"
-    +"Type": "date"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  11 => {#7203
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  12 => {#7210
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_details ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:8 [
-  0 => {#7208
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7210
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7221
-    +"Field": "language_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7214
-    +"Field": "full_name"
-    +"Type": "varchar(255)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7206
-    +"Field": "address"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7223
-    +"Field": "bio"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7229
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7218
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_employment_status_histories ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:13 [
-  0 => {#7221
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7218
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7206
-    +"Field": "request_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "UNI"
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7214
-    +"Field": "action_type"
-    +"Type": "varchar(40)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7210
-    +"Field": "old_status"
-    +"Type": "varchar(30)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7208
-    +"Field": "new_status"
-    +"Type": "varchar(30)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7228
-    +"Field": "effective_date"
-    +"Type": "date"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7216
-    +"Field": "reason"
-    +"Type": "text"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7200
-    +"Field": "decision_reference"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7201
-    +"Field": "approved_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7219
-    +"Field": "applied_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  11 => {#7226
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  12 => {#7204
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_employment_status_requests ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:17 [
-  0 => {#7216
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7204
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7201
-    +"Field": "office_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7200
-    +"Field": "action_type"
-    +"Type": "varchar(40)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7228
-    +"Field": "from_status"
-    +"Type": "varchar(30)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "unknown"
-    +"Extra": ""
-  }
-  5 => {#7208
-    +"Field": "to_status"
-    +"Type": "varchar(30)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7210
-    +"Field": "effective_date"
-    +"Type": "date"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7214
-    +"Field": "reason"
-    +"Type": "text"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7206
-    +"Field": "decision_reference"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7218
-    +"Field": "attachment_path"
-    +"Type": "varchar(500)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7221
-    +"Field": "status"
-    +"Type": "varchar(30)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": "pending"
-    +"Extra": ""
-  }
-  11 => {#7223
-    +"Field": "requested_by"
-    +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  12 => {#7198
-    +"Field": "reviewed_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  13 => {#7209
-    +"Field": "reviewed_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  14 => {#7202
-    +"Field": "executed_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  15 => {#7220
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  16 => {#7222
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_legacy_mapping_logs ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:13 [
-  0 => {#7223
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7222
-    +"Field": "legacy_staff_id"
-    +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7209
-    +"Field": "old_mapping_status"
-    +"Type": "varchar(30)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7198
-    +"Field": "old_employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7221
-    +"Field": "old_mapping_remarks"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7218
-    +"Field": "new_mapping_status"
-    +"Type": "varchar(30)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7206
-    +"Field": "new_employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7214
-    +"Field": "new_mapping_remarks"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7210
-    +"Field": "action"
-    +"Type": "varchar(30)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7208
-    +"Field": "user_id"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7228
-    +"Field": "ip_address"
-    +"Type": "varchar(45)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  11 => {#7200
-    +"Field": "user_agent"
-    +"Type": "varchar(500)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  12 => {#7201
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "current_timestamp()"
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_legacy_mappings ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:32 [
-  0 => {#7214
-    +"Field": "legacy_staff_id"
-    +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": ""
-  }
-  1 => {#7201
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7208
-    +"Field": "mapping_status"
-    +"Type": "varchar(30)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": "pending"
-    +"Extra": ""
-  }
-  3 => {#7210
-    +"Field": "mapping_remarks"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7206
-    +"Field": "legacy_office_id"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7218
-    +"Field": "legacy_designation_id"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7221
-    +"Field": "legacy_level_id"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7198
-    +"Field": "legacy_service_id"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7209
-    +"Field": "legacy_group_id"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7222
-    +"Field": "legacy_subgroup_id"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7223
-    +"Field": "legacy_designation_heading"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  11 => {#7202
-    +"Field": "legacy_level_heading"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  12 => {#7215
-    +"Field": "legacy_service_heading"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  13 => {#7207
-    +"Field": "legacy_group_heading"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  14 => {#7199
-    +"Field": "legacy_subgroup_heading"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  15 => {#7229
-    +"Field": "legacy_attachment"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  16 => {#7227
-    +"Field": "legacy_gender"
-    +"Type": "varchar(10)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  17 => {#7212
-    +"Field": "legacy_email_address"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  18 => {#7197
-    +"Field": "legacy_office_join_date"
-    +"Type": "varchar(100)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  19 => {#7196
-    +"Field": "legacy_office_leave_date"
-    +"Type": "varchar(100)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  20 => {#7195
-    +"Field": "legacy_order_position"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  21 => {#7194
-    +"Field": "legacy_created_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  22 => {#7193
-    +"Field": "legacy_updated_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  23 => {#7219
-    +"Field": "legacy_is_active"
-    +"Type": "varchar(10)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  24 => {#7216
-    +"Field": "legacy_is_deleted"
-    +"Type": "varchar(10)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  25 => {#7213
-    +"Field": "legacy_photo"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  26 => {#7203
-    +"Field": "legacy_created_at"
-    +"Type": "varchar(100)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  27 => {#7220
-    +"Field": "legacy_updated_at"
-    +"Type": "varchar(100)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  28 => {#7204
-    +"Field": "reviewed_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  29 => {#7217
-    +"Field": "reviewed_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  30 => {#7225
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  31 => {#7224
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_legacy_staff_details ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:18 [
-  0 => {#7203
-    +"Field": "legacy_detail_id"
-    +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": ""
-  }
-  1 => {#7224
-    +"Field": "legacy_staff_id"
-    +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7204
-    +"Field": "legacy_full_name"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7220
-    +"Field": "legacy_permanent_address"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7213
-    +"Field": "legacy_temporary_address"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7216
-    +"Field": "legacy_mobile_number"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7219
-    +"Field": "legacy_contact_number"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7193
-    +"Field": "legacy_designation"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7194
-    +"Field": "legacy_label"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7195
-    +"Field": "legacy_service"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7196
-    +"Field": "legacy_staff_group"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  11 => {#7197
-    +"Field": "legacy_staff_subgroup"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  12 => {#7212
-    +"Field": "legacy_remarks"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  13 => {#7227
-    +"Field": "legacy_language_id"
-    +"Type": "int(11)"
+    +"Type": "enum('0','1')"
     +"Null": "YES"
     +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  14 => {#7229
-    +"Field": "legacy_created_at"
-    +"Type": "varchar(100)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  15 => {#7199
-    +"Field": "legacy_updated_at"
-    +"Type": "varchar(100)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  16 => {#7207
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  17 => {#7215
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_office_assignments ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:18 [
-  0 => {#7212
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7215
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7229
-    +"Field": "office_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7227
-    +"Field": "designation"
-    +"Type": "varchar(255)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7197
-    +"Field": "designation_id"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7196
-    +"Field": "designation_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7195
-    +"Field": "assignment_type"
-    +"Type": "varchar(20)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "primary"
-    +"Extra": ""
-  }
-  7 => {#7194
-    +"Field": "is_primary"
-    +"Type": "tinyint(1)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "1"
-    +"Extra": ""
-  }
-  8 => {#7193
-    +"Field": "valid_from"
-    +"Type": "date"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7219
-    +"Field": "valid_to"
-    +"Type": "date"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7216
-    +"Field": "source_reference"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  11 => {#7213
-    +"Field": "source_transfer_request_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": "UNI"
     +"Default": null
     +"Extra": ""
   }
-  12 => {#7220
-    +"Field": "remarks"
-    +"Type": "text"
+  8 => {#6991
+    +"Field": "is_deleted"
+    +"Type": "enum('0','1')"
     +"Null": "YES"
     +"Key": ""
     +"Default": null
     +"Extra": ""
   }
-  13 => {#7204
+  9 => {#6947
     +"Field": "created_by"
     +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  14 => {#7224
-    +"Field": "verified_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  15 => {#7203
-    +"Field": "created_at"
-    +"Type": "timestamp"
     +"Null": "YES"
     +"Key": ""
     +"Default": null
     +"Extra": ""
   }
-  16 => {#7217
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  17 => {#7168
-    +"Field": "active_primary_employee_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": "UNI"
-    +"Default": null
-    +"Extra": "STORED GENERATED"
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_password_reset_tokens ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:8 [
-  0 => {#7220
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7168
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7224
-    +"Field": "user_id"
-    +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7204
-    +"Field": "token_hash"
-    +"Type": "char(64)"
-    +"Null": "NO"
-    +"Key": "UNI"
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7213
-    +"Field": "expires_at"
-    +"Type": "timestamp"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7216
-    +"Field": "used_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7219
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7193
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_registration_account_otps ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:11 [
-  0 => {#7224
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7193
-    +"Field": "registration_request_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7213
-    +"Field": "email_sent_to"
-    +"Type": "varchar(254)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7204
-    +"Field": "otp_hash"
-    +"Type": "varchar(255)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7168
-    +"Field": "expires_at"
-    +"Type": "timestamp"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7220
-    +"Field": "attempts"
-    +"Type": "tinyint(3) unsigned"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "0"
-    +"Extra": ""
-  }
-  6 => {#7203
-    +"Field": "used_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7199
-    +"Field": "verified_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7212
-    +"Field": "request_ip"
-    +"Type": "varchar(45)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7215
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7229
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_registration_branches ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:11 [
-  0 => {#7220
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7229
-    +"Field": "office_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "UNI"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7199
-    +"Field": "entry_type"
-    +"Type": "varchar(20)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": "branch"
-    +"Extra": ""
-  }
-  3 => {#7203
-    +"Field": "search_aliases"
-    +"Type": "longtext"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7168
-    +"Field": "sort_order"
-    +"Type": "int(10) unsigned"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "0"
-    +"Extra": ""
-  }
-  5 => {#7204
-    +"Field": "is_active"
-    +"Type": "tinyint(1)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "1"
-    +"Extra": ""
-  }
-  6 => {#7213
-    +"Field": "created_by"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7193
+  10 => {#6992
     +"Field": "updated_by"
-    +"Type": "bigint(20) unsigned"
+    +"Type": "int(11)"
     +"Null": "YES"
     +"Key": ""
     +"Default": null
     +"Extra": ""
   }
-  8 => {#7224
+  11 => {#6993
     +"Field": "created_at"
-    +"Type": "timestamp"
+    +"Type": "datetime"
     +"Null": "YES"
     +"Key": ""
     +"Default": null
     +"Extra": ""
   }
-  9 => {#7216
+  12 => {#6994
     +"Field": "updated_at"
-    +"Type": "timestamp"
+    +"Type": "datetime"
     +"Null": "YES"
     +"Key": ""
     +"Default": null
     +"Extra": ""
   }
-  10 => {#7198
-    +"Field": "deleted_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_registration_request_otps ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:11 [
-  0 => {#7204
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
+array:15 [
+  0 => {#6992
     +"Field": "id"
-    +"Type": "bigint(20) unsigned"
+    +"Type": "int(11)"
     +"Null": "NO"
     +"Key": "PRI"
     +"Default": null
     +"Extra": "auto_increment"
   }
-  1 => {#7198
-    +"Field": "registration_request_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7193
-    +"Field": "email_sent_to"
-    +"Type": "varchar(254)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7213
-    +"Field": "otp_hash"
-    +"Type": "varchar(255)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7168
-    +"Field": "expires_at"
-    +"Type": "timestamp"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7203
-    +"Field": "attempts"
-    +"Type": "tinyint(3) unsigned"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "0"
-    +"Extra": ""
-  }
-  6 => {#7199
-    +"Field": "used_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7229
-    +"Field": "verified_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7220
-    +"Field": "request_ip"
-    +"Type": "varchar(45)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7212
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7206
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_registration_requests ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:32 [
-  0 => {#7203
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7206
-    +"Field": "full_name"
-    +"Type": "varchar(255)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7229
-    +"Field": "employee_id"
+  1 => {#6947
+    +"Field": "email_address"
     +"Type": "varchar(100)"
     +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7199
-    +"Field": "email"
-    +"Type": "varchar(254)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7168
-    +"Field": "mobile"
-    +"Type": "varchar(20)"
-    +"Null": "NO"
     +"Key": ""
     +"Default": null
     +"Extra": ""
   }
-  5 => {#7213
-    +"Field": "alternative_email"
-    +"Type": "varchar(254)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7193
-    +"Field": "alternative_mobile"
-    +"Type": "varchar(20)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7198
-    +"Field": "designation"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7204
-    +"Field": "designation_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7224
-    +"Field": "claimed_office_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7218
-    +"Field": "claimed_branch_office_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  11 => {#7219
-    +"Field": "claimed_unit_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  12 => {#7222
-    +"Field": "routed_office_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  13 => {#7169
-    +"Field": "routed_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  14 => {#7194
-    +"Field": "routed_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  15 => {#7217
-    +"Field": "email_verified_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  16 => {#7223
-    +"Field": "status"
-    +"Type": "varchar(40)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": "pending_email_verification"
-    +"Extra": ""
-  }
-  17 => {#7171
-    +"Field": "office_reviewed_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  18 => {#7195
-    +"Field": "office_reviewed_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  19 => {#7196
-    +"Field": "office_remarks"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  20 => {#7197
-    +"Field": "reviewed_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  21 => {#7215
-    +"Field": "reviewed_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  22 => {#7227
-    +"Field": "remarks"
-    +"Type": "text"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  23 => {#7216
-    +"Field": "request_ip"
-    +"Type": "varchar(45)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  24 => {#7221
-    +"Field": "user_agent"
-    +"Type": "varchar(500)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  25 => {#7209
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  26 => {#7210
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  27 => {#7208
-    +"Field": "claimed_dor_section"
-    +"Type": "varchar(30)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  28 => {#7201
-    +"Field": "claimed_office_name_snapshot"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  29 => {#7214
-    +"Field": "claimed_branch_name_snapshot"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  30 => {#7228
-    +"Field": "claimed_unit_name_snapshot"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  31 => {#7163
-    +"Field": "routing_target"
-    +"Type": "varchar(30)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_registration_unit_histories ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:9 [
-  0 => {#7210
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7163
-    +"Field": "registration_unit_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7201
-    +"Field": "action"
-    +"Type": "varchar(50)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7208
-    +"Field": "old_values"
-    +"Type": "longtext"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7209
-    +"Field": "new_values"
-    +"Type": "longtext"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7221
-    +"Field": "changed_by"
-    +"Type": "int(10) unsigned"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7216
-    +"Field": "changed_at"
-    +"Type": "timestamp"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "current_timestamp()"
-    +"Extra": ""
-  }
-  7 => {#7227
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7215
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_registration_units ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:14 [
-  0 => {#7208
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7215
-    +"Field": "parent_type"
-    +"Type": "varchar(20)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7221
-    +"Field": "parent_office_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7209
-    +"Field": "unit_name"
-    +"Type": "varchar(255)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7201
-    +"Field": "unit_name_nepali"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7163
-    +"Field": "search_aliases"
-    +"Type": "longtext"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7210
-    +"Field": "linked_office_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7214
-    +"Field": "sort_order"
-    +"Type": "int(10) unsigned"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "0"
-    +"Extra": ""
-  }
-  8 => {#7219
-    +"Field": "is_active"
-    +"Type": "tinyint(1)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "1"
-    +"Extra": ""
-  }
-  9 => {#7222
-    +"Field": "created_by"
-    +"Type": "int(10) unsigned"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7169
-    +"Field": "updated_by"
-    +"Type": "int(10) unsigned"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  11 => {#7194
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  12 => {#7217
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  13 => {#7223
-    +"Field": "deleted_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_transfer_requests ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:17 [
-  0 => {#7219
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7223
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7169
-    +"Field": "from_assignment_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7222
-    +"Field": "from_office_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7214
-    +"Field": "to_office_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7210
-    +"Field": "proposed_designation"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7163
-    +"Field": "effective_date"
-    +"Type": "date"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7201
-    +"Field": "transfer_reason"
-    +"Type": "text"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7209
-    +"Field": "decision_reference"
-    +"Type": "varchar(255)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7221
-    +"Field": "attachment_path"
-    +"Type": "varchar(500)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7215
-    +"Field": "status"
-    +"Type": "varchar(40)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "draft"
-    +"Extra": ""
-  }
-  11 => {#7208
-    +"Field": "requested_by"
-    +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  12 => {#7216
-    +"Field": "approved_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  13 => {#7206
-    +"Field": "approved_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  14 => {#7229
-    +"Field": "executed_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  15 => {#7199
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  16 => {#7168
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_transfer_review_steps ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:10 [
-  0 => {#7208
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7168
-    +"Field": "transfer_request_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7206
-    +"Field": "review_stage"
-    +"Type": "varchar(30)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7216
-    +"Field": "review_round"
-    +"Type": "smallint(5) unsigned"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "1"
-    +"Extra": ""
-  }
-  4 => {#7215
+  2 => {#6991
     +"Field": "office_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#7221
-    +"Field": "reviewer_user_id"
     +"Type": "int(11)"
     +"Null": "YES"
-    +"Key": "MUL"
+    +"Key": ""
     +"Default": null
     +"Extra": ""
   }
-  6 => {#7209
-    +"Field": "status"
-    +"Type": "varchar(20)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "pending"
-    +"Extra": ""
-  }
-  7 => {#7201
-    +"Field": "remarks"
-    +"Type": "text"
+  3 => {#6974
+    +"Field": "project_id"
+    +"Type": "int(10)"
     +"Null": "YES"
     +"Key": ""
     +"Default": null
     +"Extra": ""
   }
-  8 => {#7163
-    +"Field": "reviewed_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7210
-    +"Field": "step_order"
-    +"Type": "smallint(5) unsigned"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employee_user_accounts ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:10 [
-  0 => {#7215
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7210
-    +"Field": "employee_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7209
-    +"Field": "user_id"
+  4 => {#6975
+    +"Field": "user_type_id"
     +"Type": "int(11)"
     +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7221
-    +"Field": "is_primary"
-    +"Type": "tinyint(1)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "0"
-    +"Extra": ""
-  }
-  4 => {#7216
-    +"Field": "linked_at"
-    +"Type": "timestamp"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "current_timestamp()"
-    +"Extra": ""
-  }
-  5 => {#7206
-    +"Field": "linked_by"
-    +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7168
-    +"Field": "unlinked_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
     +"Key": ""
     +"Default": null
     +"Extra": ""
   }
-  7 => {#7208
-    +"Field": "unlinked_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#7229
-    +"Field": "active_user_id"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "UNI"
-    +"Default": null
-    +"Extra": "STORED GENERATED"
-  }
-  9 => {#7171
-    +"Field": "active_primary_employee_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": "UNI"
-    +"Default": null
-    +"Extra": "STORED GENERATED"
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_employees ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:13 [
-  0 => {#7216
-    +"Field": "id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7171
-    +"Field": "employee_id"
-    +"Type": "varchar(100)"
-    +"Null": "YES"
-    +"Key": "UNI"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#7168
-    +"Field": "photo_path"
-    +"Type": "varchar(500)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#7206
-    +"Field": "date_of_birth"
-    +"Type": "date"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#7221
-    +"Field": "employment_status"
-    +"Type": "varchar(30)"
-    +"Null": "NO"
-    +"Key": "MUL"
-    +"Default": "unknown"
-    +"Extra": ""
-  }
-  5 => {#7209
-    +"Field": "contact_status_master_id"
-    +"Type": "bigint(20) unsigned"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#7210
-    +"Field": "retirement_date"
-    +"Type": "date"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#7215
-    +"Field": "is_verified"
-    +"Type": "tinyint(1)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "0"
-    +"Extra": ""
-  }
-  8 => {#7201
-    +"Field": "verified_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#7203
-    +"Field": "verified_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#7227
-    +"Field": "created_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  11 => {#7222
-    +"Field": "updated_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  12 => {#7169
-    +"Field": "deleted_at"
-    +"Type": "timestamp"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
-"--- pndc_staffdesignations ---" // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:3
-array:4 [
-  0 => {#7215
-    +"Field": "id"
-    +"Type": "int(4)"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#7169
-    +"Field": "heading"
+  5 => {#6976
+    +"Field": "username"
     +"Type": "varchar(100)"
     +"Null": "YES"
     +"Key": ""
     +"Default": null
     +"Extra": ""
   }
-  2 => {#7203
+  6 => {#6977
+    +"Field": "password"
+    +"Type": "varchar(100)"
+    +"Null": "NO"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  7 => {#6978
+    +"Field": "remember_token"
+    +"Type": "varchar(200)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  8 => {#6979
+    +"Field": "password_changed_on"
+    +"Type": "datetime"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  9 => {#6980
+    +"Field": "created_by"
+    +"Type": "int(11)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  10 => {#6982
+    +"Field": "updated_by"
+    +"Type": "int(11)"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  11 => {#6945
     +"Field": "is_active"
-    +"Type": "tinyint(1)"
+    +"Type": "enum('0','1')"
     +"Null": "NO"
     +"Key": ""
-    +"Default": "1"
+    +"Default": "0"
     +"Extra": ""
   }
-  3 => {#7201
-    +"Field": "heading_nepali"
-    +"Type": "varchar(100)"
+  12 => {#7008
+    +"Field": "created_at"
+    +"Type": "datetime"
     +"Null": "YES"
     +"Key": ""
     +"Default": null
     +"Extra": ""
   }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:4
+  13 => {#7007
+    +"Field": "updated_at"
+    +"Type": "datetime"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+  14 => {#7006
+    +"Field": "deleted_at"
+    +"Type": "datetime"
+    +"Null": "YES"
+    +"Key": ""
+    +"Default": null
+    +"Extra": ""
+  }
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:2
+===== ROLE 12 OFFICE LIST =====
+   Illuminate\Database\QueryException  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'u.is_deleted' in 'WHERE' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL:
+    SELECT DISTINCT
+        u.office_id,
+        o.office_subdomain,
+        od.office_name,
+        COUNT(DISTINCT u.id) AS role12_users
+    FROM pndc_users u
+    JOIN pndc_user_map um ON um.user_id = u.id
+    JOIN pndc_office o ON o.id = u.office_id
+    LEFT JOIN pndc_office_detail od
+        ON od.office_id = o.id AND od.language_id = 2
+    WHERE um.user_type_id = 12
+      AND u.is_deleted = 0
+      AND o.is_deleted = 0
+    GROUP BY u.office_id, o.office_subdomain, od.office_name
+    ORDER BY u.office_id
+).
+===== ALL CONTACT-RELATED HOME RECORDS =====
+array:622 [
+  0 => {#6971
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 94
+    +"home_url": "general-information"
+    +"show_in": 3
+    +"is_active": "0"
+    +"is_deleted": "0"
+    +"home_id": 94
+    +"language_id": 1
+    +"home_heading": "सडक सूचना"
+    +"officer_name": ""
+    +"data_3": "वैकल्पिक मार्ग"
+    +"data_4": "Alternative Routes"
+  }
+  1 => {#6947
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 94
+    +"home_url": "general-information"
+    +"show_in": 3
+    +"is_active": "0"
+    +"is_deleted": "0"
+    +"home_id": 94
+    +"language_id": 2
+    +"home_heading": "Road Notice"
+    +"officer_name": ""
+    +"data_3": "वैकल्पिक मार्ग"
+    +"data_4": "Alternative Routes"
+  }
+  2 => {#6973
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 101
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 101
+    +"language_id": 1
+    +"home_heading": "ई. शुभराज न्याैपाने"
+    +"officer_name": ""
+    +"data_3": "9851072438"
+    +"data_4": "pmb@dor.gov.np"
+  }
+  3 => {#6974
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 101
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 101
+    +"language_id": 2
+    +"home_heading": "Er. Shuvaraj Neupane"
+    +"officer_name": ""
+    +"data_3": "9851072438"
+    +"data_4": "pmb@dor.gov.np"
+  }
+  4 => {#6975
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 329
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 329
+    +"language_id": 1
+    +"home_heading": "General Info"
+    +"officer_name": null
+    +"data_3": null
+    +"data_4": null
+  }
+  5 => {#6976
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 329
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 329
+    +"language_id": 2
+    +"home_heading": "General Info Nepali"
+    +"officer_name": null
+    +"data_3": null
+    +"data_4": null
+  }
+  6 => {#6977
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 755
+    +"home_url": "information-officer"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 755
+    +"language_id": 1
+    +"home_heading": "ई. शुभाञ्जन दाहाल"
+    +"officer_name": ""
+    +"data_3": "9851412884"
+    +"data_4": "pmeu@dor.gov.np"
+  }
+  7 => {#6978
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 755
+    +"home_url": "information-officer"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 755
+    +"language_id": 2
+    +"home_heading": "Er. Shuvanjan Dahal"
+    +"officer_name": ""
+    +"data_3": "9851412884"
+    +"data_4": "pmeu@dor.gov.np"
+  }
+  8 => {#6979
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 759
+    +"home_url": "general-information-2"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 759
+    +"language_id": 1
+    +"home_heading": "NTCP Updates"
+    +"officer_name": ""
+    +"data_3": "Updates"
+    +"data_4": "Updates"
+  }
+  9 => {#6980
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 759
+    +"home_url": "general-information-2"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 759
+    +"language_id": 2
+    +"home_heading": "NTCP Updates"
+    +"officer_name": ""
+    +"data_3": "Updates"
+    +"data_4": "Updates"
+  }
+  10 => {#6981
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 760
+    +"home_url": "general-information-3"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 760
+    +"language_id": 1
+    +"home_heading": "Toll Free Number"
+    +"officer_name": ""
+    +"data_3": "Call: 9851416893"
+    +"data_4": "Call: 9851416893"
+  }
+  11 => {#6982
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 760
+    +"home_url": "general-information-3"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 760
+    +"language_id": 2
+    +"home_heading": "Toll Free Number"
+    +"officer_name": ""
+    +"data_3": "Call: 9851416893"
+    +"data_4": "Call: 9851416893"
+  }
+  12 => {#6983
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 1738
+    +"home_url": "grievance-hearing-officer"
+    +"show_in": 4
+    +"is_active": "0"
+    +"is_deleted": "0"
+    +"home_id": 1738
+    +"language_id": 1
+    +"home_heading": "गुनासाे सु्न्ने अधिकारी"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": "grs@dor.gov.np"
+  }
+  13 => {#6984
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 1738
+    +"home_url": "grievance-hearing-officer"
+    +"show_in": 4
+    +"is_active": "0"
+    +"is_deleted": "0"
+    +"home_id": 1738
+    +"language_id": 2
+    +"home_heading": "Grievance Hearing Officer"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": "grs@dor.gov.np"
+  }
+  14 => {#6985
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 1739
+    +"home_url": "general-information-4"
+    +"show_in": 4
+    +"is_active": "0"
+    +"is_deleted": "0"
+    +"home_id": 1739
+    +"language_id": 1
+    +"home_heading": "test"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  15 => {#6986
+    +"office_id": 4
+    +"office_subdomain": "home"
+    +"home_record_id": 1739
+    +"home_url": "general-information-4"
+    +"show_in": 4
+    +"is_active": "0"
+    +"is_deleted": "0"
+    +"home_id": 1739
+    +"language_id": 2
+    +"home_heading": "test"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  16 => {#6987
+    +"office_id": 71
+    +"office_subdomain": "frsmo-itahari"
+    +"home_record_id": 188
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 188
+    +"language_id": 1
+    +"home_heading": "कार्यालय प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  17 => {#6988
+    +"office_id": 71
+    +"office_subdomain": "frsmo-itahari"
+    +"home_record_id": 188
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 188
+    +"language_id": 2
+    +"home_heading": "Office Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  18 => {#6989
+    +"office_id": 71
+    +"office_subdomain": "frsmo-itahari"
+    +"home_record_id": 360
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 360
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  19 => {#6990
+    +"office_id": 71
+    +"office_subdomain": "frsmo-itahari"
+    +"home_record_id": 360
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 360
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  20 => {#6991
+    +"office_id": 72
+    +"office_subdomain": "frsmo-surkhet"
+    +"home_record_id": 325
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 325
+    +"language_id": 1
+    +"home_heading": "कार्यालय प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  21 => {#6992
+    +"office_id": 72
+    +"office_subdomain": "frsmo-surkhet"
+    +"home_record_id": 325
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 325
+    +"language_id": 2
+    +"home_heading": "Office Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  22 => {#6993
+    +"office_id": 72
+    +"office_subdomain": "frsmo-surkhet"
+    +"home_record_id": 326
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 326
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  23 => {#6994
+    +"office_id": 72
+    +"office_subdomain": "frsmo-surkhet"
+    +"home_record_id": 326
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 326
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  24 => {#6995
+    +"office_id": 74
+    +"office_subdomain": "ilam"
+    +"home_record_id": 209
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 209
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  25 => {#6996
+    +"office_id": 74
+    +"office_subdomain": "ilam"
+    +"home_record_id": 209
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 209
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  26 => {#6997
+    +"office_id": 74
+    +"office_subdomain": "ilam"
+    +"home_record_id": 210
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 210
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  27 => {#6998
+    +"office_id": 74
+    +"office_subdomain": "ilam"
+    +"home_record_id": 210
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 210
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  28 => {#6999
+    +"office_id": 75
+    +"office_subdomain": "damak"
+    +"home_record_id": 336
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 336
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  29 => {#7000
+    +"office_id": 75
+    +"office_subdomain": "damak"
+    +"home_record_id": 336
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 336
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  30 => {#7001
+    +"office_id": 75
+    +"office_subdomain": "damak"
+    +"home_record_id": 338
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 338
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  31 => {#7002
+    +"office_id": 75
+    +"office_subdomain": "damak"
+    +"home_record_id": 338
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 338
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  32 => {#7003
+    +"office_id": 76
+    +"office_subdomain": "biratnagar"
+    +"home_record_id": 213
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 213
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  33 => {#7004
+    +"office_id": 76
+    +"office_subdomain": "biratnagar"
+    +"home_record_id": 213
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 213
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  34 => {#7005
+    +"office_id": 76
+    +"office_subdomain": "biratnagar"
+    +"home_record_id": 214
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 214
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  35 => {#7006
+    +"office_id": 76
+    +"office_subdomain": "biratnagar"
+    +"home_record_id": 214
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 214
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  36 => {#7007
+    +"office_id": 77
+    +"office_subdomain": "dhankuta"
+    +"home_record_id": 203
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 203
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  37 => {#7008
+    +"office_id": 77
+    +"office_subdomain": "dhankuta"
+    +"home_record_id": 203
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 203
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  38 => {#7009
+    +"office_id": 77
+    +"office_subdomain": "dhankuta"
+    +"home_record_id": 206
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 206
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  39 => {#7010
+    +"office_id": 77
+    +"office_subdomain": "dhankuta"
+    +"home_record_id": 206
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 206
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  40 => {#7011
+    +"office_id": 78
+    +"office_subdomain": "lahan"
+    +"home_record_id": 217
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 217
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  41 => {#7012
+    +"office_id": 78
+    +"office_subdomain": "lahan"
+    +"home_record_id": 217
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 217
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  42 => {#7013
+    +"office_id": 78
+    +"office_subdomain": "lahan"
+    +"home_record_id": 222
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 222
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  43 => {#7014
+    +"office_id": 78
+    +"office_subdomain": "lahan"
+    +"home_record_id": 222
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 222
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  44 => {#7015
+    +"office_id": 79
+    +"office_subdomain": "tumlingtar"
+    +"home_record_id": 220
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 220
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  45 => {#7016
+    +"office_id": 79
+    +"office_subdomain": "tumlingtar"
+    +"home_record_id": 220
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 220
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  46 => {#7017
+    +"office_id": 79
+    +"office_subdomain": "tumlingtar"
+    +"home_record_id": 221
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 221
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  47 => {#7018
+    +"office_id": 79
+    +"office_subdomain": "tumlingtar"
+    +"home_record_id": 221
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 221
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  48 => {#7019
+    +"office_id": 80
+    +"office_subdomain": "Janakpur"
+    +"home_record_id": 225
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 225
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  49 => {#7020
+    +"office_id": 80
+    +"office_subdomain": "Janakpur"
+    +"home_record_id": 225
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 225
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  50 => {#7021
+    +"office_id": 80
+    +"office_subdomain": "Janakpur"
+    +"home_record_id": 226
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 226
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  51 => {#7022
+    +"office_id": 80
+    +"office_subdomain": "Janakpur"
+    +"home_record_id": 226
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 226
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  52 => {#7023
+    +"office_id": 81
+    +"office_subdomain": "chandranigahapur"
+    +"home_record_id": 229
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 229
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  53 => {#7024
+    +"office_id": 81
+    +"office_subdomain": "chandranigahapur"
+    +"home_record_id": 229
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 229
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  54 => {#7025
+    +"office_id": 81
+    +"office_subdomain": "chandranigahapur"
+    +"home_record_id": 230
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 230
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  55 => {#7026
+    +"office_id": 81
+    +"office_subdomain": "chandranigahapur"
+    +"home_record_id": 230
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 230
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  56 => {#7027
+    +"office_id": 83
+    +"office_subdomain": "bharatpur"
+    +"home_record_id": 341
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 341
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  57 => {#7028
+    +"office_id": 83
+    +"office_subdomain": "bharatpur"
+    +"home_record_id": 341
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 341
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  58 => {#7029
+    +"office_id": 83
+    +"office_subdomain": "bharatpur"
+    +"home_record_id": 342
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 342
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  59 => {#7030
+    +"office_id": 83
+    +"office_subdomain": "bharatpur"
+    +"home_record_id": 342
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 342
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  60 => {#7031
+    +"office_id": 84
+    +"office_subdomain": "charikot"
+    +"home_record_id": 233
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 233
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  61 => {#7032
+    +"office_id": 84
+    +"office_subdomain": "charikot"
+    +"home_record_id": 233
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 233
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  62 => {#7033
+    +"office_id": 84
+    +"office_subdomain": "charikot"
+    +"home_record_id": 234
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 234
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  63 => {#7034
+    +"office_id": 84
+    +"office_subdomain": "charikot"
+    +"home_record_id": 234
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 234
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  64 => {#7035
+    +"office_id": 85
+    +"office_subdomain": "khurkot"
+    +"home_record_id": 237
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 237
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  65 => {#7036
+    +"office_id": 85
+    +"office_subdomain": "khurkot"
+    +"home_record_id": 237
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 237
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  66 => {#7037
+    +"office_id": 85
+    +"office_subdomain": "khurkot"
+    +"home_record_id": 239
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 239
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  67 => {#7038
+    +"office_id": 85
+    +"office_subdomain": "khurkot"
+    +"home_record_id": 239
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 239
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  68 => {#7039
+    +"office_id": 86
+    +"office_subdomain": "kathmandu"
+    +"home_record_id": 241
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 241
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  69 => {#7040
+    +"office_id": 86
+    +"office_subdomain": "kathmandu"
+    +"home_record_id": 241
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 241
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  70 => {#7041
+    +"office_id": 86
+    +"office_subdomain": "kathmandu"
+    +"home_record_id": 242
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 242
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  71 => {#7042
+    +"office_id": 86
+    +"office_subdomain": "kathmandu"
+    +"home_record_id": 242
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 242
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  72 => {#7043
+    +"office_id": 88
+    +"office_subdomain": "lalitpur"
+    +"home_record_id": 201
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 201
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  73 => {#7044
+    +"office_id": 88
+    +"office_subdomain": "lalitpur"
+    +"home_record_id": 201
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 201
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  74 => {#7045
+    +"office_id": 88
+    +"office_subdomain": "lalitpur"
+    +"home_record_id": 202
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 202
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  75 => {#7046
+    +"office_id": 88
+    +"office_subdomain": "lalitpur"
+    +"home_record_id": 202
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 202
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  76 => {#7047
+    +"office_id": 89
+    +"office_subdomain": "bhaktapur"
+    +"home_record_id": 293
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 293
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  77 => {#7048
+    +"office_id": 89
+    +"office_subdomain": "bhaktapur"
+    +"home_record_id": 293
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 293
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  78 => {#7049
+    +"office_id": 89
+    +"office_subdomain": "bhaktapur"
+    +"home_record_id": 294
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 294
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी / गुनासो सुन्\u{200D}ने अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  79 => {#7050
+    +"office_id": 89
+    +"office_subdomain": "bhaktapur"
+    +"home_record_id": 294
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 294
+    +"language_id": 2
+    +"home_heading": "Information Officer / Grievance Hearing Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  80 => {#7051
+    +"office_id": 90
+    +"office_subdomain": "nuwakot"
+    +"home_record_id": 183
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 183
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  81 => {#7052
+    +"office_id": 90
+    +"office_subdomain": "nuwakot"
+    +"home_record_id": 183
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 183
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  82 => {#7053
+    +"office_id": 90
+    +"office_subdomain": "nuwakot"
+    +"home_record_id": 184
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 184
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  83 => {#7054
+    +"office_id": 90
+    +"office_subdomain": "nuwakot"
+    +"home_record_id": 184
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 184
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  84 => {#7055
+    +"office_id": 91
+    +"office_subdomain": "damauli"
+    +"home_record_id": 328
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 328
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": "सि.डि.ई. सतिश सुबेदी"
+    +"data_3": ""
+    +"data_4": ""
+  }
+  85 => {#7056
+    +"office_id": 91
+    +"office_subdomain": "damauli"
+    +"home_record_id": 328
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 328
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": "S.D.E. Satish Subedi"
+    +"data_3": ""
+    +"data_4": ""
+  }
+  86 => {#7057
+    +"office_id": 91
+    +"office_subdomain": "damauli"
+    +"home_record_id": 343
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 343
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  87 => {#7058
+    +"office_id": 91
+    +"office_subdomain": "damauli"
+    +"home_record_id": 343
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 343
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  88 => {#7059
+    +"office_id": 92
+    +"office_subdomain": "pokhara"
+    +"home_record_id": 346
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 346
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  89 => {#7060
+    +"office_id": 92
+    +"office_subdomain": "pokhara"
+    +"home_record_id": 346
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 346
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  90 => {#7061
+    +"office_id": 92
+    +"office_subdomain": "pokhara"
+    +"home_record_id": 347
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 347
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  91 => {#7062
+    +"office_id": 92
+    +"office_subdomain": "pokhara"
+    +"home_record_id": 347
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 347
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  92 => {#7063
+    +"office_id": 93
+    +"office_subdomain": "baglung"
+    +"home_record_id": 245
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 245
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  93 => {#7064
+    +"office_id": 93
+    +"office_subdomain": "baglung"
+    +"home_record_id": 245
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 245
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  94 => {#7065
+    +"office_id": 93
+    +"office_subdomain": "baglung"
+    +"home_record_id": 246
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 246
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  95 => {#7066
+    +"office_id": 93
+    +"office_subdomain": "baglung"
+    +"home_record_id": 246
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 246
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  96 => {#7067
+    +"office_id": 94
+    +"office_subdomain": "palpa"
+    +"home_record_id": 102
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 102
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  97 => {#7068
+    +"office_id": 94
+    +"office_subdomain": "palpa"
+    +"home_record_id": 102
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 102
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  98 => {#7069
+    +"office_id": 94
+    +"office_subdomain": "palpa"
+    +"home_record_id": 190
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 190
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  99 => {#7070
+    +"office_id": 94
+    +"office_subdomain": "palpa"
+    +"home_record_id": 190
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 190
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  100 => {#7071
+    +"office_id": 95
+    +"office_subdomain": "butwal"
+    +"home_record_id": 350
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 350
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": "शशांक मिश्र"
+    +"data_3": ""
+    +"data_4": ""
+  }
+  101 => {#7072
+    +"office_id": 95
+    +"office_subdomain": "butwal"
+    +"home_record_id": 350
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 350
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": "Shashank Mishra"
+    +"data_3": ""
+    +"data_4": ""
+  }
+  102 => {#7073
+    +"office_id": 95
+    +"office_subdomain": "butwal"
+    +"home_record_id": 351
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 351
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी / गुनासो सुन्ने अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  103 => {#7074
+    +"office_id": 95
+    +"office_subdomain": "butwal"
+    +"home_record_id": 351
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 351
+    +"language_id": 2
+    +"home_heading": "Information Officer / Grievance Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  104 => {#7075
+    +"office_id": 96
+    +"office_subdomain": "shivapur"
+    +"home_record_id": 253
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 253
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  105 => {#7076
+    +"office_id": 96
+    +"office_subdomain": "shivapur"
+    +"home_record_id": 253
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 253
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  106 => {#7077
+    +"office_id": 96
+    +"office_subdomain": "shivapur"
+    +"home_record_id": 255
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 255
+    +"language_id": 1
+    +"home_heading": "सामान्य जानकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  107 => {#7078
+    +"office_id": 96
+    +"office_subdomain": "shivapur"
+    +"home_record_id": 255
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 255
+    +"language_id": 2
+    +"home_heading": "General Information"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  108 => {#7079
+    +"office_id": 97
+    +"office_subdomain": "pyuthan"
+    +"home_record_id": 257
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 257
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  109 => {#7080
+    +"office_id": 97
+    +"office_subdomain": "pyuthan"
+    +"home_record_id": 257
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 257
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  110 => {#7081
+    +"office_id": 97
+    +"office_subdomain": "pyuthan"
+    +"home_record_id": 258
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 258
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  111 => {#7082
+    +"office_id": 97
+    +"office_subdomain": "pyuthan"
+    +"home_record_id": 258
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 258
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  112 => {#7083
+    +"office_id": 98
+    +"office_subdomain": "dang"
+    +"home_record_id": 281
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 281
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  113 => {#7084
+    +"office_id": 98
+    +"office_subdomain": "dang"
+    +"home_record_id": 281
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 281
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  114 => {#7085
+    +"office_id": 98
+    +"office_subdomain": "dang"
+    +"home_record_id": 282
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 282
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  115 => {#7086
+    +"office_id": 98
+    +"office_subdomain": "dang"
+    +"home_record_id": 282
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 282
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  116 => {#7087
+    +"office_id": 99
+    +"office_subdomain": "nepalgunj"
+    +"home_record_id": 261
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 261
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  117 => {#7088
+    +"office_id": 99
+    +"office_subdomain": "nepalgunj"
+    +"home_record_id": 261
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 261
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  118 => {#7089
+    +"office_id": 99
+    +"office_subdomain": "nepalgunj"
+    +"home_record_id": 262
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 262
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  119 => {#7090
+    +"office_id": 99
+    +"office_subdomain": "nepalgunj"
+    +"home_record_id": 262
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 262
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  120 => {#7091
+    +"office_id": 100
+    +"office_subdomain": "surkhet"
+    +"home_record_id": 265
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 265
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  121 => {#7092
+    +"office_id": 100
+    +"office_subdomain": "surkhet"
+    +"home_record_id": 265
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 265
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  122 => {#7093
+    +"office_id": 100
+    +"office_subdomain": "surkhet"
+    +"home_record_id": 266
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 266
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": "ई. रेशम बहादुर वली"
+    +"data_3": "9858047349"
+    +"data_4": "resham.woli1985@gmail.com"
+  }
+  123 => {#7094
+    +"office_id": 100
+    +"office_subdomain": "surkhet"
+    +"home_record_id": 266
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 266
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": "Er. Resham Bahadur Oli"
+    +"data_3": "9858047349"
+    +"data_4": "resham.woli1985@gmail.com"
+  }
+  124 => {#7095
+    +"office_id": 100
+    +"office_subdomain": "surkhet"
+    +"home_record_id": 1743
+    +"home_url": "grievance-hearing-officer"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 1743
+    +"language_id": 1
+    +"home_heading": "गुनासो सुन्\u{200D}ने अधिकारी"
+    +"officer_name": "ई. आशिष खड्का"
+    +"data_3": "9848040420"
+    +"data_4": "doraashishkhadka@gmail.com"
+  }
+  125 => {#7096
+    +"office_id": 100
+    +"office_subdomain": "surkhet"
+    +"home_record_id": 1743
+    +"home_url": "grievance-hearing-officer"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 1743
+    +"language_id": 2
+    +"home_heading": "Grievance Hearing Officer"
+    +"officer_name": "Er. Aashish Khadka"
+    +"data_3": "9848040420"
+    +"data_4": "doraashishkhadka@gmail.com"
+  }
+  126 => {#7097
+    +"office_id": 101
+    +"office_subdomain": "jumla"
+    +"home_record_id": 354
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 354
+    +"language_id": 1
+    +"home_heading": "नि.डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  127 => {#7098
+    +"office_id": 101
+    +"office_subdomain": "jumla"
+    +"home_record_id": 354
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 354
+    +"language_id": 2
+    +"home_heading": "Act.Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  128 => {#7099
+    +"office_id": 101
+    +"office_subdomain": "jumla"
+    +"home_record_id": 355
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 355
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  129 => {#7100
+    +"office_id": 101
+    +"office_subdomain": "jumla"
+    +"home_record_id": 355
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 355
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  130 => {#7101
+    +"office_id": 102
+    +"office_subdomain": "chaurjahari"
+    +"home_record_id": 277
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 277
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  131 => {#7102
+    +"office_id": 102
+    +"office_subdomain": "chaurjahari"
+    +"home_record_id": 277
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 277
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  132 => {#7103
+    +"office_id": 102
+    +"office_subdomain": "chaurjahari"
+    +"home_record_id": 278
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 278
+    +"language_id": 1
+    +"home_heading": "सूचना तथा गुनासो सुन्ने अधिकारी"
+    +"officer_name": "बिरेन्द्र बहादुर चन्द"
+    +"data_3": "9851133247"
+    +"data_4": "drocjirukum@gmail.com"
+  }
+  133 => {#7104
+    +"office_id": 102
+    +"office_subdomain": "chaurjahari"
+    +"home_record_id": 278
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 278
+    +"language_id": 2
+    +"home_heading": "ईन्जिनियर"
+    +"officer_name": "Birendra Bdr. Chand"
+    +"data_3": "9851133247"
+    +"data_4": "drocjirukum@gmail.com"
+  }
+  134 => {#7105
+    +"office_id": 103
+    +"office_subdomain": "mahendranagar"
+    +"home_record_id": 273
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 273
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": "दिपक कुमार झा"
+    +"data_3": "9868812044"
+    +"data_4": ""
+  }
+  135 => {#7106
+    +"office_id": 103
+    +"office_subdomain": "mahendranagar"
+    +"home_record_id": 273
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 273
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": "Dipak Kumar Jha"
+    +"data_3": "9868812044"
+    +"data_4": ""
+  }
+  136 => {#7107
+    +"office_id": 103
+    +"office_subdomain": "mahendranagar"
+    +"home_record_id": 274
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 274
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  137 => {#7108
+    +"office_id": 103
+    +"office_subdomain": "mahendranagar"
+    +"home_record_id": 274
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 274
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  138 => {#7109
+    +"office_id": 104
+    +"office_subdomain": "doti"
+    +"home_record_id": 195
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 195
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  139 => {#7110
+    +"office_id": 104
+    +"office_subdomain": "doti"
+    +"home_record_id": 195
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 195
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  140 => {#7111
+    +"office_id": 104
+    +"office_subdomain": "doti"
+    +"home_record_id": 197
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 197
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी/ईन्जिनियर"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  141 => {#7112
+    +"office_id": 104
+    +"office_subdomain": "doti"
+    +"home_record_id": 197
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 197
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  142 => {#7113
+    +"office_id": 105
+    +"office_subdomain": "sanphebagar"
+    +"home_record_id": 269
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 269
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": "इ.नेत्र प्रसाद देवकोटा"
+    +"data_3": "9858483802"
+    +"data_4": "drosanfe@gmail.com"
+  }
+  143 => {#7114
+    +"office_id": 105
+    +"office_subdomain": "sanphebagar"
+    +"home_record_id": 269
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 269
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": "Er. Netra Prasad Devkota"
+    +"data_3": "9858483802"
+    +"data_4": "drosanfe@gmail.com"
+  }
+  144 => {#7115
+    +"office_id": 105
+    +"office_subdomain": "sanphebagar"
+    +"home_record_id": 270
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 270
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": "इ.देवेन्द्र स्वाँर"
+    +"data_3": "9858068798"
+    +"data_4": "acdeswar82@gmail.com"
+  }
+  145 => {#7116
+    +"office_id": 105
+    +"office_subdomain": "sanphebagar"
+    +"home_record_id": 270
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 270
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": "Er.Debendra Swar"
+    +"data_3": "9858068798"
+    +"data_4": "acdeswar82@gmail.com"
+  }
+  146 => {#7117
+    +"office_id": 106
+    +"office_subdomain": "baitadi"
+    +"home_record_id": 207
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 207
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  147 => {#7118
+    +"office_id": 106
+    +"office_subdomain": "baitadi"
+    +"home_record_id": 207
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 207
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  148 => {#7119
+    +"office_id": 106
+    +"office_subdomain": "baitadi"
+    +"home_record_id": 208
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 208
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  149 => {#7120
+    +"office_id": 106
+    +"office_subdomain": "baitadi"
+    +"home_record_id": 208
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 208
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  150 => {#7121
+    +"office_id": 113
+    +"office_subdomain": "hed-itahari"
+    +"home_record_id": 115
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 115
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  151 => {#7122
+    +"office_id": 113
+    +"office_subdomain": "hed-itahari"
+    +"home_record_id": 115
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 115
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  152 => {#7123
+    +"office_id": 113
+    +"office_subdomain": "hed-itahari"
+    +"home_record_id": 375
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 375
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  153 => {#7124
+    +"office_id": 113
+    +"office_subdomain": "hed-itahari"
+    +"home_record_id": 375
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 375
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  154 => {#7125
+    +"office_id": 114
+    +"office_subdomain": "hed-hetauda"
+    +"home_record_id": 285
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 285
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  155 => {#7126
+    +"office_id": 114
+    +"office_subdomain": "hed-hetauda"
+    +"home_record_id": 285
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 285
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  156 => {#7127
+    +"office_id": 114
+    +"office_subdomain": "hed-hetauda"
+    +"home_record_id": 286
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 286
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  157 => {#7128
+    +"office_id": 114
+    +"office_subdomain": "hed-hetauda"
+    +"home_record_id": 286
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 286
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  158 => {#7129
+    +"office_id": 115
+    +"office_subdomain": "hed-kathmandu"
+    +"home_record_id": 378
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 378
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  159 => {#7130
+    +"office_id": 115
+    +"office_subdomain": "hed-kathmandu"
+    +"home_record_id": 378
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 378
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  160 => {#7131
+    +"office_id": 115
+    +"office_subdomain": "hed-kathmandu"
+    +"home_record_id": 379
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 379
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  161 => {#7132
+    +"office_id": 115
+    +"office_subdomain": "hed-kathmandu"
+    +"home_record_id": 379
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 379
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  162 => {#7133
+    +"office_id": 115
+    +"office_subdomain": "hed-kathmandu"
+    +"home_record_id": 1740
+    +"home_url": "grievance-hearing-officer"
+    +"show_in": 4
+    +"is_active": "0"
+    +"is_deleted": "0"
+    +"home_id": 1740
+    +"language_id": 1
+    +"home_heading": "test"
+    +"officer_name": "test"
+    +"data_3": "000"
+    +"data_4": "test@gmail.com"
+  }
+  163 => {#7134
+    +"office_id": 115
+    +"office_subdomain": "hed-kathmandu"
+    +"home_record_id": 1740
+    +"home_url": "grievance-hearing-officer"
+    +"show_in": 4
+    +"is_active": "0"
+    +"is_deleted": "0"
+    +"home_id": 1740
+    +"language_id": 2
+    +"home_heading": "test"
+    +"officer_name": "test"
+    +"data_3": "000"
+    +"data_4": "test@gmail.com"
+  }
+  164 => {#7135
+    +"office_id": 115
+    +"office_subdomain": "hed-kathmandu"
+    +"home_record_id": 1741
+    +"home_url": "additional-officer"
+    +"show_in": 4
+    +"is_active": "0"
+    +"is_deleted": "0"
+    +"home_id": 1741
+    +"language_id": 1
+    +"home_heading": "test2"
+    +"officer_name": "test2"
+    +"data_3": "000"
+    +"data_4": "test2@gmail.com"
+  }
+  165 => {#7136
+    +"office_id": 115
+    +"office_subdomain": "hed-kathmandu"
+    +"home_record_id": 1741
+    +"home_url": "additional-officer"
+    +"show_in": 4
+    +"is_active": "0"
+    +"is_deleted": "0"
+    +"home_id": 1741
+    +"language_id": 2
+    +"home_heading": "test2"
+    +"officer_name": "test2"
+    +"data_3": "000"
+    +"data_4": "test2@gmail.com"
+  }
+  166 => {#7137
+    +"office_id": 116
+    +"office_subdomain": "hed-pokhara"
+    +"home_record_id": 289
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 289
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  167 => {#7138
+    +"office_id": 116
+    +"office_subdomain": "hed-pokhara"
+    +"home_record_id": 289
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 289
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  168 => {#7139
+    +"office_id": 116
+    +"office_subdomain": "hed-pokhara"
+    +"home_record_id": 290
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 290
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी/गुनासो सुन्\u{200D}ने अधिकारी"
+    +"officer_name": "ई. रुपेश यादव"
+    +"data_3": "९७६८००४१३४"
+    +"data_4": "hedpokhara@gmail.com"
+  }
+  169 => {#7140
+    +"office_id": 116
+    +"office_subdomain": "hed-pokhara"
+    +"home_record_id": 290
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 290
+    +"language_id": 2
+    +"home_heading": "Information Officer/Grievance Hearing Officer"
+    +"officer_name": "Er. Rupesh Yadav"
+    +"data_3": "९७६८००४१३४"
+    +"data_4": "hedpokhara@gmail.com"
+  }
+  170 => {#7141
+    +"office_id": 116
+    +"office_subdomain": "hed-pokhara"
+    +"home_record_id": 1744
+    +"home_url": "grievance-hearing-officer"
+    +"show_in": 4
+    +"is_active": "0"
+    +"is_deleted": "0"
+    +"home_id": 1744
+    +"language_id": 1
+    +"home_heading": "गुनासो सुन्\u{200D}ने अधिकारी"
+    +"officer_name": "ई. रुपेश यादव"
+    +"data_3": "9768004134"
+    +"data_4": "hedpokhara@gmail.com"
+  }
+  171 => {#7142
+    +"office_id": 116
+    +"office_subdomain": "hed-pokhara"
+    +"home_record_id": 1744
+    +"home_url": "grievance-hearing-officer"
+    +"show_in": 4
+    +"is_active": "0"
+    +"is_deleted": "0"
+    +"home_id": 1744
+    +"language_id": 2
+    +"home_heading": "Grievance Hearing Officer"
+    +"officer_name": "Er. Rupesh Yadav"
+    +"data_3": "9768004134"
+    +"data_4": "hedpokhara@gmail.com"
+  }
+  172 => {#7143
+    +"office_id": 117
+    +"office_subdomain": "hed-butwal"
+    +"home_record_id": 297
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 297
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  173 => {#7144
+    +"office_id": 117
+    +"office_subdomain": "hed-butwal"
+    +"home_record_id": 297
+    +"home_url": "dor-spoke-person"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 297
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": ""
+    +"data_3": ""
+    +"data_4": ""
+  }
+  174 => {#7145
+    +"office_id": 117
+    +"office_subdomain": "hed-butwal"
+    +"home_record_id": 298
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 298
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  175 => {#7146
+    +"office_id": 117
+    +"office_subdomain": "hed-butwal"
+    +"home_record_id": 298
+    +"home_url": "general-info"
+    +"show_in": 4
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 298
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  176 => {#7147
+    +"office_id": 118
+    +"office_subdomain": "hed-nepalgunj"
+    +"home_record_id": 382
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 382
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  177 => {#7148
+    +"office_id": 118
+    +"office_subdomain": "hed-nepalgunj"
+    +"home_record_id": 382
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 382
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  178 => {#7149
+    +"office_id": 118
+    +"office_subdomain": "hed-nepalgunj"
+    +"home_record_id": 383
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 383
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  179 => {#7150
+    +"office_id": 118
+    +"office_subdomain": "hed-nepalgunj"
+    +"home_record_id": 383
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 383
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  180 => {#7151
+    +"office_id": 119
+    +"office_subdomain": "hed-godawari"
+    +"home_record_id": 386
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 386
+    +"language_id": 1
+    +"home_heading": "डिभिजन प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  181 => {#7152
+    +"office_id": 119
+    +"office_subdomain": "hed-godawari"
+    +"home_record_id": 386
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 386
+    +"language_id": 2
+    +"home_heading": "Division Chief"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  182 => {#7153
+    +"office_id": 119
+    +"office_subdomain": "hed-godawari"
+    +"home_record_id": 387
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 387
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  183 => {#7154
+    +"office_id": 119
+    +"office_subdomain": "hed-godawari"
+    +"home_record_id": 387
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 387
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  184 => {#7155
+    +"office_id": 120
+    +"office_subdomain": "mo-phidim"
+    +"home_record_id": 390
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 390
+    +"language_id": 1
+    +"home_heading": "कार्यालय प्रमुख"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  185 => {#7156
+    +"office_id": 120
+    +"office_subdomain": "mo-phidim"
+    +"home_record_id": 390
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 390
+    +"language_id": 2
+    +"home_heading": "Office Head"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  186 => {#7157
+    +"office_id": 120
+    +"office_subdomain": "mo-phidim"
+    +"home_record_id": 391
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 391
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  187 => {#7158
+    +"office_id": 120
+    +"office_subdomain": "mo-phidim"
+    +"home_record_id": 391
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 391
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": ""
+    +"data_4": ""
+  }
+  188 => {#7159
+    +"office_id": 121
+    +"office_subdomain": "mo-Birtamod"
+    +"home_record_id": 394
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 394
+    +"language_id": 1
+    +"home_heading": "सूचना अधिकारी"
+    +"officer_name": null
+    +"data_3": null
+    +"data_4": null
+  }
+  189 => {#7160
+    +"office_id": 121
+    +"office_subdomain": "mo-Birtamod"
+    +"home_record_id": 394
+    +"home_url": "dor-spoke-person"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 394
+    +"language_id": 2
+    +"home_heading": "Information Officer"
+    +"officer_name": null
+    +"data_3": null
+    +"data_4": null
+  }
+  190 => {#7161
+    +"office_id": 121
+    +"office_subdomain": "mo-Birtamod"
+    +"home_record_id": 395
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 395
+    +"language_id": 1
+    +"home_heading": "सामान्य जानकारी"
+    +"officer_name": null
+    +"data_3": null
+    +"data_4": null
+  }
+  191 => {#7162
+    +"office_id": 121
+    +"office_subdomain": "mo-Birtamod"
+    +"home_record_id": 395
+    +"home_url": "general-info"
+    +"show_in": 0
+    +"is_active": "1"
+    +"is_deleted": "0"
+    +"home_id": 395
+    +"language_id": 2
+    +"home_heading": "General Information"
+    +"officer_name": null
+    +"data_3": null
+    +"data_4": null
+  }
+  192 => {#7163
+    +"office_id": 122
+    +"office_subdomain": "mo-lahan"
+    +"home_record_id": 301
+    +"home_url": "dor-spoke-person"
+     …9
+  }
+  193 => {#7164 …13}
+  194 => {#7165 …13}
+  195 => {#7166 …13}
+  196 => {#7167 …13}
+  197 => {#7168 …13}
+  198 => {#7169 …13}
+  199 => {#7170 …13}
+  200 => {#7171 …13}
+  201 => {#7172 …13}
+  202 => {#7173 …13}
+  203 => {#7174 …13}
+  204 => {#7175 …13}
+  205 => {#7176 …13}
+  206 => {#7177 …13}
+  207 => {#7178 …13}
+  208 => {#7179 …13}
+  209 => {#7180 …13}
+  210 => {#7181 …13}
+  211 => {#7182 …13}
+  212 => {#7183 …13}
+  213 => {#7184 …13}
+  214 => {#7185 …13}
+  215 => {#7186 …13}
+  216 => {#7187 …13}
+  217 => {#7188 …13}
+  218 => {#7189 …13}
+  219 => {#7190 …13}
+  220 => {#7191 …13}
+  221 => {#7192 …13}
+  222 => {#7193 …13}
+  223 => {#7194 …13}
+  224 => {#7195 …13}
+  225 => {#7196 …13}
+  226 => {#7197 …13}
+  227 => {#7198 …13}
+  228 => {#7199 …13}
+  229 => {#7200 …13}
+  230 => {#7201 …13}
+  231 => {#7202 …13}
+  232 => {#7203 …13}
+  233 => {#7204 …13}
+  234 => {#7205 …13}
+  235 => {#7206 …13}
+  236 => {#7207 …13}
+  237 => {#7208 …13}
+  238 => {#7209 …13}
+  239 => {#7210 …13}
+  240 => {#7211 …13}
+  241 => {#7212 …13}
+  242 => {#7213 …13}
+  243 => {#7214 …13}
+  244 => {#7215 …13}
+  245 => {#7216 …13}
+  246 => {#7217 …13}
+  247 => {#7218 …13}
+  248 => {#7219 …13}
+  249 => {#7220 …13}
+  250 => {#7221 …13}
+  251 => {#7222 …13}
+  252 => {#7223 …13}
+  253 => {#7224 …13}
+  254 => {#7225 …13}
+  255 => {#7226 …13}
+  256 => {#7227 …13}
+  257 => {#7228 …13}
+  258 => {#7229 …13}
+  259 => {#7230 …13}
+  260 => {#7231 …13}
+  261 => {#7232 …13}
+  262 => {#7233 …13}
+  263 => {#7234 …13}
+  264 => {#7235 …13}
+  265 => {#7236 …13}
+  266 => {#7237 …13}
+  267 => {#7238 …13}
+  268 => {#7239 …13}
+  269 => {#7240 …13}
+  270 => {#7241 …13}
+  271 => {#7242 …13}
+  272 => {#7243 …13}
+  273 => {#7244 …13}
+  274 => {#7245 …13}
+  275 => {#7246 …13}
+  276 => {#7247 …13}
+  277 => {#7248 …13}
+  278 => {#7249 …13}
+  279 => {#7250 …13}
+  280 => {#7251 …13}
+  281 => {#7252 …13}
+  282 => {#7253 …13}
+  283 => {#7254 …13}
+  284 => {#7255 …13}
+  285 => {#7256 …13}
+  286 => {#7257 …13}
+  287 => {#7258 …13}
+  288 => {#7259 …13}
+  289 => {#7260 …13}
+  290 => {#7261 …13}
+  291 => {#7262 …13}
+  292 => {#7263 …13}
+  293 => {#7264 …13}
+  294 => {#7265 …13}
+  295 => {#7266 …13}
+  296 => {#7267 …13}
+  297 => {#7268 …13}
+  298 => {#7269 …13}
+  299 => {#7270 …13}
+  300 => {#7271 …13}
+  301 => {#7272 …13}
+  302 => {#7273 …13}
+  303 => {#7274 …13}
+  304 => {#7275 …13}
+  305 => {#7276 …13}
+  306 => {#7277 …13}
+  307 => {#7278 …13}
+  308 => {#7279 …13}
+  309 => {#7280 …13}
+  310 => {#7281 …13}
+  311 => {#7282 …13}
+  312 => {#7283 …13}
+  313 => {#7284 …13}
+  314 => {#7285 …13}
+  315 => {#7286 …13}
+  316 => {#7287 …13}
+  317 => {#7288 …13}
+  318 => {#7289 …13}
+  319 => {#7290 …13}
+  320 => {#7291 …13}
+  321 => {#7292 …13}
+  322 => {#7293 …13}
+  323 => {#7294 …13}
+  324 => {#7295 …13}
+  325 => {#7296 …13}
+  326 => {#7297 …13}
+  327 => {#7298 …13}
+  328 => {#7299 …13}
+  329 => {#7300 …13}
+  330 => {#7301 …13}
+  331 => {#7302 …13}
+  332 => {#7303 …13}
+  333 => {#7304 …13}
+  334 => {#7305 …13}
+  335 => {#7306 …13}
+  336 => {#7307 …13}
+  337 => {#7308 …13}
+  338 => {#7309 …13}
+  339 => {#7310 …13}
+  340 => {#7311 …13}
+  341 => {#7312 …13}
+  342 => {#7313 …13}
+  343 => {#7314 …13}
+  344 => {#7315 …13}
+  345 => {#7316 …13}
+  346 => {#7317 …13}
+  347 => {#7318 …13}
+  348 => {#7319 …13}
+  349 => {#7320 …13}
+  350 => {#7321 …13}
+  351 => {#7322 …13}
+  352 => {#7323 …13}
+  353 => {#7324 …13}
+  354 => {#7325 …13}
+  355 => {#7326 …13}
+  356 => {#7327 …13}
+  357 => {#7328 …13}
+  358 => {#7329 …13}
+  359 => {#7330 …13}
+  360 => {#7331 …13}
+  361 => {#7332 …13}
+  362 => {#7333 …13}
+  363 => {#7334 …13}
+  364 => {#7335 …13}
+  365 => {#7336 …13}
+  366 => {#7337 …13}
+  367 => {#7338 …13}
+  368 => {#7339 …13}
+  369 => {#7340 …13}
+  370 => {#7341 …13}
+  371 => {#7342 …13}
+  372 => {#7343 …13}
+  373 => {#7344 …13}
+  374 => {#7345 …13}
+  375 => {#7346 …13}
+  376 => {#7347 …13}
+  377 => {#7348 …13}
+  378 => {#7349 …13}
+  379 => {#7350 …13}
+  380 => {#7351 …13}
+  381 => {#7352 …13}
+  382 => {#7353 …13}
+  383 => {#7354 …13}
+  384 => {#7355 …13}
+  385 => {#7356 …13}
+  386 => {#7357 …13}
+  387 => {#7358 …13}
+  388 => {#7359 …13}
+  389 => {#7360 …13}
+  390 => {#7361 …13}
+  391 => {#7362 …13}
+  392 => {#7363 …13}
+  393 => {#7364 …13}
+  394 => {#7365 …13}
+  395 => {#7366 …13}
+  396 => {#7367 …13}
+  397 => {#7368 …13}
+  398 => {#7369 …13}
+  399 => {#7370 …13}
+  400 => {#7371 …13}
+  401 => {#7372 …13}
+  402 => {#7373 …13}
+  403 => {#7374 …13}
+  404 => {#7375 …13}
+  405 => {#7376 …13}
+  406 => {#7377 …13}
+  407 => {#7378 …13}
+  408 => {#7379 …13}
+  409 => {#7380 …13}
+  410 => {#7381 …13}
+  411 => {#7382 …13}
+  412 => {#7383 …13}
+  413 => {#7384 …13}
+  414 => {#7385 …13}
+  415 => {#7386 …13}
+  416 => {#7387 …13}
+  417 => {#7388 …13}
+  418 => {#7389 …13}
+  419 => {#7390 …13}
+  420 => {#7391 …13}
+  421 => {#7392 …13}
+  422 => {#7393 …13}
+  423 => {#7394 …13}
+  424 => {#7395 …13}
+  425 => {#7396 …13}
+  426 => {#7397 …13}
+  427 => {#7398 …13}
+  428 => {#7399 …13}
+  429 => {#7400 …13}
+  430 => {#7401 …13}
+  431 => {#7402 …13}
+  432 => {#7403 …13}
+  433 => {#7404 …13}
+  434 => {#7405 …13}
+  435 => {#7406 …13}
+  436 => {#7407 …13}
+  437 => {#7408 …13}
+  438 => {#7409 …13}
+  439 => {#7410 …13}
+  440 => {#7411 …13}
+  441 => {#7412 …13}
+  442 => {#7413 …13}
+  443 => {#7414 …13}
+  444 => {#7415 …13}
+  445 => {#7416 …13}
+  446 => {#7417 …13}
+  447 => {#7418 …13}
+  448 => {#7419 …13}
+  449 => {#7420 …13}
+  450 => {#7421 …13}
+  451 => {#7422 …13}
+  452 => {#7423 …13}
+  453 => {#7424 …13}
+  454 => {#7425 …13}
+  455 => {#7426 …13}
+  456 => {#7427 …13}
+  457 => {#7428 …13}
+  458 => {#7429 …13}
+  459 => {#7430 …13}
+  460 => {#7431 …13}
+  461 => {#7432 …13}
+  462 => {#7433 …13}
+  463 => {#7434 …13}
+  464 => {#7435 …13}
+  465 => {#7436 …13}
+  466 => {#7437 …13}
+  467 => {#7438 …13}
+  468 => {#7439 …13}
+  469 => {#7440 …13}
+  470 => {#7441 …13}
+  471 => {#7442 …13}
+  472 => {#7443 …13}
+  473 => {#7444 …13}
+  474 => {#7445 …13}
+  475 => {#7446 …13}
+  476 => {#7447 …13}
+  477 => {#7448 …13}
+  478 => {#7449 …13}
+  479 => {#7450 …13}
+  480 => {#7451 …13}
+  481 => {#7452 …13}
+  482 => {#7453 …13}
+  483 => {#7454 …13}
+  484 => {#7455 …13}
+  485 => {#7456 …13}
+  486 => {#7457 …13}
+  487 => {#7458 …13}
+  488 => {#7459 …13}
+  489 => {#7460 …13}
+  490 => {#7461 …13}
+  491 => {#7462 …13}
+  492 => {#7463 …13}
+  493 => {#7464 …13}
+  494 => {#7465 …13}
+  495 => {#7466 …13}
+  496 => {#7467 …13}
+  497 => {#7468 …13}
+  498 => {#7469 …13}
+  499 => {#7470 …13}
+  500 => {#7471 …13}
+  501 => {#7472 …13}
+  502 => {#7473 …13}
+  503 => {#7474 …13}
+  504 => {#7475 …13}
+  505 => {#7476 …13}
+  506 => {#7477 …13}
+  507 => {#7478 …13}
+  508 => {#7479 …13}
+  509 => {#7480 …13}
+  510 => {#7481 …13}
+  511 => {#7482 …13}
+  512 => {#7483 …13}
+  513 => {#7484 …13}
+  514 => {#7485 …13}
+  515 => {#7486 …13}
+  516 => {#7487 …13}
+  517 => {#7488 …13}
+  518 => {#7489 …13}
+  519 => {#7490 …13}
+  520 => {#7491 …13}
+  521 => {#7492 …13}
+  522 => {#7493 …13}
+  523 => {#7494 …13}
+  524 => {#7495 …13}
+  525 => {#7496 …13}
+  526 => {#7497 …13}
+  527 => {#7498 …13}
+  528 => {#7499 …13}
+  529 => {#7500 …13}
+  530 => {#7501 …13}
+  531 => {#7502 …13}
+  532 => {#7503 …13}
+  533 => {#7504 …13}
+  534 => {#7505 …13}
+  535 => {#7506 …13}
+  536 => {#7507 …13}
+  537 => {#7508 …13}
+  538 => {#7509 …13}
+  539 => {#7510 …13}
+  540 => {#7511 …13}
+  541 => {#7512 …13}
+  542 => {#7513 …13}
+  543 => {#7514 …13}
+  544 => {#7515 …13}
+  545 => {#7516 …13}
+  546 => {#7517 …13}
+  547 => {#7518 …13}
+  548 => {#7519 …13}
+  549 => {#7520 …13}
+  550 => {#7521 …13}
+  551 => {#7522 …13}
+  552 => {#7523 …13}
+  553 => {#7524 …13}
+  554 => {#7525 …13}
+  555 => {#7526 …13}
+  556 => {#7527 …13}
+  557 => {#7528 …13}
+  558 => {#7529 …13}
+  559 => {#7530 …13}
+  560 => {#7531 …13}
+  561 => {#7532 …13}
+  562 => {#7533 …13}
+  563 => {#7534 …13}
+  564 => {#7535 …13}
+  565 => {#7536 …13}
+  566 => {#7537 …13}
+  567 => {#7538 …13}
+  568 => {#7539 …13}
+  569 => {#7540 …13}
+  570 => {#7541 …13}
+  571 => {#7542 …13}
+  572 => {#7543 …13}
+  573 => {#7544 …13}
+  574 => {#7545 …13}
+  575 => {#7546 …13}
+  576 => {#7547 …13}
+  577 => {#7548 …13}
+  578 => {#7549 …13}
+  579 => {#7550 …13}
+  580 => {#7551 …13}
+  581 => {#7552 …13}
+  582 => {#7553 …13}
+  583 => {#7554 …13}
+  584 => {#7555 …13}
+  585 => {#7556 …13}
+  586 => {#7557 …13}
+  587 => {#7558 …13}
+  588 => {#7559 …13}
+  589 => {#7560 …13}
+  590 => {#7561 …13}
+  591 => {#7562 …13}
+  592 => {#7563 …13}
+  593 => {#7564 …13}
+  594 => {#7565 …13}
+  595 => {#7566 …13}
+  596 => {#7567 …13}
+  597 => {#7568 …13}
+  598 => {#7569 …13}
+  599 => {#7570 …13}
+  600 => {#7571 …13}
+  601 => {#7572 …13}
+  602 => {#7573 …13}
+  603 => {#7574 …13}
+  604 => {#7575 …13}
+  605 => {#7576 …13}
+  606 => {#7577 …13}
+  607 => {#7578 …13}
+  608 => {#7579 …13}
+  609 => {#7580 …13}
+  610 => {#7581 …13}
+  611 => {#7582 …13}
+  612 => {#7583 …13}
+  613 => {#7584 …13}
+  614 => {#7585 …13}
+  615 => {#7586 …13}
+  616 => {#7587 …13}
+  617 => {#7588 …13}
+  618 => {#7589 …13}
+  619 => {#7590 …13}
+  620 => {#7591 …13}
+  621 => {#7592 …13}
+] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
+===== REMAINING VIEW LOGIC =====
+                );
+
+                // खाली अनुच्छेद र अनुच्छेदको सुरुको अनावश्यक खाली ठाउँ हटाउने
+                $cleanOfficerDescription = preg_replace(
+                    '/<p\b[^>]*>(?:\s|&nbsp;|&#160;|&#xA0;|<br\s*\/?\s*>)*<\/p>/i',
+                    '',
+                    $cleanOfficerDescription
+                );
+
+                $cleanOfficerDescription = preg_replace_callback(
+                    '/(<p\b[^>]*>)(.*?)(<\/p>)/is',
+                    function ($match) {
+                        $text = preg_replace('/^(?:\s|&nbsp;|&#160;|&#xA0;)+/i', '', $match[2]);
+                        return $match[1] . $text . $match[3];
+                    },
+                    $cleanOfficerDescription
+                );
+
+                // HTML संरचना सुरक्षित राखेर विवरणको पाठ सामान्य बनाउने
+                $cleanOfficerDescription = preg_replace_callback(
+                    '/>([^<]+)</u',
+                    function ($match) {
+                        $text = html_entity_decode(
+                            $match[1],
+                            ENT_QUOTES | ENT_HTML5,
+                            'UTF-8'
+                        );
+
+                        // सबै कार्यालयमा विवरणका अंक English मा देखाउने
+                        $text = strtr($text, [
+                            '०' => '0', '१' => '1', '२' => '2',
+                            '३' => '3', '४' => '4', '५' => '5',
+                            '६' => '6', '७' => '7', '८' => '8',
+                            '९' => '9',
+                        ]);
+
+                        // इमेल भए त्यसअघिको Email / इमेल ठेगाना जस्ता लेबल हटाउने
+                        if (preg_match('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', $text, $emailMatch, PREG_OFFSET_CAPTURE)) {
+                            $text = substr($text, $emailMatch[0][1]);
+                        }
+
+                        // फोन नम्बर भएको विवरणबाट अगाडिका Contact / सम्पर्क / Mobile लेबल हटाउने
+                        elseif (preg_match('/\d{7,}/u', $text, $numberMatch, PREG_OFFSET_CAPTURE)) {
+                            $prefix = substr($text, 0, $numberMatch[0][1]);
+
+                            if (preg_match('/(?:सम्पर्क|फोन|मोबाइल|मोबाईल|दूरभाष|contact|phone|mobile|tel|telephone)/iu', $prefix)) {
+                                $text = substr($text, $numberMatch[0][1]);
+                            }
+                        }
+
+                        // इमेल ठेगानालाई विरामचिह्न सफाइबाट सुरक्षित राख्ने
+                        $emails = [];
+                        $text = preg_replace_callback(
+                            '/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i',
+                            function ($email) use (&$emails) {
+                                $key = 'EMAILTOKEN' . count($emails) . 'TOKEN';
+                                $emails[$key] = $email[0];
+                                return $key;
+                            },
+                            $text
+                        );
+
+                        // लगातार खाली ठाउँलाई एउटै बनाउने
+                        $text = preg_replace('/[\s\x{00A0}\x{2000}-\x{200B}\x{202F}\x{205F}\x{3000}]+/u', ' ', $text);
+
+                        // comma, full stop लगायतका चिह्नअघि खाली ठाउँ हटाउने
+                        $text = preg_replace('/\s+([,;:!?।])/u', '$1', $text);
+
+                        // विरामचिह्नपछि खाली ठाउँ नभए थप्ने
+                        $text = preg_replace('/([,;:!?।])(?=\S)/u', '$1 ', $text);
+
+                        // नेपाली/अंग्रेजी अक्षरपछि आएको full stop पछि खाली ठाउँ
+                        $text = preg_replace('/(?<=[\p{L}])\.(?=[\p{L}])/u', '. ', $text);
+
+                        // इमेल ठेगाना जस्ताको तस्तै फर्काउने
+                        foreach ($emails as $key => $email) {
+                            $text = str_replace($key, $email, $text);
+                        }
+
+                        return '>' . htmlspecialchars(
+                            $text,
+                            ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5,
+                            'UTF-8'
+                        ) . '<';
+                    },
+                    $cleanOfficerDescription
+                );
+
+                $cleanOfficerDescription = trim($cleanOfficerDescription);
+                $descriptionText = trim(strip_tags($cleanOfficerDescription));
+                $hasLongDescription = mb_strlen($descriptionText) > 250;
+            @endphp
+
+            <div class="media-block">
+                <div class="rounded-fig-wrap">
+                    <a href="{{ '/' . $subdomain . '/home/' . $officer->home_url }}">
+                        @if ($officer->home_attachment)
+                            <img
+                                src="{{ asset('uploads/pages/' . $officer->home_attachment) }}"
+                                alt="{{ $officerName }}"
+                            />
+                        @else
+                            <span class="other-officer-no-photo">
+                                <i class="fa fa-user" aria-hidden="true"></i>
+                            </span>
+                        @endif
+                    </a>
+                </div>
+
+                <div class="media-desc">
+                    <a href="{{ '/' . $subdomain . '/home/' . $officer->home_url }}">
+                        @if ($officerPosition)
+                            <p class="fw-bold other-officer-position">{{ $officerPosition }}</p>
+                        @endif
+
+                        <h5 class="other-officer-name">{{ $officerName }}</h5>
+
+                        @if ($officerDesignation)
+                            <p class="other-officer-designation">{{ $officerDesignation }}</p>
+                        @endif
+
+                        @if ($officerPhone)
+                            @php
+                                $englishPhone = strtr((string) $officerPhone, [
+                                    '०' => '0', '१' => '1', '२' => '2',
+                                    '३' => '3', '४' => '4', '५' => '5',
+                                    '६' => '6', '७' => '7', '८' => '8',
+                                    '९' => '9',
+                                ]);
+                            @endphp
+                            <p class="other-officer-contact other-officer-phone"> {{ $englishPhone }}</p>
+                        @endif
+
+                        @if ($officerEmail)
+                            <p class="other-officer-contact other-officer-email"> {{ $officerEmail }}</p>
+                        @endif
+                    </a>
+
+                </div>
+            </div>
+        @endforeach
+    </div>
+@endif
 doradmin@dorweb:/var/www/dor$
