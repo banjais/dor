@@ -1,2635 +1,2419 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
 php artisan tinker --execute='
-echo "===== CONTACT VALUES SHARED BY MULTIPLE EMPLOYEES =====";
+echo "===== DUPLICATE CONTACT VALUES =====\n";
 
-$duplicates = DB::table("employee_contacts")
-    ->select("contact_type", "contact_value")
-    ->selectRaw("COUNT(DISTINCT employee_master_id) as employee_count")
-    ->groupBy("contact_type", "contact_value")
-    ->havingRaw("COUNT(DISTINCT employee_master_id) > 1")
+$groups = DB::table("employee_contacts as c")
+    ->join("employees as e", "e.id", "=", "c.employee_master_id")
+    ->whereNull("e.deleted_at")
+    ->where("c.contact_value", "!=", "")
+    ->select("c.contact_type", "c.contact_value")
+    ->groupBy("c.contact_type", "c.contact_value")
+    ->orderBy("c.contact_type")
     ->get();
 
-foreach ($duplicates as $duplicate) {
-    echo "\n----------------------------------------\n";
-    echo "TYPE: {$duplicate->contact_type}\n";
-    echo "VALUE: {$duplicate->contact_value}\n";
-    echo "EMPLOYEE COUNT: {$duplicate->employee_count}\n";
+$duplicates = $groups->filter(function ($item) {
+    return DB::table("employee_contacts as c")
+        ->join("employees as e", "e.id", "=", "c.employee_master_id")
+        ->whereNull("e.deleted_at")
+        ->where("c.contact_type", $item->contact_type)
+        ->where("c.contact_value", $item->contact_value)
+        ->distinct()
+        ->count("c.employee_master_id") > 1;
+});
+
+echo "Duplicate contact groups: ".$duplicates->count()."\n";
+
+foreach ($duplicates as $item) {
+    echo "\n--- ".$item->contact_type.": ".$item->contact_value." ---\n";
 
     dump(DB::table("employee_contacts as c")
         ->join("employees as e", "e.id", "=", "c.employee_master_id")
-        ->leftJoin("employee_details as d", function ($join) {
-            $join->on("d.employee_master_id", "=", "e.id")
-                 ->where("d.language_id", 1);
-        })
-        ->leftJoin("employee_office_assignments as a", function ($join) {
-            $join->on("a.employee_master_id", "=", "e.id")
-                 ->where("a.is_primary", 1);
-        })
-        ->where("c.contact_type", $duplicate->contact_type)
-        ->where("c.contact_value", $duplicate->contact_value)
-        ->select(
-            "e.id as employee_master_id",
-            "e.employee_id as official_employee_id",
-            "d.full_name",
-            "a.office_id",
-            "a.designation",
-            "c.id as contact_id",
-            "c.is_verified",
-            "c.is_primary"
-        )
+        ->whereNull("e.deleted_at")
+        ->where("c.contact_type", $item->contact_type)
+        ->where("c.contact_value", $item->contact_value)
         ->orderBy("e.id")
-        ->get());
+        ->get([
+            "e.id as employee_internal_id",
+            "e.employee_id as official_employee_id",
+            "e.is_verified",
+            "e.employment_status",
+            "c.id as contact_id",
+            "c.is_primary",
+            "c.is_verified as contact_verified",
+            "c.is_public"
+        ]));
 }
 '
-===== CONTACT VALUES SHARED BY MULTIPLE EMPLOYEES =====
-----------------------------------------
-TYPE: email
-VALUE: 11kiloroad@gmail.com
-EMPLOYEE COUNT: 3
-Illuminate\Support\Collection^ {#7323
+===== DUPLICATE CONTACT VALUES =====
+Duplicate contact groups: 57
+
+--- email: 11kiloroad@gmail.com ---
+Illuminate\Support\Collection^ {#7957
   #items: array:3 [
-    0 => {#7319
-      +"employee_master_id": 2159
+    0 => {#7963
+      +"employee_internal_id": 2159
       +"official_employee_id": null
-      +"full_name": "विनोद पुन"
-      +"office_id": 232
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 681
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7322
-      +"employee_master_id": 2160
+    1 => {#7958
+      +"employee_internal_id": 2160
       +"official_employee_id": null
-      +"full_name": "कल्याण खड्का"
-      +"office_id": 232
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 682
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#7320
-      +"employee_master_id": 2247
+    2 => {#7962
+      +"employee_internal_id": 2247
       +"official_employee_id": null
-      +"full_name": "आशिक रिजाल"
-      +"office_id": 232
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 703
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: acc.bkgupta@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7322
+--- email: acc.bkgupta@gmail.com ---
+Illuminate\Support\Collection^ {#7958
   #items: array:2 [
-    0 => {#6945
-      +"employee_master_id": 1266
+    0 => {#7964
+      +"employee_internal_id": 1266
       +"official_employee_id": null
-      +"full_name": "भागवत कुमार गुप्ता"
-      +"office_id": 251
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 371
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7317
-      +"employee_master_id": 1534
+    1 => {#7963
+      +"employee_internal_id": 1534
       +"official_employee_id": null
-      +"full_name": "भागवत कुमार गुप्ता"
-      +"office_id": 81
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 455
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: bckrishan38@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#6945
-  #items: array:2 [
-    0 => {#7325
-      +"employee_master_id": 1356
-      +"official_employee_id": null
-      +"full_name": "कृष्ण राम  कोली"
-      +"office_id": null
-      +"designation": null
-      +"contact_id": 404
-      +"is_verified": 0
-      +"is_primary": 1
-    }
-    1 => {#7314
-      +"employee_master_id": 2356
-      +"official_employee_id": null
-      +"full_name": "श्री कृष्ण राम कोली"
-      +"office_id": 233
-      +"designation": "Computer Officer"
-      +"contact_id": 737
-      +"is_verified": 0
-      +"is_primary": 1
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
-----------------------------------------
-TYPE: email
-VALUE: bhuwanj27@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7325
-  #items: array:2 [
-    0 => {#7323
-      +"employee_master_id": 1646
-      +"official_employee_id": null
-      +"full_name": "भुवन चन्द्र जोशी"
-      +"office_id": 105
-      +"designation": "Sub Engineer"
-      +"contact_id": 510
-      +"is_verified": 0
-      +"is_primary": 1
-    }
-    1 => {#7320
-      +"employee_master_id": 2316
-      +"official_employee_id": null
-      +"full_name": "भुवन चन्द्र जोशी"
-      +"office_id": null
-      +"designation": null
-      +"contact_id": 717
-      +"is_verified": 0
-      +"is_primary": 1
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
-----------------------------------------
-TYPE: email
-VALUE: birendramahato2030@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7323
-  #items: array:2 [
-    0 => {#7322
-      +"employee_master_id": 928
-      +"official_employee_id": null
-      +"full_name": "बिरेन्द्र प्रसाद महतो"
-      +"office_id": 81
-      +"designation": "Engineer"
-      +"contact_id": 273
-      +"is_verified": 0
-      +"is_primary": 1
-    }
-    1 => {#7317
-      +"employee_master_id": 1304
-      +"official_employee_id": null
-      +"full_name": "विरेन्द्र प्रसाद महत्ताे"
-      +"office_id": 229
-      +"designation": "Engineer"
-      +"contact_id": 378
-      +"is_verified": 0
-      +"is_primary": 1
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
-----------------------------------------
-TYPE: email
-VALUE: brajkishorsah2015@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7322
+--- email: bckrishan38@gmail.com ---
+Illuminate\Support\Collection^ {#7964
   #items: array:2 [
     0 => {#6945
-      +"employee_master_id": 248
-      +"official_employee_id": "218728"
-      +"full_name": "ब्रज किशोर साह"
-      +"office_id": 81
-      +"designation": "Accountant"
-      +"contact_id": 143
-      +"is_verified": 0
-      +"is_primary": 0
-    }
-    1 => {#7314
-      +"employee_master_id": 2417
+      +"employee_internal_id": 1356
       +"official_employee_id": null
-      +"full_name": "ब्रज किशोर साह"
-      +"office_id": 81
-      +"designation": "Accountant"
-      +"contact_id": 775
       +"is_verified": 0
+      +"employment_status": "unknown"
+      +"contact_id": 404
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
+    }
+    1 => {#7962
+      +"employee_internal_id": 2356
+      +"official_employee_id": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
+      +"contact_id": 737
+      +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: brightujjwal@yahoo.com
-EMPLOYEE COUNT: 4
+--- email: bhuwanj27@gmail.com ---
 Illuminate\Support\Collection^ {#6945
-  #items: array:4 [
-    0 => {#7325
-      +"employee_master_id": 250
+  #items: array:2 [
+    0 => {#7965
+      +"employee_internal_id": 1646
+      +"official_employee_id": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
+      +"contact_id": 510
+      +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
+    }
+    1 => {#7963
+      +"employee_internal_id": 2316
+      +"official_employee_id": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
+      +"contact_id": 717
+      +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+
+--- email: birendramahato2030@gmail.com ---
+Illuminate\Support\Collection^ {#7965
+  #items: array:2 [
+    0 => {#7960
+      +"employee_internal_id": 928
+      +"official_employee_id": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
+      +"contact_id": 273
+      +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
+    }
+    1 => {#7962
+      +"employee_internal_id": 1304
+      +"official_employee_id": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
+      +"contact_id": 378
+      +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+
+--- email: brightujjwal@yahoo.com ---
+Illuminate\Support\Collection^ {#7960
+  #items: array:3 [
+    0 => {#7959
+      +"employee_internal_id": 250
       +"official_employee_id": "191214"
-      +"full_name": "उज्ज्वल श्रेष्ठ"
-      +"office_id": 173
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 147
-      +"is_verified": 0
       +"is_primary": 0
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7320
-      +"employee_master_id": 1312
+    1 => {#7963
+      +"employee_internal_id": 1312
       +"official_employee_id": null
-      +"full_name": "उज्ज्वल श्रेष्ठ"
-      +"office_id": 261
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 381
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#7321
-      +"employee_master_id": 1679
+    2 => {#7964
+      +"employee_internal_id": 1679
       +"official_employee_id": null
-      +"full_name": "उज्ज्वल श्रेष्ठ"
-      +"office_id": 265
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 523
-      +"is_verified": 0
       +"is_primary": 1
-    }
-    3 => {#7385
-      +"employee_master_id": 2425
-      +"official_employee_id": null
-      +"full_name": "उज्ज्वल श्रेष्ठ"
-      +"office_id": 173
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 783
-      +"is_verified": 0
-      +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: chetan.dor@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7321
+--- email: chetan.dor@gmail.com ---
+Illuminate\Support\Collection^ {#7963
   #items: array:2 [
-    0 => {#7316
-      +"employee_master_id": 1959
+    0 => {#7969
+      +"employee_internal_id": 1959
       +"official_employee_id": null
-      +"full_name": "श्री चेतन कुमार मण्डल"
-      +"office_id": 80
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 612
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7324
-      +"employee_master_id": 2416
+    1 => {#7959
+      +"employee_internal_id": 2416
       +"official_employee_id": null
-      +"full_name": "ई. चेतन कुमार मण्डल"
-      +"office_id": 197
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 774
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: chy.krishna15@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7316
+--- email: chy.krishna15@gmail.com ---
+Illuminate\Support\Collection^ {#7969
   #items: array:2 [
-    0 => {#7317
-      +"employee_master_id": 982
+    0 => {#7965
+      +"employee_internal_id": 982
       +"official_employee_id": null
-      +"full_name": "कृष्ण कुमार चौधरी"
-      +"office_id": 81
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 298
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7318
-      +"employee_master_id": 2128
+    1 => {#7964
+      +"employee_internal_id": 2128
       +"official_employee_id": null
-      +"full_name": "श्री कृष्ण कुमार चौधरी"
-      +"office_id": 78
-      +"designation": "Sub Engineer"
-      +"contact_id": 674
       +"is_verified": 0
+      +"employment_status": "unknown"
+      +"contact_id": 674
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: damaulidivision@gmail.com
-EMPLOYEE COUNT: 7
-Illuminate\Support\Collection^ {#7317
+--- email: damaulidivision@gmail.com ---
+Illuminate\Support\Collection^ {#7965
   #items: array:7 [
     0 => {#6945
-      +"employee_master_id": 7
+      +"employee_internal_id": 7
       +"official_employee_id": null
-      +"full_name": "श्री राजेन्द्र कार्की"
-      +"office_id": 91
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 2
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7385
-      +"employee_master_id": 115
+    1 => {#7959
+      +"employee_internal_id": 115
       +"official_employee_id": null
-      +"full_name": "श्री मनिषा भट्टराई"
-      +"office_id": 91
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 70
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#7325
-      +"employee_master_id": 365
+    2 => {#7960
+      +"employee_internal_id": 365
       +"official_employee_id": null
-      +"full_name": "श्री सतिश सुबेदी"
-      +"office_id": 91
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 191
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    3 => {#7320
-      +"employee_master_id": 368
+    3 => {#7963
+      +"employee_internal_id": 368
       +"official_employee_id": null
-      +"full_name": "श्री अमित ढकाल"
-      +"office_id": 91
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 192
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    4 => {#7321
-      +"employee_master_id": 1496
+    4 => {#7962
+      +"employee_internal_id": 1496
       +"official_employee_id": null
-      +"full_name": "श्री राजु प्रसाद पौडेल"
-      +"office_id": 91
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 444
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    5 => {#7310
-      +"employee_master_id": 1582
+    5 => {#7968
+      +"employee_internal_id": 1582
       +"official_employee_id": null
-      +"full_name": "श्री नकुल सापकोटा"
-      +"office_id": 91
-      +"designation": "Account Officer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 487
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    6 => {#7322
-      +"employee_master_id": 1854
+    6 => {#7966
+      +"employee_internal_id": 1854
       +"official_employee_id": null
-      +"full_name": "श्री चन्द्र शेखर रौनियार"
-      +"office_id": 91
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 599
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: dbc.roadproject@gmail.com
-EMPLOYEE COUNT: 3
-Illuminate\Support\Collection^ {#7310
+--- email: dbc.roadproject@gmail.com ---
+Illuminate\Support\Collection^ {#7968
   #items: array:3 [
-    0 => {#7319
-      +"employee_master_id": 1426
+    0 => {#7964
+      +"employee_internal_id": 1426
       +"official_employee_id": null
-      +"full_name": "हरिप्रसाद सुवेदी"
-      +"office_id": 283
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 414
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7325
-      +"employee_master_id": 1427
+    1 => {#7962
+      +"employee_internal_id": 1427
       +"official_employee_id": null
-      +"full_name": "सचेन्द्र मिश्र"
-      +"office_id": 283
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 415
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#6945
-      +"employee_master_id": 1428
+    2 => {#7963
+      +"employee_internal_id": 1428
       +"official_employee_id": null
-      +"full_name": "हरि बहादुर लामा"
-      +"office_id": 283
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 416
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: dbdurgabaral@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7325
+--- email: dbdurgabaral@gmail.com ---
+Illuminate\Support\Collection^ {#7962
   #items: array:2 [
-    0 => {#7322
-      +"employee_master_id": 923
+    0 => {#7959
+      +"employee_internal_id": 923
       +"official_employee_id": null
-      +"full_name": "दुर्गा प्रसाद बराल"
-      +"office_id": 81
-      +"designation": "Nayab Subba"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 268
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7309
-      +"employee_master_id": 1956
+    1 => {#7964
+      +"employee_internal_id": 1956
       +"official_employee_id": null
-      +"full_name": "दुर्गा प्रसाद बराल"
-      +"office_id": 238
-      +"designation": "Nayab Subba"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 609
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: dor@dor.com
-EMPLOYEE COUNT: 27
-Illuminate\Support\Collection^ {#7322
+--- email: dor@dor.com ---
+Illuminate\Support\Collection^ {#7959
   #items: array:27 [
-    0 => {#7321
-      +"employee_master_id": 254
+    0 => {#7965
+      +"employee_internal_id": 254
       +"official_employee_id": null
-      +"full_name": "श्री कृष्ण प्रसाद आर्चाय"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 151
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7308
-      +"employee_master_id": 255
+    1 => {#7963
+      +"employee_internal_id": 255
       +"official_employee_id": null
-      +"full_name": "श्री भवानी शंकर घिमिरे"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 152
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#7319
-      +"employee_master_id": 256
+    2 => {#7960
+      +"employee_internal_id": 256
       +"official_employee_id": null
-      +"full_name": "श्री नरेन्द्र कुमार श्रेष्ठ"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 153
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    3 => {#7385
-      +"employee_master_id": 257
+    3 => {#7968
+      +"employee_internal_id": 257
       +"official_employee_id": null
-      +"full_name": "श्री मिन प्रसाद भण्डारी"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 154
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    4 => {#7310
-      +"employee_master_id": 258
+    4 => {#7975
+      +"employee_internal_id": 258
       +"official_employee_id": null
-      +"full_name": "श्री गीताञ्जली कोइराला"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 155
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    5 => {#7315
-      +"employee_master_id": 259
+    5 => {#7972
+      +"employee_internal_id": 259
       +"official_employee_id": null
-      +"full_name": "श्री लक्ष्मण देवकोटा"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 156
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    6 => {#7307
-      +"employee_master_id": 260
+    6 => {#7976
+      +"employee_internal_id": 260
       +"official_employee_id": null
-      +"full_name": "श्री जहेन्द्र श्रेष्ठ"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 157
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    7 => {#7323
-      +"employee_master_id": 261
+    7 => {#7973
+      +"employee_internal_id": 261
       +"official_employee_id": null
-      +"full_name": "श्री शुसिल प्र. भण्डारी"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 158
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    8 => {#7324
-      +"employee_master_id": 262
+    8 => {#7974
+      +"employee_internal_id": 262
       +"official_employee_id": null
-      +"full_name": "श्री आनन्द कुमार श्रेष्ठ"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 159
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    9 => {#7318
-      +"employee_master_id": 263
+    9 => {#7961
+      +"employee_internal_id": 263
       +"official_employee_id": null
-      +"full_name": "श्री आनन्द कुमार कर्ण"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 160
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    10 => {#7314
-      +"employee_master_id": 264
+    10 => {#7967
+      +"employee_internal_id": 264
       +"official_employee_id": null
-      +"full_name": "श्री प्रकास पौडेल"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 161
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    11 => {#7304
-      +"employee_master_id": 265
+    11 => {#7957
+      +"employee_internal_id": 265
       +"official_employee_id": null
-      +"full_name": "श्री सुमित्रा अधिकारी"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 162
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    12 => {#7316
-      +"employee_master_id": 266
+    12 => {#7958
+      +"employee_internal_id": 266
       +"official_employee_id": null
-      +"full_name": "श्री बिरेन्द्र कुमार यादव"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 163
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    13 => {#7305
-      +"employee_master_id": 267
+    13 => {#7979
+      +"employee_internal_id": 267
       +"official_employee_id": null
-      +"full_name": "श्री नारायण प्रसाद लामिछाने"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 164
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    14 => {#7306
-      +"employee_master_id": 268
+    14 => {#7969
+      +"employee_internal_id": 268
       +"official_employee_id": null
-      +"full_name": "श्री राम वहादुर थापा"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 165
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    15 => {#7303
-      +"employee_master_id": 269
+    15 => {#7978
+      +"employee_internal_id": 269
       +"official_employee_id": null
-      +"full_name": "श्री गीता पुडासैनी"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 166
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    16 => {#7302
-      +"employee_master_id": 270
+    16 => {#7977
+      +"employee_internal_id": 270
       +"official_employee_id": null
-      +"full_name": "श्री डेजी ताम्राकार"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 167
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    17 => {#7301
-      +"employee_master_id": 271
+    17 => {#7980
+      +"employee_internal_id": 271
       +"official_employee_id": null
-      +"full_name": "श्री लक्ष्मण्म दत्त जोशी"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 168
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    18 => {#7300
-      +"employee_master_id": 272
+    18 => {#7981
+      +"employee_internal_id": 272
       +"official_employee_id": null
-      +"full_name": "श्री दिपेश मुनकर्मी"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 169
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    19 => {#7299
-      +"employee_master_id": 273
+    19 => {#7982
+      +"employee_internal_id": 273
       +"official_employee_id": null
-      +"full_name": "श्री कल्पना तामाङ"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 170
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    20 => {#7298
-      +"employee_master_id": 274
+    20 => {#7983
+      +"employee_internal_id": 274
       +"official_employee_id": null
-      +"full_name": "श्री विष्णुलाल श्रेष्ठ"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 171
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    21 => {#7297
-      +"employee_master_id": 275
+    21 => {#7984
+      +"employee_internal_id": 275
       +"official_employee_id": null
-      +"full_name": "श्री अमरमान श्रेष्ठ"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 172
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    22 => {#7296
-      +"employee_master_id": 276
+    22 => {#7985
+      +"employee_internal_id": 276
       +"official_employee_id": null
-      +"full_name": "श्री मजिला श्रेष्ठ"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 173
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    23 => {#7295
-      +"employee_master_id": 277
+    23 => {#7986
+      +"employee_internal_id": 277
       +"official_employee_id": null
-      +"full_name": "श्री राजेश कुमार यादव"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 174
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    24 => {#7294
-      +"employee_master_id": 278
+    24 => {#7987
+      +"employee_internal_id": 278
       +"official_employee_id": null
-      +"full_name": "श्री सत्यराज सापकोटा"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 175
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    25 => {#7293
-      +"employee_master_id": 279
+    25 => {#7988
+      +"employee_internal_id": 279
       +"official_employee_id": null
-      +"full_name": "ई. श्री प्रकाश पौडेल"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 176
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    26 => {#7292
-      +"employee_master_id": 288
+    26 => {#7989
+      +"employee_internal_id": 288
       +"official_employee_id": null
-      +"full_name": "Dharma"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 182
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: dorshahidmarga@gmail.com
-EMPLOYEE COUNT: 9
-Illuminate\Support\Collection^ {#7293
+--- email: dorshahidmarga@gmail.com ---
+Illuminate\Support\Collection^ {#7988
   #items: array:9 [
-    0 => {#7299
-      +"employee_master_id": 2025
+    0 => {#7982
+      +"employee_internal_id": 2025
       +"official_employee_id": null
-      +"full_name": "किरण घिमिरे"
-      +"office_id": 279
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 649
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7296
-      +"employee_master_id": 2258
+    1 => {#7987
+      +"employee_internal_id": 2258
       +"official_employee_id": null
-      +"full_name": "हिक्मत कुमार रोका मगर"
-      +"office_id": 279
-      +"designation": "Computer Operator"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 704
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#7298
-      +"employee_master_id": 2259
+    2 => {#7986
+      +"employee_internal_id": 2259
       +"official_employee_id": null
-      +"full_name": "राजेन्द्र पोखरेल"
-      +"office_id": 279
-      +"designation": "Nayab Subba"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 705
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    3 => {#7302
-      +"employee_master_id": 2260
+    3 => {#7981
+      +"employee_internal_id": 2260
       +"official_employee_id": null
-      +"full_name": "पिताम्बर बन्जाडे"
-      +"office_id": 279
-      +"designation": "Chief Account Officer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 706
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    4 => {#7300
-      +"employee_master_id": 2270
+    4 => {#7983
+      +"employee_internal_id": 2270
       +"official_employee_id": null
-      +"full_name": "नविन पुन मगर"
-      +"office_id": 279
-      +"designation": "Office Assistant"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 712
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    5 => {#7303
-      +"employee_master_id": 2272
+    5 => {#7980
+      +"employee_internal_id": 2272
       +"official_employee_id": null
-      +"full_name": "रतिश कुमार शाह"
-      +"office_id": 279
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 713
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    6 => {#7306
-      +"employee_master_id": 2275
+    6 => {#7977
+      +"employee_internal_id": 2275
       +"official_employee_id": null
-      +"full_name": "अमन मण्डल"
-      +"office_id": 279
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 714
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    7 => {#7305
-      +"employee_master_id": 2276
+    7 => {#7978
+      +"employee_internal_id": 2276
       +"official_employee_id": null
-      +"full_name": "काशीराम चौधरी"
-      +"office_id": 279
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 715
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    8 => {#7316
-      +"employee_master_id": 2430
+    8 => {#7969
+      +"employee_internal_id": 2430
       +"official_employee_id": "1"
-      +"full_name": "मुकुन्द प्रसाद लामिछाने"
-      +"office_id": 279
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 790
-      +"is_verified": 0
       +"is_primary": 0
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: drochandranigahpur@gmail.com
-EMPLOYEE COUNT: 4
-Illuminate\Support\Collection^ {#7305
+--- email: drochandranigahpur@gmail.com ---
+Illuminate\Support\Collection^ {#7978
   #items: array:4 [
-    0 => {#7296
-      +"employee_master_id": 383
+    0 => {#7987
+      +"employee_internal_id": 383
       +"official_employee_id": null
-      +"full_name": "अरविन्द कुमार गुप्ता"
-      +"office_id": 81
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 195
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7300
-      +"employee_master_id": 385
+    1 => {#7977
+      +"employee_internal_id": 385
       +"official_employee_id": null
-      +"full_name": "रामेश्वर प्रसाद साह"
-      +"office_id": 81
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 197
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#7298
-      +"employee_master_id": 921
+    2 => {#7980
+      +"employee_internal_id": 921
       +"official_employee_id": null
-      +"full_name": "दारोगा प्रसाद"
-      +"office_id": 81
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 266
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    3 => {#7315
-      +"employee_master_id": 929
+    3 => {#7982
+      +"employee_internal_id": 929
       +"official_employee_id": null
-      +"full_name": "सुमन योगेश"
-      +"office_id": 81
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 274
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: drocjirukum@gmail.com
-EMPLOYEE COUNT: 3
-Illuminate\Support\Collection^ {#7298
+--- email: drocjirukum@gmail.com ---
+Illuminate\Support\Collection^ {#7980
   #items: array:3 [
-    0 => {#7295
-      +"employee_master_id": 2404
+    0 => {#7989
+      +"employee_internal_id": 2404
       +"official_employee_id": null
-      +"full_name": "ब्रहम कुमार खड्का"
-      +"office_id": 102
-      +"designation": "Nayab Subba"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 762
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7303
-      +"employee_master_id": 2405
+    1 => {#7977
+      +"employee_internal_id": 2405
       +"official_employee_id": null
-      +"full_name": "नरेशप्रसाद देवकोटा"
-      +"office_id": 102
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 763
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#7299
-      +"employee_master_id": 2406
+    2 => {#7987
+      +"employee_internal_id": 2406
       +"official_employee_id": null
-      +"full_name": "सागर कुमार सिंह"
-      +"office_id": 102
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 764
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: drodng@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7303
+--- email: drodng@gmail.com ---
+Illuminate\Support\Collection^ {#7977
   #items: array:2 [
-    0 => {#7315
-      +"employee_master_id": 96
+    0 => {#7976
+      +"employee_internal_id": 96
       +"official_employee_id": null
-      +"full_name": "हुम बहादुर सारु मगर"
-      +"office_id": 98
-      +"designation": "Account Officer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 58
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7306
-      +"employee_master_id": 108
+    1 => {#7989
+      +"employee_internal_id": 108
       +"official_employee_id": null
-      +"full_name": "खड्ग लाल श्रेष्ठ"
-      +"office_id": 98
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 66
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: drolahan@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7315
+--- email: drolahan@gmail.com ---
+Illuminate\Support\Collection^ {#7976
   #items: array:2 [
-    0 => {#7300
-      +"employee_master_id": 2109
+    0 => {#7978
+      +"employee_internal_id": 2109
       +"official_employee_id": null
-      +"full_name": "इ. श्री ध्रुव कुमार झा"
-      +"office_id": 78
-      +"designation": "Chief Adminstrative Officer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 666
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7316
-      +"employee_master_id": 2114
+    1 => {#7987
+      +"employee_internal_id": 2114
       +"official_employee_id": null
-      +"full_name": "इ. श्री शिव नारायण प्रसाद साह"
-      +"office_id": 78
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 667
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: drolalitpur075@gmail.com
-EMPLOYEE COUNT: 4
-Illuminate\Support\Collection^ {#7300
+--- email: drolalitpur075@gmail.com ---
+Illuminate\Support\Collection^ {#7978
   #items: array:4 [
-    0 => {#7298
-      +"employee_master_id": 1331
+    0 => {#7986
+      +"employee_internal_id": 1331
       +"official_employee_id": null
-      +"full_name": "श्री राकेश महर्जन"
-      +"office_id": 88
-      +"designation": "Light Vechicle Driver"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 396
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7299
-      +"employee_master_id": 1336
+    1 => {#7989
+      +"employee_internal_id": 1336
       +"official_employee_id": null
-      +"full_name": "श्री प्रेम थोकर"
-      +"office_id": 88
-      +"designation": "Light Vechicle Driver"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 397
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#7296
-      +"employee_master_id": 2399
+    2 => {#7980
+      +"employee_internal_id": 2399
       +"official_employee_id": null
-      +"full_name": "श्री योगराज उप्रेती"
-      +"office_id": 88
-      +"designation": "Office Assistant"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 757
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    3 => {#7295
-      +"employee_master_id": 2400
+    3 => {#7977
+      +"employee_internal_id": 2400
       +"official_employee_id": null
-      +"full_name": "श्री कृष्ण भुजेल"
-      +"office_id": 88
-      +"designation": "Second Mechanic"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 758
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: dronepalgunj@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7296
+--- email: dronepalgunj@gmail.com ---
+Illuminate\Support\Collection^ {#7980
   #items: array:2 [
-    0 => {#7307
-      +"employee_master_id": 452
+    0 => {#7988
+      +"employee_internal_id": 452
       +"official_employee_id": null
-      +"full_name": "दिपेन्द्र बहादुर बिष्ट"
-      +"office_id": 99
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 206
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7305
-      +"employee_master_id": 1233
+    1 => {#7989
+      +"employee_internal_id": 1233
       +"official_employee_id": null
-      +"full_name": "बसन्त बहादुर शाही"
-      +"office_id": 99
-      +"designation": "Account Officer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 356
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: dropalpa@gmail.com
-EMPLOYEE COUNT: 11
-Illuminate\Support\Collection^ {#7307
+--- email: dropalpa@gmail.com ---
+Illuminate\Support\Collection^ {#7988
   #items: array:11 [
-    0 => {#7306
-      +"employee_master_id": 68
+    0 => {#7969
+      +"employee_internal_id": 68
       +"official_employee_id": null
-      +"full_name": "पवित्रमणि आचार्य"
-      +"office_id": 94
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 33
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7318
-      +"employee_master_id": 76
+    1 => {#7977
+      +"employee_internal_id": 76
       +"official_employee_id": null
-      +"full_name": "महेश्वर लम्साल"
-      +"office_id": 94
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 40
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#7299
-      +"employee_master_id": 1245
+    2 => {#7982
+      +"employee_internal_id": 1245
       +"official_employee_id": null
-      +"full_name": "पवित्रमणी आचार्य"
-      +"office_id": 94
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 366
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    3 => {#7303
-      +"employee_master_id": 1246
+    3 => {#7978
+      +"employee_internal_id": 1246
       +"official_employee_id": null
-      +"full_name": "हिमांशु कुँवर"
-      +"office_id": 94
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 367
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    4 => {#7300
-      +"employee_master_id": 1697
+    4 => {#7987
+      +"employee_internal_id": 1697
       +"official_employee_id": null
-      +"full_name": "दिपक बि.क."
-      +"office_id": 94
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 536
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    5 => {#7323
-      +"employee_master_id": 1964
+    5 => {#7972
+      +"employee_internal_id": 1964
       +"official_employee_id": null
-      +"full_name": "मुक्ति राम बस्याल"
-      +"office_id": 94
-      +"designation": "Computer Operator"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 615
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    6 => {#7315
-      +"employee_master_id": 2263
+    6 => {#7981
+      +"employee_internal_id": 2263
       +"official_employee_id": null
-      +"full_name": "पवन सुवेदी"
-      +"office_id": 94
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 707
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    7 => {#7324
-      +"employee_master_id": 2264
+    7 => {#7973
+      +"employee_internal_id": 2264
       +"official_employee_id": null
-      +"full_name": "निशा शर्मा"
-      +"office_id": 94
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 708
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    8 => {#7302
-      +"employee_master_id": 2265
+    8 => {#7976
+      +"employee_internal_id": 2265
       +"official_employee_id": null
-      +"full_name": "टिका बहादुर थापा मगर"
-      +"office_id": 94
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 709
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    9 => {#7314
-      +"employee_master_id": 2266
+    9 => {#7974
+      +"employee_internal_id": 2266
       +"official_employee_id": null
-      +"full_name": "संगम भुसाल"
-      +"office_id": 94
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 710
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    10 => {#7304
-      +"employee_master_id": 2267
+    10 => {#7983
+      +"employee_internal_id": 2267
       +"official_employee_id": null
-      +"full_name": "रसुल राइन"
-      +"office_id": 94
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 711
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: dropkr@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7314
+--- email: dropkr@gmail.com ---
+Illuminate\Support\Collection^ {#7974
   #items: array:2 [
-    0 => {#7303
-      +"employee_master_id": 1060
+    0 => {#7978
+      +"employee_internal_id": 1060
       +"official_employee_id": null
-      +"full_name": "नारायण दत्त भण्डारी"
-      +"office_id": 92
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 321
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7315
-      +"employee_master_id": 2174
+    1 => {#7976
+      +"employee_internal_id": 2174
       +"official_employee_id": null
-      +"full_name": "राजु पाण्डे"
-      +"office_id": 92
-      +"designation": "Account Officer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 686
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: eryadavrajesh@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7303
+--- email: eryadavrajesh@gmail.com ---
+Illuminate\Support\Collection^ {#7978
   #items: array:2 [
-    0 => {#7299
-      +"employee_master_id": 89
+    0 => {#7969
+      +"employee_internal_id": 89
       +"official_employee_id": null
-      +"full_name": "राजेश कुमार यादव"
-      +"office_id": 185
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 52
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7323
-      +"employee_master_id": 993
+    1 => {#7983
+      +"employee_internal_id": 993
       +"official_employee_id": null
-      +"full_name": "राजेश कुमार यादव"
-      +"office_id": 183
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 302
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: girianup47@yahoo.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7299
+--- email: girianup47@yahoo.com ---
+Illuminate\Support\Collection^ {#7969
   #items: array:2 [
-    0 => {#7307
-      +"employee_master_id": 251
+    0 => {#7987
+      +"employee_internal_id": 251
       +"official_employee_id": null
-      +"full_name": "शर्मिला देसार"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 148
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7304
-      +"employee_master_id": 252
+    1 => {#7976
+      +"employee_internal_id": 252
       +"official_employee_id": null
-      +"full_name": "Veshraj Joshi"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 149
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: giriraj1154@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7307
+--- email: giriraj1154@gmail.com ---
+Illuminate\Support\Collection^ {#7987
   #items: array:2 [
-    0 => {#7314
-      +"employee_master_id": 131
+    0 => {#7981
+      +"employee_internal_id": 131
       +"official_employee_id": null
-      +"full_name": "नवराज गिरी"
-      +"office_id": 268
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 83
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7315
-      +"employee_master_id": 1602
+    1 => {#7983
+      +"employee_internal_id": 1602
       +"official_employee_id": null
-      +"full_name": "नवराज गिरी"
-      +"office_id": 98
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 500
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: hedpokhara@dor.gov.np
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7314
+--- email: hedpokhara@dor.gov.np ---
+Illuminate\Support\Collection^ {#7981
   #items: array:2 [
-    0 => {#7303
-      +"employee_master_id": 2401
+    0 => {#7973
+      +"employee_internal_id": 2401
       +"official_employee_id": null
-      +"full_name": "राजनमान श्रेष्ठ"
-      +"office_id": 116
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 759
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7323
-      +"employee_master_id": 2402
+    1 => {#7976
+      +"employee_internal_id": 2402
       +"official_employee_id": null
-      +"full_name": "रुपेश यादव"
-      +"office_id": 116
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 760
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: hedpokhara@gmail.com
-EMPLOYEE COUNT: 3
-Illuminate\Support\Collection^ {#7303
+--- email: hedpokhara@gmail.com ---
+Illuminate\Support\Collection^ {#7973
   #items: array:3 [
-    0 => {#7299
-      +"employee_master_id": 1464
+    0 => {#7982
+      +"employee_internal_id": 1464
       +"official_employee_id": null
-      +"full_name": "टेकराज बोहरा"
-      +"office_id": 116
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 427
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7304
-      +"employee_master_id": 1491
+    1 => {#7983
+      +"employee_internal_id": 1491
       +"official_employee_id": null
-      +"full_name": "रामकृष्ण श्रेष्ठ"
-      +"office_id": 116
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 440
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#7300
-      +"employee_master_id": 2026
+    2 => {#7969
+      +"employee_internal_id": 2026
       +"official_employee_id": null
-      +"full_name": "शंकर थापा"
-      +"office_id": 116
-      +"designation": "Computer Operator"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 650
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: kckhima11@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7304
+--- email: hombaral54@gmail.com ---
+Illuminate\Support\Collection^ {#7983
   #items: array:2 [
-    0 => {#7323
-      +"employee_master_id": 1322
+    0 => {#7972
+      +"employee_internal_id": 220
       +"official_employee_id": null
-      +"full_name": "श्री खीमा के.सी."
-      +"office_id": 88
-      +"designation": "Nayab Subba"
+      +"is_verified": 0
+      +"employment_status": "unknown"
+      +"contact_id": 128
+      +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
+    }
+    1 => {#7982
+      +"employee_internal_id": 2438
+      +"official_employee_id": "202834"
+      +"is_verified": 0
+      +"employment_status": "unknown"
+      +"contact_id": 837
+      +"is_primary": 0
+      +"contact_verified": 0
+      +"is_public": 0
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+
+--- email: kckhima11@gmail.com ---
+Illuminate\Support\Collection^ {#7972
+  #items: array:2 [
+    0 => {#7981
+      +"employee_internal_id": 1322
+      +"official_employee_id": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 388
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7306
-      +"employee_master_id": 1729
+    1 => {#7969
+      +"employee_internal_id": 1729
       +"official_employee_id": null
-      +"full_name": "खीमा के.सी."
-      +"office_id": 152
-      +"designation": "Nayab Subba"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 555
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: koharomprakash9@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7323
+--- email: koharomprakash9@gmail.com ---
+Illuminate\Support\Collection^ {#7981
   #items: array:2 [
-    0 => {#7302
-      +"employee_master_id": 122
+    0 => {#7987
+      +"employee_internal_id": 122
       +"official_employee_id": null
-      +"full_name": "ओम प्रकाश कोहार"
-      +"office_id": 276
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 74
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7318
-      +"employee_master_id": 2036
+    1 => {#7982
+      +"employee_internal_id": 2036
       +"official_employee_id": null
-      +"full_name": "ओम प्रकाश कोहार"
-      +"office_id": 95
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 652
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: kumarsanjaya70@yahoo.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7302
-  #items: array:3 [
-    0 => {#7303
-      +"employee_master_id": 925
-      +"official_employee_id": null
-      +"full_name": "संजय कुमार यादव"
-      +"office_id": 81
-      +"designation": "Sub Engineer"
-      +"contact_id": 270
-      +"is_verified": 0
-      +"is_primary": 1
-    }
-    1 => {#7300
-      +"employee_master_id": 1995
-      +"official_employee_id": "194750"
-      +"full_name": "संजय कुमार यादव"
-      +"office_id": 81
-      +"designation": "Engineer"
-      +"contact_id": 631
-      +"is_verified": 0
-      +"is_primary": 1
-    }
-    2 => {#7324
-      +"employee_master_id": 1995
-      +"official_employee_id": "194750"
-      +"full_name": "संजय कुमार यादव"
-      +"office_id": 81
-      +"designation": "Engineer"
-      +"contact_id": 631
-      +"is_verified": 0
-      +"is_primary": 1
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
-----------------------------------------
-TYPE: email
-VALUE: ltamang827@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7300
+--- email: ltamang827@gmail.com ---
+Illuminate\Support\Collection^ {#7987
   #items: array:2 [
-    0 => {#7318
-      +"employee_master_id": 1804
+    0 => {#7977
+      +"employee_internal_id": 1804
       +"official_employee_id": null
-      +"full_name": "लक्ष्मी तामाङ"
-      +"office_id": 195
-      +"designation": "Nayab Subba"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 592
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7299
-      +"employee_master_id": 2150
+    1 => {#7969
+      +"employee_internal_id": 2150
       +"official_employee_id": null
-      +"full_name": "लक्ष्मी तामाङ"
-      +"office_id": 264
-      +"designation": "Nayab Subba"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 680
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: madansingh2070@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7318
+--- email: madansingh2070@gmail.com ---
+Illuminate\Support\Collection^ {#7977
   #items: array:2 [
-    0 => {#7308
-      +"employee_master_id": 926
+    0 => {#7976
+      +"employee_internal_id": 926
       +"official_employee_id": null
-      +"full_name": "मदन मोहन कुमार सिंह"
-      +"office_id": 81
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 271
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7315
-      +"employee_master_id": 1263
+    1 => {#7982
+      +"employee_internal_id": 1263
       +"official_employee_id": null
-      +"full_name": "मदन मोहन कुमार सिंह"
-      +"office_id": 251
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 369
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: me_shiv@hotmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7308
+--- email: me_shiv@hotmail.com ---
+Illuminate\Support\Collection^ {#7976
   #items: array:2 [
-    0 => {#7302
-      +"employee_master_id": 392
+    0 => {#7978
+      +"employee_internal_id": 392
       +"official_employee_id": null
-      +"full_name": "शिवनाथ मिश्र"
-      +"office_id": 81
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 198
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7324
-      +"employee_master_id": 1324
+    1 => {#7969
+      +"employee_internal_id": 1324
       +"official_employee_id": null
-      +"full_name": "श्री शिव नाथ मिश्र"
-      +"office_id": 88
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 390
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: mishrakeshab2856@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7302
+--- email: mishrakeshab2856@gmail.com ---
+Illuminate\Support\Collection^ {#7978
   #items: array:2 [
-    0 => {#7300
-      +"employee_master_id": 239
+    0 => {#7973
+      +"employee_internal_id": 239
       +"official_employee_id": null
-      +"full_name": "ई. केशवदत्त मिश्र"
-      +"office_id": 197
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 138
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7299
-      +"employee_master_id": 1186
+    1 => {#7982
+      +"employee_internal_id": 1186
       +"official_employee_id": null
-      +"full_name": "केशवदत्त मिश्र"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 343
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: mprpwestern@dor.gov.np
-EMPLOYEE COUNT: 5
-Illuminate\Support\Collection^ {#7300
+--- email: mprpwestern@dor.gov.np ---
+Illuminate\Support\Collection^ {#7973
   #items: array:5 [
-    0 => {#7318
-      +"employee_master_id": 1190
+    0 => {#7983
+      +"employee_internal_id": 1190
       +"official_employee_id": null
-      +"full_name": "अनन्त बराल"
-      +"office_id": 177
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 346
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7315
-      +"employee_master_id": 1191
+    1 => {#7969
+      +"employee_internal_id": 1191
       +"official_employee_id": null
-      +"full_name": "महेश ढकाल"
-      +"office_id": 177
-      +"designation": "Account Officer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 347
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#7323
-      +"employee_master_id": 1192
+    2 => {#7977
+      +"employee_internal_id": 1192
       +"official_employee_id": null
-      +"full_name": "नारायण प्रसाद पौडेल"
-      +"office_id": 177
-      +"designation": "Nayab Subba"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 348
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    3 => {#7307
-      +"employee_master_id": 1193
+    3 => {#7976
+      +"employee_internal_id": 1193
       +"official_employee_id": null
-      +"full_name": "सुदीप कोइराला"
-      +"office_id": 177
-      +"designation": "Computer Operator"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 349
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    4 => {#7308
-      +"employee_master_id": 1194
+    4 => {#7981
+      +"employee_internal_id": 1194
       +"official_employee_id": null
-      +"full_name": "मन कुमारी पौडेल"
-      +"office_id": 177
-      +"designation": "Office Assistant"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 350
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: nandaraj508@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7307
+--- email: nandaraj508@gmail.com ---
+Illuminate\Support\Collection^ {#7976
   #items: array:2 [
-    0 => {#7304
-      +"employee_master_id": 438
+    0 => {#7988
+      +"employee_internal_id": 438
       +"official_employee_id": null
-      +"full_name": "नन्दराज गिरी"
-      +"office_id": 101
-      +"designation": "Nayab Subba"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 203
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7318
-      +"employee_master_id": 1911
+    1 => {#7977
+      +"employee_internal_id": 1911
       +"official_employee_id": null
-      +"full_name": "नन्द राज गिरी"
-      +"office_id": 282
-      +"designation": "Nayab Subba"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 603
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: nirajshakya16@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7304
+--- email: nirajshakya16@gmail.com ---
+Illuminate\Support\Collection^ {#7988
   #items: array:2 [
-    0 => {#7316
-      +"employee_master_id": 381
+    0 => {#7963
+      +"employee_internal_id": 381
       +"official_employee_id": null
-      +"full_name": "ई.निरज शाक्य"
-      +"office_id": 98
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 193
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7303
-      +"employee_master_id": 1699
+    1 => {#7981
+      +"employee_internal_id": 1699
       +"official_employee_id": null
-      +"full_name": "निरज शाक्य"
-      +"office_id": 264
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 537
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: ojhapawan061@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7316
+--- email: ojhapawan061@gmail.com ---
+Illuminate\Support\Collection^ {#7963
   #items: array:2 [
-    0 => {#7300
-      +"employee_master_id": 1538
+    0 => {#7975
+      +"employee_internal_id": 1538
       +"official_employee_id": null
-      +"full_name": "पवन कुमार ओझा"
-      +"office_id": 81
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 459
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7308
-      +"employee_master_id": 2019
+    1 => {#7977
+      +"employee_internal_id": 2019
       +"official_employee_id": null
-      +"full_name": "पवन ओझा"
-      +"office_id": 251
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 646
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: pcb.dor@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7300
+--- email: pcb.dor@gmail.com ---
+Illuminate\Support\Collection^ {#7975
   #items: array:2 [
-    0 => {#7307
-      +"employee_master_id": 2328
+    0 => {#7983
+      +"employee_internal_id": 2328
       +"official_employee_id": null
-      +"full_name": "प्रकाश चन्द्र भण्डारी"
-      +"office_id": 267
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 723
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7318
-      +"employee_master_id": 2396
+    1 => {#7981
+      +"employee_internal_id": 2396
       +"official_employee_id": null
-      +"full_name": "श्री प्रकाश चन्द्र भण्डारी"
-      +"office_id": 88
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 754
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: pdhami797@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7307
+--- email: pdhami797@gmail.com ---
+Illuminate\Support\Collection^ {#7983
   #items: array:2 [
-    0 => {#7304
-      +"employee_master_id": 1352
+    0 => {#7969
+      +"employee_internal_id": 1352
       +"official_employee_id": null
-      +"full_name": "पंकज सिह धामी"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 401
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7303
-      +"employee_master_id": 1419
+    1 => {#7977
+      +"employee_internal_id": 1419
       +"official_employee_id": null
-      +"full_name": "ई. पंकज सिंह धामी"
-      +"office_id": 103
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 413
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: poras.gnp@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7304
+--- email: poras.gnp@gmail.com ---
+Illuminate\Support\Collection^ {#7969
   #items: array:2 [
-    0 => {#7316
-      +"employee_master_id": 233
+    0 => {#7989
+      +"employee_internal_id": 233
       +"official_employee_id": null
-      +"full_name": "गिरीश नन्दन प्रसाद पोरस"
-      +"office_id": 275
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 134
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7308
-      +"employee_master_id": 1482
+    1 => {#7981
+      +"employee_internal_id": 1482
       +"official_employee_id": null
-      +"full_name": "गिरीश नन्दन प्रसाद पोरस"
-      +"office_id": 81
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 436
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: poweredbymanish@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7316
+--- email: poweredbymanish@gmail.com ---
+Illuminate\Support\Collection^ {#7989
   #items: array:2 [
-    0 => {#7300
-      +"employee_master_id": 481
+    0 => {#7973
+      +"employee_internal_id": 481
       +"official_employee_id": null
-      +"full_name": "मनिष  महतो"
-      +"office_id": 131
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 219
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7318
-      +"employee_master_id": 1141
+    1 => {#7977
+      +"employee_internal_id": 1141
       +"official_employee_id": null
-      +"full_name": "मनिष महतो"
-      +"office_id": 81
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 338
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: ramala99@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7300
+--- email: ramala99@gmail.com ---
+Illuminate\Support\Collection^ {#7973
   #items: array:2 [
-    0 => {#7307
-      +"employee_master_id": 1187
+    0 => {#7976
+      +"employee_internal_id": 1187
       +"official_employee_id": null
-      +"full_name": "रामबहादुर माझी"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 344
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7303
-      +"employee_master_id": 2349
+    1 => {#7981
+      +"employee_internal_id": 2349
       +"official_employee_id": null
-      +"full_name": "रामबहादुर माझी"
-      +"office_id": 197
-      +"designation": "Accountant"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 731
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: ramkumardeo2@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7307
+--- email: ramkumardeo2@gmail.com ---
+Illuminate\Support\Collection^ {#7976
   #items: array:2 [
-    0 => {#7304
-      +"employee_master_id": 238
+    0 => {#7988
+      +"employee_internal_id": 238
       +"official_employee_id": null
-      +"full_name": "ई. राम कुमार देव"
-      +"office_id": 197
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 137
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7308
-      +"employee_master_id": 1969
+    1 => {#7977
+      +"employee_internal_id": 1969
       +"official_employee_id": null
-      +"full_name": "राम कुमार देव"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 616
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: ranjit.shah10@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7304
-  #items: array:2 [
-    0 => {#7316
-      +"employee_master_id": 249
-      +"official_employee_id": "243702"
-      +"full_name": "रंजित साह"
-      +"office_id": 81
-      +"designation": "Engineer"
-      +"contact_id": 145
-      +"is_verified": 0
-      +"is_primary": 0
-    }
-    1 => {#7318
-      +"employee_master_id": 2419
-      +"official_employee_id": null
-      +"full_name": "रंजित साह"
-      +"office_id": 81
-      +"designation": "Engineer"
-      +"contact_id": 777
-      +"is_verified": 0
-      +"is_primary": 1
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
-----------------------------------------
-TYPE: email
-VALUE: rd_bharatpur@dor.gov.np
-EMPLOYEE COUNT: 8
-Illuminate\Support\Collection^ {#7316
+--- email: rd_bharatpur@dor.gov.np ---
+Illuminate\Support\Collection^ {#7988
   #items: array:8 [
-    0 => {#7300
-      +"employee_master_id": 14
+    0 => {#7963
+      +"employee_internal_id": 14
       +"official_employee_id": null
-      +"full_name": "ई. कृष्ण प्रसाद आचार्य"
-      +"office_id": 83
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 5
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7303
-      +"employee_master_id": 30
+    1 => {#7981
+      +"employee_internal_id": 30
       +"official_employee_id": null
-      +"full_name": "सि.डि.ई. नारायण प्रसाद लामिछाने"
-      +"office_id": 83
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 13
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#7310
-      +"employee_master_id": 31
+    2 => {#7989
+      +"employee_internal_id": 31
       +"official_employee_id": null
-      +"full_name": "ई. आशिष नेपाल"
-      +"office_id": 83
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 14
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    3 => {#7324
-      +"employee_master_id": 557
+    3 => {#7973
+      +"employee_internal_id": 557
       +"official_employee_id": null
-      +"full_name": "पदम बहादुर गुरौ"
-      +"office_id": 83
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 222
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    4 => {#7307
-      +"employee_master_id": 562
+    4 => {#7983
+      +"employee_internal_id": 562
       +"official_employee_id": null
-      +"full_name": "हरि कुमार श्रेष्ठ"
-      +"office_id": 83
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 227
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    5 => {#7299
-      +"employee_master_id": 919
+    5 => {#7972
+      +"employee_internal_id": 919
       +"official_employee_id": null
-      +"full_name": "मुकुन्दहरि ढकाल"
-      +"office_id": 83
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 264
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    6 => {#7306
-      +"employee_master_id": 1628
+    6 => {#7975
+      +"employee_internal_id": 1628
       +"official_employee_id": null
-      +"full_name": "गणेशमान श्रेष्ठ"
-      +"office_id": 83
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 505
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    7 => {#7319
-      +"employee_master_id": 1629
+    7 => {#7974
+      +"employee_internal_id": 1629
       +"official_employee_id": null
-      +"full_name": "राम स्वार्थ महतो"
-      +"office_id": 83
-      +"designation": "Accountant"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 506
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: rdbharatpur7@gmail.com
-EMPLOYEE COUNT: 11
-Illuminate\Support\Collection^ {#7306
+--- email: rdbharatpur7@gmail.com ---
+Illuminate\Support\Collection^ {#7975
   #items: array:11 [
-    0 => {#7300
-      +"employee_master_id": 17
+    0 => {#7963
+      +"employee_internal_id": 17
       +"official_employee_id": null
-      +"full_name": "हरी प्रसाद लम्साल"
-      +"office_id": 83
-      +"designation": "Chief Account Officer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 8
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7324
-      +"employee_master_id": 558
+    1 => {#7972
+      +"employee_internal_id": 558
       +"official_employee_id": null
-      +"full_name": "दिपक राज पौडेल"
-      +"office_id": 83
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 223
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#7303
-      +"employee_master_id": 561
+    2 => {#7983
+      +"employee_internal_id": 561
       +"official_employee_id": null
-      +"full_name": "उमा देवी बर्तौला"
-      +"office_id": 83
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 226
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    3 => {#7292
-      +"employee_master_id": 563
+    3 => {#7977
+      +"employee_internal_id": 563
       +"official_employee_id": null
-      +"full_name": "प्रशान्त प्रदीप खतिवडा"
-      +"office_id": 83
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 228
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    4 => {#7315
-      +"employee_master_id": 567
+    4 => {#7981
+      +"employee_internal_id": 567
       +"official_employee_id": null
-      +"full_name": "बिनोद तिवारी"
-      +"office_id": 83
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 229
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    5 => {#7294
-      +"employee_master_id": 920
+    5 => {#7979
+      +"employee_internal_id": 920
       +"official_employee_id": null
-      +"full_name": "संजिव श्रेष्ठ"
-      +"office_id": 83
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 265
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    6 => {#7385
-      +"employee_master_id": 937
+    6 => {#7984
+      +"employee_internal_id": 937
       +"official_employee_id": null
-      +"full_name": "राकेश कुमार राय"
-      +"office_id": 83
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 277
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    7 => {#7322
-      +"employee_master_id": 938
+    7 => {#7985
+      +"employee_internal_id": 938
       +"official_employee_id": null
-      +"full_name": "राजेन्द्र गिरी"
-      +"office_id": 83
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 278
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    8 => {#7302
-      +"employee_master_id": 965
+    8 => {#7968
+      +"employee_internal_id": 965
       +"official_employee_id": null
-      +"full_name": "मुन्ना तामाङ"
-      +"office_id": 83
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 289
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    9 => {#7314
-      +"employee_master_id": 1005
+    9 => {#7959
+      +"employee_internal_id": 1005
       +"official_employee_id": null
-      +"full_name": "प्रदिप श्रेष्ठ"
-      +"office_id": 83
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 304
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    10 => {#7308
-      +"employee_master_id": 1630
+    10 => {#7978
+      +"employee_internal_id": 1630
       +"official_employee_id": null
-      +"full_name": "हरिहर दवाडी"
-      +"office_id": 83
-      +"designation": "Nayab Subba"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 507
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: rikesh089@gmail.com
-EMPLOYEE COUNT: 3
-Illuminate\Support\Collection^ {#7314
+--- email: rikesh089@gmail.com ---
+Illuminate\Support\Collection^ {#7959
   #items: array:3 [
-    0 => {#7292
-      +"employee_master_id": 594
+    0 => {#7977
+      +"employee_internal_id": 594
       +"official_employee_id": null
-      +"full_name": "ई. रिकेश महर्जन"
-      +"office_id": 98
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 238
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7385
-      +"employee_master_id": 1805
+    1 => {#7968
+      +"employee_internal_id": 1805
       +"official_employee_id": null
-      +"full_name": "इ. रिकेश महर्जन"
-      +"office_id": 195
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 593
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#7315
-      +"employee_master_id": 2435
+    2 => {#7985
+      +"employee_internal_id": 2435
       +"official_employee_id": "207879"
-      +"full_name": "श्री रिकेश महर्जन"
-      +"office_id": 78
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 827
-      +"is_verified": 0
       +"is_primary": 0
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: rjcivil100@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7385
+--- email: rjcivil100@gmail.com ---
+Illuminate\Support\Collection^ {#7968
   #items: array:2 [
-    0 => {#7308
-      +"employee_master_id": 1353
+    0 => {#7979
+      +"employee_internal_id": 1353
       +"official_employee_id": null
-      +"full_name": "राजेन्द्र चन्द"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 402
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7300
-      +"employee_master_id": 2353
+    1 => {#7977
+      +"employee_internal_id": 2353
       +"official_employee_id": null
-      +"full_name": "श्री राजेन्द्र चन्द"
-      +"office_id": 233
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 735
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: roaddivisionhetauda@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7308
+--- email: roaddivisionhetauda@gmail.com ---
+Illuminate\Support\Collection^ {#7979
   #items: array:2 [
-    0 => {#7302
-      +"employee_master_id": 55
+    0 => {#7975
+      +"employee_internal_id": 55
       +"official_employee_id": null
-      +"full_name": "किरण कार्की"
-      +"office_id": 251
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 25
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7324
-      +"employee_master_id": 1908
+    1 => {#7985
+      +"employee_internal_id": 1908
       +"official_employee_id": null
-      +"full_name": "यादव सुवेदी"
-      +"office_id": 251
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 602
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: rupeshkathayat.123@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7302
+--- email: rupeshkathayat.123@gmail.com ---
+Illuminate\Support\Collection^ {#7975
   #items: array:2 [
-    0 => {#7314
-      +"employee_master_id": 444
+    0 => {#7983
+      +"employee_internal_id": 444
       +"official_employee_id": null
-      +"full_name": "रुपेश के.सी."
-      +"office_id": 100
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 204
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7315
-      +"employee_master_id": 1745
+    1 => {#7977
+      +"employee_internal_id": 1745
       +"official_employee_id": null
-      +"full_name": "रुपेश के सी"
-      +"office_id": 101
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 565
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: sahdipendra914@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7314
+--- email: sahdipendra914@gmail.com ---
+Illuminate\Support\Collection^ {#7983
   #items: array:2 [
-    0 => {#7385
-      +"employee_master_id": 116
+    0 => {#7972
+      +"employee_internal_id": 116
       +"official_employee_id": null
-      +"full_name": "दिपेन्द्र कुमार साह"
-      +"office_id": 81
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 71
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7300
-      +"employee_master_id": 1490
+    1 => {#7985
+      +"employee_internal_id": 1490
       +"official_employee_id": null
-      +"full_name": "दिपेन्द्र कुमार साह"
-      +"office_id": 98
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 439
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: sarmatularam@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7385
+--- email: sarmatularam@gmail.com ---
+Illuminate\Support\Collection^ {#7972
   #items: array:2 [
-    0 => {#7308
-      +"employee_master_id": 1351
+    0 => {#7978
+      +"employee_internal_id": 1351
       +"official_employee_id": null
-      +"full_name": "तुलाराम शर्मा"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 400
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7324
-      +"employee_master_id": 2351
+    1 => {#7977
+      +"employee_internal_id": 2351
       +"official_employee_id": null
-      +"full_name": "सि.डि.ई. तुलाराम शर्मा"
-      +"office_id": 233
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 733
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: shambhuacharya040@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7308
+--- email: shambhuacharya040@gmail.com ---
+Illuminate\Support\Collection^ {#7978
   #items: array:2 [
-    0 => {#7302
-      +"employee_master_id": 1014
+    0 => {#7984
+      +"employee_internal_id": 1014
       +"official_employee_id": null
-      +"full_name": "शम्भु प्रसाद आचार्य"
-      +"office_id": 192
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 310
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7315
-      +"employee_master_id": 2211
+    1 => {#7985
+      +"employee_internal_id": 2211
       +"official_employee_id": null
-      +"full_name": "शम्भु प्रसाद आचार्य"
-      +"office_id": 256
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 695
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: ssdrp@dor.gov.np
-EMPLOYEE COUNT: 11
-Illuminate\Support\Collection^ {#7302
+--- email: ssdrp@dor.gov.np ---
+Illuminate\Support\Collection^ {#7984
   #items: array:11 [
-    0 => {#7314
-      +"employee_master_id": 81
+    0 => {#7959
+      +"employee_internal_id": 81
       +"official_employee_id": null
-      +"full_name": "गागल बहादुर भण्डारी"
-      +"office_id": 280
-      +"designation": "Senior Division Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 44
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7300
-      +"employee_master_id": 82
+    1 => {#7977
+      +"employee_internal_id": 82
       +"official_employee_id": null
-      +"full_name": "गोविन्द गैरे"
-      +"office_id": 280
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 45
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    2 => {#7292
-      +"employee_master_id": 83
+    2 => {#7983
+      +"employee_internal_id": 83
       +"official_employee_id": null
-      +"full_name": "परिक्षा पौडेल"
-      +"office_id": 280
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 46
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    3 => {#7294
-      +"employee_master_id": 84
+    3 => {#7972
+      +"employee_internal_id": 84
       +"official_employee_id": null
-      +"full_name": "रमेश न्यौपाने"
-      +"office_id": 280
-      +"designation": "Nayab Subba"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 47
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    4 => {#7385
-      +"employee_master_id": 85
+    4 => {#7979
+      +"employee_internal_id": 85
       +"official_employee_id": null
-      +"full_name": "बालकृण्ण भट्टराई"
-      +"office_id": 280
-      +"designation": "Accountant"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 48
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    5 => {#7307
-      +"employee_master_id": 86
+    5 => {#8016
+      +"employee_internal_id": 86
       +"official_employee_id": null
-      +"full_name": "सरोज गौतम"
-      +"office_id": 280
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 49
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    6 => {#7303
-      +"employee_master_id": 87
+    6 => {#7968
+      +"employee_internal_id": 87
       +"official_employee_id": null
-      +"full_name": "अमृत पौडेल"
-      +"office_id": 280
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 50
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    7 => {#7298
-      +"employee_master_id": 88
+    7 => {#7974
+      +"employee_internal_id": 88
       +"official_employee_id": null
-      +"full_name": "पूर्णिमा न्यौपाने"
-      +"office_id": 280
-      +"designation": "Computer Operator"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 51
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    8 => {#7305
-      +"employee_master_id": 179
+    8 => {#7963
+      +"employee_internal_id": 179
       +"official_employee_id": null
-      +"full_name": "विशाल आचार्य"
-      +"office_id": 280
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 111
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    9 => {#7301
-      +"employee_master_id": 207
+    9 => {#7986
+      +"employee_internal_id": 207
       +"official_employee_id": null
-      +"full_name": "करण कुमार मण्डल"
-      +"office_id": 280
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 124
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    10 => {#7293
-      +"employee_master_id": 208
+    10 => {#7961
+      +"employee_internal_id": 208
       +"official_employee_id": null
-      +"full_name": "राहुल राज पाण्डेय"
-      +"office_id": 280
-      +"designation": "Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 125
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: subodhrawal1234@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7301
+--- email: subodhrawal1234@gmail.com ---
+Illuminate\Support\Collection^ {#7986
   #items: array:2 [
-    0 => {#7294
-      +"employee_master_id": 1354
+    0 => {#7972
+      +"employee_internal_id": 1354
       +"official_employee_id": null
-      +"full_name": "सुनराज रावल"
-      +"office_id": null
-      +"designation": null
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 403
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7303
-      +"employee_master_id": 2354
+    1 => {#7963
+      +"employee_internal_id": 2354
       +"official_employee_id": null
-      +"full_name": "श्री सुराज रावल"
-      +"office_id": 233
-      +"designation": "Nayab Subba"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 736
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: tekendrabk721@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7294
+--- email: tekendrabk721@gmail.com ---
+Illuminate\Support\Collection^ {#7972
   #items: array:2 [
-    0 => {#7292
-      +"employee_master_id": 167
+    0 => {#7959
+      +"employee_internal_id": 167
       +"official_employee_id": null
-      +"full_name": "श्री टेकेन्द्र वि.क."
-      +"office_id": 268
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 108
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7307
-      +"employee_master_id": 597
+    1 => {#7961
+      +"employee_internal_id": 597
       +"official_employee_id": null
-      +"full_name": "टेकेन्द्र बि.क."
-      +"office_id": 98
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 239
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 
-----------------------------------------
-TYPE: email
-VALUE: ysanjay897@gmail.com
-EMPLOYEE COUNT: 2
-Illuminate\Support\Collection^ {#7292
+--- email: ysanjay897@gmail.com ---
+Illuminate\Support\Collection^ {#7959
   #items: array:2 [
-    0 => {#7302
-      +"employee_master_id": 933
+    0 => {#7979
+      +"employee_internal_id": 933
       +"official_employee_id": null
-      +"full_name": "सन्जय कुमार यादव"
-      +"office_id": 81
-      +"designation": "Sub Engineer"
+      +"is_verified": 0
+      +"employment_status": "unknown"
       +"contact_id": 276
-      +"is_verified": 0
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
-    1 => {#7293
-      +"employee_master_id": 1532
+    1 => {#7963
+      +"employee_internal_id": 1532
       +"official_employee_id": null
-      +"full_name": "ई.संजय कुमार यादव"
-      +"office_id": 80
-      +"designation": "Sub Engineer"
-      +"contact_id": 454
       +"is_verified": 0
+      +"employment_status": "unknown"
+      +"contact_id": 454
       +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+
+--- mobile: 9840110450 ---
+Illuminate\Support\Collection^ {#7979
+  #items: array:2 [
+    0 => {#7968
+      +"employee_internal_id": 147
+      +"official_employee_id": "214295"
+      +"is_verified": 0
+      +"employment_status": "unknown"
+      +"contact_id": 828
+      +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
+    }
+    1 => {#7961
+      +"employee_internal_id": 2437
+      +"official_employee_id": "250877"
+      +"is_verified": 0
+      +"employment_status": "unknown"
+      +"contact_id": 834
+      +"is_primary": 1
+      +"contact_verified": 0
+      +"is_public": 0
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
 doradmin@dorweb:/var/www/dor$
