@@ -1,0 +1,1193 @@
+doradmin@dorweb:/var/www/dor$ cd /var/www/dor
+
+php <<'PHP'
+<?php
+$empFile = '/var/backups/dor/employee_master_officer_match_source.txt';
+$offFile = '/var/backups/dor/officer_source.tsv';
+
+$norm = function($s) {
+    $s = mb_strtolower(trim($s));
+    $s = preg_replace('/^(er\.?\s*|इ\.?\s*|ई\.?\s*|मे\.ई\.?\s*|सि\.डि\.ई\.?\s*|सि\.डि\.इ\.?\s*|सब-ई\.?\s*|सव-ई\.?\s*|श्री\s+|इन्जिनियर\s+)/u', '', $s);
+    $s = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $s);
+    return preg_split('/\s+/u', trim($s), -1, PREG_SPLIT_NO_EMPTY);
+};
+
+$employees = [];
+foreach (file($empFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+    $p = array_map('trim', explode('|', $line));
+    if (count($p) < 7 || !is_numeric($p[0])) continue;
+    preg_match('/(\d+)/', $p[4], $m);
+    $employees[] = [
+        'id'=>$p[0], 'eid'=>$p[1], 'ne'=>$p[2], 'en'=>$p[3],
+        'office'=>$m[1] ?? '', 'designation'=>$p[5]
+    ];
+}
+
+$seen = [];
+foreach (array_slice(file($offFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES), 1) as $line) {
+    $p = array_map('trim', explode("\t", $line));
+    if (count($p) < 7) continue;
+
+    foreach ([['Information Officer',$p[1]],['Grievance Hearing Officer',$p[4]]] as [$role,$name]) {
+        if ($name === '') continue;
+        $tokens = $norm($name);
+        $key = implode(' ', $tokens);
+        if (isset($seen[$key])) continue;
+        $seen[$key] = true;
+
+        $candidates = [];
+        foreach ($employees as $e) {
+            $best = 0;
+            foreach ([$e['ne'],$e['en']] as $candidateName) {
+                $ct = array_unique($norm($candidateName));
+                $overlap = count(array_intersect($tokens, $ct));
+                $best = max($best, $overlap);
+            }
+            if ($best >= 2 || (count($tokens) === 1 && $best === 1)) {
+                $candidates[] = ['score'=>$best,'employee'=>$e];
+            }
+        }
+
+PHP }   }['office']} | {$e['designation']}\n";| ID {$e['id']} | Employee ID {$e['eid']} | {$e['ne']} | {$e['en']} | O
+
+ई. कपिल प्रसाद पन्त [Information Officer]
+  MATCH WORDS 7 | ID 1228 | Employee ID  | कपिल प्रसाद पन्त | Kapil Prasad Pant | OFFICE 106 | Engineer
+  MATCH WORDS 5 | ID 1701 | Employee ID  | तुलसी प्रसाद वाग्ले | Tulasi Prasad Wagle | OFFICE 251 | Chief Account Officer
+  MATCH WORDS 4 | ID 17 | Employee ID  | हरी प्रसाद लम्साल | Hari Prasad Lamsal | OFFICE 83 | Chief Account Officer
+  MATCH WORDS 4 | ID 21 | Employee ID  | राजेन्द्र प्रसाद बराल | Rajendra Prasad Baral | OFFICE 116 | Nayab Subba
+  MATCH WORDS 4 | ID 30 | Employee ID  | सि.डि.ई. नारायण प्रसाद लामिछाने | S.D.Er. Narayan Prasad Lamichhane | OFFICE 83 | Senior Division Engineer
+
+ई. किरण सुवेदी [Grievance Hearing Officer]
+  MATCH WORDS 5 | ID 382 | Employee ID  | किरण सुवेदी | Kiran Subedi | OFFICE 106 | Senior Division Engineer
+  MATCH WORDS 4 | ID 79 | Employee ID  | कृष्ण केशब सुवेदी | Krishna Keshab Subedi | OFFICE 98 | Sub Engineer
+  MATCH WORDS 4 | ID 979 | Employee ID  | संजिव कुमार दास | Sanjiv Kumar Das | OFFICE 81 | Sub Engineer
+  MATCH WORDS 4 | ID 1114 | Employee ID  | विरेन्द्र कुमार साह | Birendra Kumar Shah | OFFICE 175 | Sub Engineer
+  MATCH WORDS 4 | ID 1578 | Employee ID  | विकेश कुमार सुन्दास | Bikesh Kumar Sundas | OFFICE 102 | Sub Engineer
+
+Suman Gole [Information Officer]
+  MATCH WORDS 2 | ID 1317 | Employee ID  | सुमन गोले | Suman Gole | OFFICE 81 | Engineer
+  MATCH WORDS 2 | ID 1806 | Employee ID  | इ. सुमन गोले | Er. Suman Gole | OFFICE 195 | Engineer
+
+ई.नविन विष्ट [Information Officer]
+  MATCH WORDS 4 | ID 2378 | Employee ID  | मान वहादुर विष्ट | Man Bahadur Bist | OFFICE 242 | Sub Engineer
+  MATCH WORDS 3 | ID 167 | Employee ID  | श्री टेकेन्द्र वि.क. | Tekendra. B.k. | OFFICE 98 | Sub Engineer
+  MATCH WORDS 3 | ID 167 | Employee ID  | श्री टेकेन्द्र वि.क. | Tekendra. B.k. | OFFICE 268 | Sub Engineer
+  MATCH WORDS 3 | ID 230 | Employee ID  | डम्मर वहादुर विष्ट | Dammar Bahadur Bista | OFFICE 275 | Accountant
+  MATCH WORDS 3 | ID 430 | Employee ID  | कृष्टिना थापा | Kristina Thapa | OFFICE 96 | Engineer
+
+सुदिप कार्की [Information Officer]
+  MATCH WORDS 6 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 98 | Engineer
+  MATCH WORDS 6 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 81 | Engineer
+  MATCH WORDS 6 | ID 157 | Employee ID  | प्रेम बहादुर के.सी. | Prem Bahadur K.C. | OFFICE 278 | Nayab Subba
+  MATCH WORDS 6 | ID 897 | Employee ID  | ई‍. सुदिप कार्की | Er. Sudip Karki | OFFICE 90 | Engineer
+  MATCH WORDS 6 | ID 1710 | Employee ID  | दिलिप कुमाार साह | Dilip Kumar Shah | OFFICE 265 | Account Officer
+
+बद्री प्रसाद शर्मा [Grievance Hearing Officer]
+  MATCH WORDS 7 | ID 1489 | Employee ID  | ई. बद्रि प्रसाद शर्मा | Er. Badri Prasad Sharma | OFFICE 90 | Senior Division Engineer
+  MATCH WORDS 6 | ID 591 | Employee ID  | चन्द्र प्रसाद शर्मा | Chandra Prasad Sharma | OFFICE 97 | Nayab Subba
+  MATCH WORDS 6 | ID 2178 | Employee ID  | नारायण प्रसाद शर्मा | Narayan Parsad Sharma | OFFICE 92 | Light Vechicle Driver
+  MATCH WORDS 5 | ID 30 | Employee ID  | सि.डि.ई. नारायण प्रसाद लामिछाने | S.D.Er. Narayan Prasad Lamichhane | OFFICE 83 | Senior Division Engineer
+  MATCH WORDS 5 | ID 78 | Employee ID  | गणेश प्रसाद शर्मा | Ganesh prasad Sharma | OFFICE 268 | Kharidar
+
+दिपेश विश्वकर्मा [Information Officer]
+  MATCH WORDS 7 | ID 24 | Employee ID  | दिपेश विश्वकर्मा | Dipesh Bishwakarma | OFFICE 120 | Senior Operator
+  MATCH WORDS 6 | ID 764 | Employee ID  | गोविन्द बहादुर बिश्वकर्मा | Gobinda Bahadur Biswokarma | OFFICE 121 | Senior Blacksmith
+  MATCH WORDS 6 | ID 2327 | Employee ID  | लाल बहादुर विश्वकर्मा | Lal Bahadur Bishwokarma | OFFICE 270 | Engineer
+  MATCH WORDS 6 | ID 2383 | Employee ID  | पंख विश्वकर्मा | Pankha Biswkarma | OFFICE 287 | Account Officer
+  MATCH WORDS 5 | ID 5 | Employee ID  | ई. दिपेश मुनंकर्मी | Er. Dipesh Munankarmi | OFFICE 227 | Engineer
+
+तेज प्रकाश रिजाल [Grievance Hearing Officer]
+  MATCH WORDS 8 | ID 2162 | Employee ID  | तेज प्रकाश रिजाल | Tej Prakash Rijal | OFFICE 120 | Senior Operator
+  MATCH WORDS 6 | ID 1529 | Employee ID  | क्षितिज पोख्रेल | Kshitij Pokhrel | OFFICE 165 | Engineer
+  MATCH WORDS 6 | ID 1568 | Employee ID  | बिरेन्द्र प्रकाश तेली | Birendra Prakash Teli | OFFICE 274 | Engineer
+  MATCH WORDS 6 | ID 2281 | Employee ID  | राजेश प्रसाद पौडेल | Rajesh Prashad Poudel | OFFICE 147 | Director General
+  MATCH WORDS 5 | ID 21 | Employee ID  | राजेन्द्र प्रसाद बराल | Rajendra Prasad Baral | OFFICE 116 | Nayab Subba
+
+टिकेन्द्र कुमार सिजापती [Information Officer]
+  MATCH WORDS 8 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 98 | Engineer
+  MATCH WORDS 8 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 81 | Engineer
+  MATCH WORDS 8 | ID 201 | Employee ID  | श्री जुक्तिमान सिं पाख्रिन | Mr. Juktiman Singh Pakhrin | OFFICE 88 | Sub Engineer
+  MATCH WORDS 8 | ID 229 | Employee ID  | धर्मेन्द्र कुमार दास | Dharmendra kumar Das | OFFICE 81 | Engineer
+  MATCH WORDS 8 | ID 229 | Employee ID  | धर्मेन्द्र कुमार दास | Dharmendra kumar Das | OFFICE 275 | Engineer
+
+मे.ई. श्री जगदिश चाैधरी [Information Officer]
+  MATCH WORDS 5 | ID 90 | Employee ID  | शितल कुमार चाैधरी | sital Kumar Chaudhary | OFFICE 247 | Senior Mechanic
+  MATCH WORDS 5 | ID 183 | Employee ID  | ई.श्याम कुमार चौधरी | Er. Shyam Kumar Chaudhary | OFFICE 176 | Engineer
+  MATCH WORDS 5 | ID 647 | Employee ID  | प्रेम शंकर प्रसाद चौधरी | Prem Shanker Prasad Chaudhary | OFFICE 114 | Senior Mechanic
+  MATCH WORDS 5 | ID 1025 | Employee ID  | राजेश चौधरी | Rajesh Chaudhary | OFFICE 173 | Light Vechicle Driver
+  MATCH WORDS 5 | ID 1177 | Employee ID  | सुरेश चौधरी | Suresh Chaudhary | OFFICE 114 | Office Assistant
+
+अशोक चौधरी [Information Officer]
+  MATCH WORDS 4 | ID 178 | Employee ID  | इ.अशोक चौधरी | Er.Ashok Chaudhary | OFFICE 98 | Engineer
+  MATCH WORDS 4 | ID 881 | Employee ID  | अशोक चौधरी | Ashok Chaudhary | OFFICE 100 | Engineer
+  MATCH WORDS 4 | ID 1163 | Employee ID  | अशोक कुमार चौधरी | Ashok Kumar Chaudhary | OFFICE 114 | Second Store Mechanic
+  MATCH WORDS 3 | ID 4 | Employee ID  | ई. तुलाकान्त चौधरी | Er. Tulakant Chaudhary | OFFICE 235 | Engineer
+  MATCH WORDS 3 | ID 90 | Employee ID  | शितल कुमार चाैधरी | sital Kumar Chaudhary | OFFICE 247 | Senior Mechanic
+
+कृष्ण प्रसाद पाण्डे [Grievance Hearing Officer]
+  MATCH WORDS 9 | ID 194 | Employee ID  | इ.कृष्ण प्रसाद पाण्डे | Er.Krishna Prasad Pandye | OFFICE 98 | Engineer
+  MATCH WORDS 8 | ID 14 | Employee ID  | ई. कृष्ण प्रसाद आचार्य | Er. Krishna Prasad Acharya | OFFICE 83 | Engineer
+  MATCH WORDS 8 | ID 802 | Employee ID  | कृष्ण प्रसाद आचार्य | Krishna Prasad Acharya | OFFICE 124 | Accountant
+  MATCH WORDS 8 | ID 1407 | Employee ID  | कुल प्रसाद पाण्डे | Kul Prasad Panday | OFFICE 116 | Second Operator
+  MATCH WORDS 8 | ID 1567 | Employee ID  | कृष्ण प्रसाद सापकोटा | Krishna Pd. Sapkota | OFFICE 274 | Account Officer
+
+इ. श्री राम विहारी चौधरी [Information Officer]
+  MATCH WORDS 8 | ID 1726 | Employee ID  | राम विहारी चौधरी | Ram Bihari Chaudhary | OFFICE 152 | Engineer
+  MATCH WORDS 7 | ID 90 | Employee ID  | शितल कुमार चाैधरी | sital Kumar Chaudhary | OFFICE 247 | Senior Mechanic
+  MATCH WORDS 7 | ID 183 | Employee ID  | ई.श्याम कुमार चौधरी | Er. Shyam Kumar Chaudhary | OFFICE 176 | Engineer
+  MATCH WORDS 7 | ID 213 | Employee ID  | शुवाष कुमार साह | Subash Kumar Sah | OFFICE 116 | Second Mechanic
+  MATCH WORDS 7 | ID 647 | Employee ID  | प्रेम शंकर प्रसाद चौधरी | Prem Shanker Prasad Chaudhary | OFFICE 114 | Senior Mechanic
+
+इ. श्री गंगा बहादुर महर्जन [Grievance Hearing Officer]
+  MATCH WORDS 8 | ID 1725 | Employee ID  | गंगा बहादुर महर्जन | Ganga Bahadur Maharjan | OFFICE 152 | Engineer
+  MATCH WORDS 7 | ID 342 | Employee ID  | श्री वेग बहादुर श्रेष्ठ | Mr. Beg Bahadur Shrestha | OFFICE 74 | Accountant
+  MATCH WORDS 7 | ID 764 | Employee ID  | गोविन्द बहादुर बिश्वकर्मा | Gobinda Bahadur Biswokarma | OFFICE 121 | Senior Blacksmith
+  MATCH WORDS 6 | ID 81 | Employee ID  | गागल बहादुर भण्डारी | Gagal Bahadur Bhandari | OFFICE 280 | Senior Division Engineer
+  MATCH WORDS 6 | ID 233 | Employee ID  | गिरीश नन्दन प्रसाद पोरस | Girish Nandan Prasad Poras | OFFICE 81 | Engineer
+
+इ. राम सागर हरिजन [Information Officer]
+  MATCH WORDS 6 | ID 453 | Employee ID  | राम सागर हरिजन | Ram Sagar Harijan | OFFICE 99 | Engineer
+  MATCH WORDS 4 | ID 515 | Employee ID  | सागर कुमारी जोशी | SAGAR KUMARI JOSHI | OFFICE 86 | Sub Engineer
+  MATCH WORDS 4 | ID 1328 | Employee ID  | श्री सागर कुमारी जोशी | Mrs. Sagar Kumari Joshi | OFFICE 88 | Sub Engineer
+  MATCH WORDS 4 | ID 1856 | Employee ID  | हरिराम सिग्देल | Hariram Sigdel | OFFICE 115 | Senior Welder
+  MATCH WORDS 4 | ID 2406 | Employee ID  | सागर कुमार सिंह | Sagar Kumar Singh | OFFICE 102 | Sub Engineer
+
+इ. चित्र चौलागाई [Grievance Hearing Officer]
+  MATCH WORDS 7 | ID 455 | Employee ID  | चित्र चौलागाई | Chitra Chaulagain | OFFICE 99 | Engineer
+  MATCH WORDS 6 | ID 129 | Employee ID  | दुर्ग चौलागाई | Durga Chaulagai | OFFICE 268 | Sub Engineer
+  MATCH WORDS 5 | ID 12 | Employee ID  | कमला चौलागाई | Kamala Chaulagain | OFFICE 99 | Sub Engineer
+  MATCH WORDS 5 | ID 627 | Employee ID  | तुल्सी राम चौधरी | Tulshi Ram Chaudhari | OFFICE 113 | Senior Blacksmith
+  MATCH WORDS 5 | ID 1176 | Employee ID  | मनोज चौलागाई | Manoj Chaulagain | OFFICE 114 | Second Operator
+
+नविन घिमिरे [Information Officer]
+  MATCH WORDS 4 | ID 22 | Employee ID  | नबिन घिमिरे | Nabin Ghimire | OFFICE 117 | Engineer
+  MATCH WORDS 4 | ID 149 | Employee ID  | ई. अर्जुन घिमिरे | Er. Arjun Ghimire | OFFICE 83 | Engineer
+  MATCH WORDS 4 | ID 158 | Employee ID  | दुर्गा न्यौपाने घिमिरे | Durga Neupane Ghimire | OFFICE 278 | Computer Operator
+  MATCH WORDS 4 | ID 334 | Employee ID  | श्री अर्जुन घिमिरे | Mr. Arjun Ghimire | OFFICE 74 | Engineer
+  MATCH WORDS 4 | ID 632 | Employee ID  | नविन कुमार मैनाली | Nabin Kumar Mainali | OFFICE 113 | Junior Mechanic
+
+महेश कुमार ईशर [Grievance Hearing Officer]
+  MATCH WORDS 6 | ID 687 | Employee ID  | महेश कुमार ईशर | Mahesh kumar Ishar | OFFICE 117 | Senior Division Engineer
+  MATCH WORDS 5 | ID 462 | Employee ID  | महेश कुमार बि.ब. | Mahesh Kumar B.K. | OFFICE 99 | Sub Engineer
+  MATCH WORDS 5 | ID 1277 | Employee ID  | महेश कुमार पराजुली | Mahesh Kumar Parajuli | OFFICE 246 | Senior Division Engineer
+  MATCH WORDS 5 | ID 1709 | Employee ID  | महेश कुमार इशर | Mahesh Kumar Isar | OFFICE 193 | Senior Division Engineer
+  MATCH WORDS 4 | ID 11 | Employee ID  | श्री राज कुमार श्रेष्‍ठ | Mr. Raj Kumar Shrestha | OFFICE 89 | Account Officer
+
+सतिश कुमार साह [Information Officer]
+  MATCH WORDS 7 | ID 478 | Employee ID  | सतिश कुमार साह | Satish Kumar Sah | OFFICE 131 | Engineer
+  MATCH WORDS 6 | ID 213 | Employee ID  | शुवाष कुमार साह | Subash Kumar Sah | OFFICE 116 | Second Mechanic
+  MATCH WORDS 6 | ID 768 | Employee ID  | सुरेश कुमार सिंह | Suresh Kumar Singh | OFFICE 121 | Senior Mechanic
+  MATCH WORDS 6 | ID 1810 | Employee ID  | शैलेस कुमार साह | Shailes Kumar Sah | OFFICE 195 | Sub Engineer
+  MATCH WORDS 6 | ID 1880 | Employee ID  | राकेश कुमार साह | Rakesh Kumar Sah | OFFICE 243 | Sub Engineer
+
+सुमनराज वस्नेत [Grievance Hearing Officer]
+  MATCH WORDS 6 | ID 2199 | Employee ID  | सुमनराज वस्नेत | Suman Raj Basnet | OFFICE 131 | Engineer
+  MATCH WORDS 4 | ID 201 | Employee ID  | श्री जुक्तिमान सिं पाख्रिन | Mr. Juktiman Singh Pakhrin | OFFICE 88 | Sub Engineer
+  MATCH WORDS 4 | ID 587 | Employee ID  | अच्युत राज मरासिनि | Achut Raj Marasini | OFFICE 95 | Light Vechicle Driver
+  MATCH WORDS 4 | ID 931 | Employee ID  | जितेन्द्र साह | Jitendra Sah | OFFICE 81 | Sub Engineer
+  MATCH WORDS 4 | ID 1366 | Employee ID  | सुजित ढुङ्गाना | Sujit Dhungana | OFFICE 125 | Office Assistant
+
+अनन्त बराल [Information Officer]
+  MATCH WORDS 4 | ID 1190 | Employee ID  | अनन्त बराल | Anant Baral | OFFICE 177 | Engineer
+  MATCH WORDS 3 | ID 561 | Employee ID  | उमा देवी बर्तौला | Uma Devi Bartaula | OFFICE 83 | Sub Engineer
+  MATCH WORDS 2 | ID 4 | Employee ID  | ई. तुलाकान्त चौधरी | Er. Tulakant Chaudhary | OFFICE 235 | Engineer
+  MATCH WORDS 2 | ID 7 | Employee ID २४५४६१ | श्री तारानाथ सिग्देल | Mr. Taranath Sigdel | OFFICE 91 | Engineer
+  MATCH WORDS 2 | ID 21 | Employee ID  | राजेन्द्र प्रसाद बराल | Rajendra Prasad Baral | OFFICE 116 | Nayab Subba
+
+दिनेश रैखोला [Information Officer]
+  MATCH WORDS 6 | ID 878 | Employee ID  | ई. दिनेश रैखोला | Er. Dinesh Raikhola | OFFICE 140 | Engineer
+  MATCH WORDS 5 | ID 953 | Employee ID  | शैलेन्द्र कुमार दुलाल | Shailendra Kumar Dulal | OFFICE 81 | Account Officer
+  MATCH WORDS 5 | ID 1568 | Employee ID  | बिरेन्द्र प्रकाश तेली | Birendra Prakash Teli | OFFICE 274 | Engineer
+  MATCH WORDS 4 | ID 7 | Employee ID २४५४६१ | श्री तारानाथ सिग्देल | Mr. Taranath Sigdel | OFFICE 91 | Engineer
+  MATCH WORDS 4 | ID 21 | Employee ID  | राजेन्द्र प्रसाद बराल | Rajendra Prasad Baral | OFFICE 116 | Nayab Subba
+
+Dinesh Singh Raikhola [Grievance Hearing Officer]
+  MATCH WORDS 2 | ID 878 | Employee ID  | ई. दिनेश रैखोला | Er. Dinesh Raikhola | OFFICE 140 | Engineer
+
+उपेन्द्र दास [Information Officer]
+  MATCH WORDS 6 | ID 1286 | Employee ID  | उपेन्द्र दास | Upendra Das | OFFICE 262 | Engineer
+  MATCH WORDS 6 | ID 1788 | Employee ID  | उपेन्द्र प्रसाद कुसियैत | Upendra Prasad Kushiyat | OFFICE 76 | Office Assistant
+  MATCH WORDS 5 | ID 3 | Employee ID  | श्री राजेन्द्र प्रसाद साह | Mr. Rajendra Prasad Sah | OFFICE 77 | Senior Division Engineer
+  MATCH WORDS 5 | ID 7 | Employee ID २४५४६१ | श्री तारानाथ सिग्देल | Mr. Taranath Sigdel | OFFICE 91 | Engineer
+  MATCH WORDS 5 | ID 8 | Employee ID  | ई.  दिपक सुनार | Er. Deepak Sunar | OFFICE 97 | Senior Division Engineer
+
+ई.सुदर्शन उप्रती [Information Officer]
+  MATCH WORDS 4 | ID 1465 | Employee ID  | ई. सुदर्शन उप्रेती | Er. Sudarshan Uprety | OFFICE 85 | Engineer
+  MATCH WORDS 2 | ID 138 | Employee ID  | रोशन कुमार साह | Roshan Kumar Sah | OFFICE 75 | Sub Engineer
+  MATCH WORDS 2 | ID 655 | Employee ID  | रत्न कुमार साह | Ratna Kumar Shah | OFFICE 114 | Senior Machinist
+  MATCH WORDS 2 | ID 853 | Employee ID  | सीता उप्रेती | Sita Uprety | OFFICE 72 | Computer Operator
+  MATCH WORDS 2 | ID 877 | Employee ID  | सुन्दरी देवी अवस्थी | Sundari devi awasthi | OFFICE 140 | Nayab Subba
+
+ई.तुलाकान्त चौधरी [Grievance Hearing Officer]
+  MATCH WORDS 7 | ID 4 | Employee ID  | ई. तुलाकान्त चौधरी | Er. Tulakant Chaudhary | OFFICE 235 | Engineer
+  MATCH WORDS 5 | ID 125 | Employee ID  | सुनिल कुमार गुप्ता | Sunil Kumar Gupta | OFFICE 268 | Engineer
+  MATCH WORDS 5 | ID 145 | Employee ID  | सुनिल कुमार गुप्ता | Sunil Kumar Gupta | OFFICE 75 | Engineer
+  MATCH WORDS 5 | ID 401 | Employee ID  | श्री नरेन्द्रमान ताल्चा भडेल | Mr. Narendraman Talcha Bhadel | OFFICE 89 | Office Assistant
+  MATCH WORDS 5 | ID 439 | Employee ID  | कार्मा तेन्जिन लामा | Karma Tengin Lama | OFFICE 101 | Sub Engineer
+
+Shambhu Mochi [Information Officer]
+  MATCH WORDS 2 | ID 1596 | Employee ID  | शम्भु कुमार मोची | Shambhu Kumar Mochi | OFFICE 258 | Engineer
+
+Jibachh Yadav [Grievance Hearing Officer]
+  MATCH WORDS 2 | ID 1292 | Employee ID  | जिवछ यादव | Jibachh Yadav | OFFICE 262 | Sub Engineer
+
+अमृत प्रसाद यादव [Information Officer]
+  MATCH WORDS 7 | ID 209 | Employee ID  | अमृत प्रसाद यादव | Amrit Prasad Yadav | OFFICE 75 | Engineer
+  MATCH WORDS 6 | ID 291 | Employee ID  | सोभित प्रसाद यादव | Shovit Prasad Yadav | OFFICE 122 | सि.मे.
+  MATCH WORDS 5 | ID 297 | Employee ID  | श्री जगदिश प्रसाद यादव | Mr Jagdish Prasad Yadav | OFFICE 122 | सि.ब्लाकस्मीथ
+  MATCH WORDS 5 | ID 302 | Employee ID  | श्री मुरली प्रसाद यादव | Mr Murali prasad Yadav | OFFICE 122 | Second Operator
+  MATCH WORDS 5 | ID 585 | Employee ID  | नगेन्द्र प्रसाद यादव | Nagendra  Prasad Yadav | OFFICE 95 | Lab Assistant
+
+प्रज्ञा शर्मा [Information Officer]
+  MATCH WORDS 5 | ID 579 | Employee ID  | प्रज्ञा शर्मा | Pragya Sharma | OFFICE 95 | Engineer
+  MATCH WORDS 3 | ID 78 | Employee ID  | गणेश प्रसाद शर्मा | Ganesh prasad Sharma | OFFICE 268 | Kharidar
+  MATCH WORDS 3 | ID 101 | Employee ID  | प्रतिभा शर्मा | Prativa Sharma | OFFICE 250 | Engineer
+  MATCH WORDS 3 | ID 232 | Employee ID  | दामोदर प्रसाद शर्मा | Damodar prasad sharma | OFFICE 275 | Sub Engineer
+  MATCH WORDS 3 | ID 458 | Employee ID  | प्रदिप शर्मा | Pradip Sharma | OFFICE 99 | Nayab Subba
+
+नविन कुमार साह [Information Officer]
+  MATCH WORDS 7 | ID 1441 | Employee ID  | नविन कुमार साह | Nabin Kumar Shah | OFFICE 245 | Engineer
+  MATCH WORDS 6 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 98 | Engineer
+  MATCH WORDS 6 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 81 | Engineer
+  MATCH WORDS 6 | ID 487 | Employee ID  | सुरेन्द्र कुमार सिंह | Surendra Kumar Singh | OFFICE 84 | Engineer
+  MATCH WORDS 6 | ID 655 | Employee ID  | रत्न कुमार साह | Ratna Kumar Shah | OFFICE 114 | Senior Machinist
+
+दामोदर भट्टराइ [Grievance Hearing Officer]
+  MATCH WORDS 6 | ID 1125 | Employee ID  | दामोदर भट्टराइ | Damodar Bhatarai | OFFICE 245 | Engineer
+  MATCH WORDS 6 | ID 1360 | Employee ID  | दामोदर भट्टराइ | Damodar Bhattarai | OFFICE 272 | Engineer
+  MATCH WORDS 4 | ID 757 | Employee ID  | सुरेन्द्र भट्टराइ | Surendra Bhattarai | OFFICE 121 | Accountant
+  MATCH WORDS 4 | ID 782 | Employee ID  | मुरारी प्रसाद भट्टराई | Murari Prasad Bhattarai | OFFICE 123 | Nayab Subba
+  MATCH WORDS 4 | ID 2307 | Employee ID  | अस्मिता भट्टराइ | Asmita Bhattrai | OFFICE 147 | Sub Engineer
+
+ई. रंजित कुमार राय [Information Officer]
+  MATCH WORDS 8 | ID 1139 | Employee ID  | ई.रंजित कुमार राय | Er.Ranjit Kumar Ray | OFFICE 243 | Engineer
+  MATCH WORDS 8 | ID 1872 | Employee ID  | रंजित कुमार यादव | Ranjit Kumar Yadhab | OFFICE 101 | Sub Engineer
+  MATCH WORDS 7 | ID 89 | Employee ID  | राजेश कुमार यादव | Rajesh Kumar Yadav | OFFICE 183 | Senior Division Engineer
+  MATCH WORDS 7 | ID 89 | Employee ID  | राजेश कुमार यादव | Rajesh Kumar Yadav | OFFICE 185 | Senior Division Engineer
+  MATCH WORDS 7 | ID 140 | Employee ID 212419 | संजित कुमार महतो | Sanjeet Kumar Mahato | OFFICE 275 | Sub Engineer
+
+ई. विकाश कुमार [Grievance Hearing Officer]
+  MATCH WORDS 6 | ID 213 | Employee ID  | शुवाष कुमार साह | Subash Kumar Sah | OFFICE 116 | Second Mechanic
+  MATCH WORDS 6 | ID 296 | Employee ID  | श्री विष्णु कुमार श्रेष्ठ | Mr Bishnu Kumar Shrestha | OFFICE 122 | सि.बे.
+  MATCH WORDS 6 | ID 1127 | Employee ID  | श्याम कुमार देव | Shyam Kumar deo | OFFICE 245 | Sub Engineer
+  MATCH WORDS 6 | ID 1291 | Employee ID  | अमृत कुमार विश्वकर्मा | Amrit Kumar Bishwakarma | OFFICE 262 | Accountant
+  MATCH WORDS 6 | ID 1294 | Employee ID  | विरेन्द्र कुमार शाही | Birendra Kumar Shahi | OFFICE 262 | Sub Engineer
+
+दिनेश सिंह रैखोला [Information Officer]
+  MATCH WORDS 6 | ID 124 | Employee ID  | भुपेन्द्र सिंह वडाल | Bhupendra sing Badal | OFFICE 268 | Engineer
+  MATCH WORDS 6 | ID 878 | Employee ID  | ई. दिनेश रैखोला | Er. Dinesh Raikhola | OFFICE 140 | Engineer
+  MATCH WORDS 6 | ID 1094 | Employee ID  | शिव नारायण प्रसाद साह | Shiv Narayan Prasad Sah | OFFICE 81 | Engineer
+  MATCH WORDS 6 | ID 2113 | Employee ID  | इ. श्री दिलिप कुमार साह | Er. Dilip Kumar Sah | OFFICE 78 | Engineer
+  MATCH WORDS 6 | ID 2114 | Employee ID  | इ. श्री शिव नारायण प्रसाद साह | Er. Shiv Narayan Prasad Sah | OFFICE 78 | Engineer
+
+इश्वोर कार्की [Grievance Hearing Officer]
+  MATCH WORDS 6 | ID 136 | Employee ID 212597 | वृज किशोर गिरी | Brij Kishor Giri | OFFICE 275 | Sub Engineer
+  MATCH WORDS 6 | ID 213 | Employee ID  | शुवाष कुमार साह | Subash Kumar Sah | OFFICE 116 | Second Mechanic
+  MATCH WORDS 6 | ID 296 | Employee ID  | श्री विष्णु कुमार श्रेष्ठ | Mr Bishnu Kumar Shrestha | OFFICE 122 | सि.बे.
+  MATCH WORDS 6 | ID 1054 | Employee ID  | श्रीदेवी अधिकारी | Sridevi Adhikari | OFFICE 129 | Mechanical Instructor
+  MATCH WORDS 6 | ID 1127 | Employee ID  | श्याम कुमार देव | Shyam Kumar deo | OFFICE 245 | Sub Engineer
+
+ईन्जिनियर गौरव धामी [Information Officer]
+  MATCH WORDS 5 | ID 501 | Employee ID  | पदम तेन्जिंग लामा | Padma Tenjing Lama | OFFICE 84 | Sub Engineer
+  MATCH WORDS 5 | ID 976 | Employee ID  | मोहन जंग डान्गर | Mohan Jung Dangar | OFFICE 175 | Nayab Subba
+  MATCH WORDS 4 | ID 125 | Employee ID  | सुनिल कुमार गुप्ता | Sunil Kumar Gupta | OFFICE 268 | Engineer
+  MATCH WORDS 4 | ID 145 | Employee ID  | सुनिल कुमार गुप्ता | Sunil Kumar Gupta | OFFICE 75 | Engineer
+  MATCH WORDS 4 | ID 149 | Employee ID  | ई. अर्जुन घिमिरे | Er. Arjun Ghimire | OFFICE 83 | Engineer
+
+जीबन रुपाखेती शर्मा [Grievance Hearing Officer]
+  MATCH WORDS 6 | ID 201 | Employee ID  | श्री जुक्तिमान सिं पाख्रिन | Mr. Juktiman Singh Pakhrin | OFFICE 88 | Sub Engineer
+  MATCH WORDS 6 | ID 1462 | Employee ID  | जीबन रुपखेती शर्मा | Jeevan Rupakheti Sharma | OFFICE 72 | Nayab Subba
+  MATCH WORDS 6 | ID 1791 | Employee ID  | जीबन रुपाखेती | Jeevan Rupakheti | OFFICE 100 | Nayab Subba
+  MATCH WORDS 5 | ID 685 | Employee ID  | खिमराज त्रिपाठी | Khimraj Tripathi | OFFICE 116 | Second Mechanic
+  MATCH WORDS 5 | ID 1508 | Employee ID  | संजिव कुमार गुप्ता | Sanjib Kumar Gupta | OFFICE 76 | Engineer
+
+रुपेश यादव [Information Officer]
+  MATCH WORDS 5 | ID 1215 | Employee ID  | रुपेश यादव | Rupesh Yadav | OFFICE 115 | Engineer
+  MATCH WORDS 5 | ID 1479 | Employee ID 243681 | प्रकाश चन्द्र यादव | Prakash Chandra Yadav | OFFICE 295 | Engineer
+  MATCH WORDS 5 | ID 2402 | Employee ID  | रुपेश यादव | Rupesh Yadav | OFFICE 129 | Mechanical Instructor
+  MATCH WORDS 5 | ID 2402 | Employee ID  | रुपेश यादव | Rupesh Yadav | OFFICE 116 | Engineer
+  MATCH WORDS 4 | ID 89 | Employee ID  | राजेश कुमार यादव | Rajesh Kumar Yadav | OFFICE 183 | Senior Division Engineer
+
+ई श्री विरेन्द्र प्रकाश तेली [Information Officer]
+  MATCH WORDS 11 | ID 1568 | Employee ID  | बिरेन्द्र प्रकाश तेली | Birendra Prakash Teli | OFFICE 274 | Engineer
+  MATCH WORDS 10 | ID 484 | Employee ID  | नेत्र विलाश पौडेल | Netra Bilash Poudel | OFFICE 84 | Engineer
+  MATCH WORDS 9 | ID 1094 | Employee ID  | शिव नारायण प्रसाद साह | Shiv Narayan Prasad Sah | OFFICE 81 | Engineer
+  MATCH WORDS 9 | ID 2114 | Employee ID  | इ. श्री शिव नारायण प्रसाद साह | Er. Shiv Narayan Prasad Sah | OFFICE 78 | Engineer
+  MATCH WORDS 9 | ID 2162 | Employee ID  | तेज प्रकाश रिजाल | Tej Prakash Rijal | OFFICE 120 | Senior Operator
+
+लक्ष्मण ‌ऐर [Information Officer]
+  MATCH WORDS 4 | ID 731 | Employee ID  | लक्ष्मण सिंह ऐर | Laxman Singh Ayer | OFFICE 119 | Operator Officer
+  MATCH WORDS 3 | ID 13 | Employee ID  | लक्ष्मण  देव पाण्डेय | Laxman Dev Pandeya | OFFICE 104 | Nayab Subba
+  MATCH WORDS 3 | ID 402 | Employee ID  | श्री लक्ष्मण थापा | Mr. Laxman Thapa | OFFICE 89 | Office Assistant
+  MATCH WORDS 3 | ID 572 | Employee ID  | श्री लक्ष्मण लम्साल | Mr. Laxman Lamsal | OFFICE 92 | Lab Assistant
+  MATCH WORDS 3 | ID 970 | Employee ID  | लक्ष्मण राना मगर | Laxman Rana Magar | OFFICE 174 | Office Assistant
+
+दल बहादुर मिलासी [Grievance Hearing Officer]
+  MATCH WORDS 6 | ID 612 | Employee ID  | बहादुर सिंह माली | Bahadur Singh Mali | OFFICE 103 | Office Assistant
+  MATCH WORDS 5 | ID 39 | Employee ID  | खिम बहादुर के.सी. | Khim Bahadur KC | OFFICE 98 | Nayab Subba
+  MATCH WORDS 5 | ID 96 | Employee ID  | हुम बहादुर सारु मगर | Hum Bahadur Saru Magar | OFFICE 98 | Account Officer
+  MATCH WORDS 5 | ID 157 | Employee ID  | प्रेम बहादुर के.सी. | Prem Bahadur K.C. | OFFICE 278 | Nayab Subba
+  MATCH WORDS 5 | ID 354 | Employee ID  | इन्द्र बहादुर पुलामी | Indra Bahadur Pulami | OFFICE 85 | Light Vechicle Driver
+
+अन्जु परियार [Information Officer]
+  MATCH WORDS 5 | ID 1421 | Employee ID  | ई. अन्जु परियार | Er. Anju Pariyar | OFFICE 227 | Senior Division Engineer
+  MATCH WORDS 3 | ID 48 | Employee ID  | कुमार बिक्रम पराजुली | Kumar Bikram Parajuli | OFFICE 196 | Engineer
+  MATCH WORDS 3 | ID 89 | Employee ID  | राजेश कुमार यादव | Rajesh Kumar Yadav | OFFICE 183 | Senior Division Engineer
+  MATCH WORDS 3 | ID 89 | Employee ID  | राजेश कुमार यादव | Rajesh Kumar Yadav | OFFICE 185 | Senior Division Engineer
+  MATCH WORDS 3 | ID 144 | Employee ID  | राजेश कुमार यादव | Rajesh Kumar Yadav | OFFICE 75 | Sub Engineer
+
+रंजित साह [Information Officer]
+  MATCH WORDS 5 | ID 249 | Employee ID 243702 | रंजित साह | Ranjit Sah | OFFICE 81 | Engineer
+  MATCH WORDS 5 | ID 249 | Employee ID 243702 | रंजित साह | Ranjit Sah | OFFICE 81 | Engineer
+  MATCH WORDS 5 | ID 931 | Employee ID  | जितेन्द्र साह | Jitendra Sah | OFFICE 81 | Sub Engineer
+  MATCH WORDS 5 | ID 1561 | Employee ID  | तेज नारायण साह | Tej Narayan Sah | OFFICE 81 | Sub Engineer
+  MATCH WORDS 5 | ID 1768 | Employee ID  | रंजित कुमार साह | Ranjit Kumar Saha | OFFICE 85 | Sub Engineer
+
+छबिलाल पौडेल [Grievance Hearing Officer]
+  MATCH WORDS 6 | ID 2023 | Employee ID  | छबिलाल पौडेल | Chhabi Lal Paudel | OFFICE 295 | Senior Division Engineer
+  MATCH WORDS 5 | ID 26 | Employee ID  | राम चन्द्र पौडेल | Ram Chandra Poudel | OFFICE 129 | Superintending Engineer
+  MATCH WORDS 5 | ID 51 | Employee ID  | रुप नारायण पौडेल | Rup Narayan Poudel | OFFICE 196 | Sub Engineer
+  MATCH WORDS 5 | ID 83 | Employee ID  | परिक्षा पौडेल | Pariksha Poudel | OFFICE 280 | Engineer
+  MATCH WORDS 5 | ID 87 | Employee ID  | अमृत पौडेल | Amrit  Poudel | OFFICE 280 | Sub Engineer
+
+घनश्याम खड्का [Information Officer]
+  MATCH WORDS 5 | ID 1958 | Employee ID  | घनश्याम खड्का | Ghanshyam Khadka | OFFICE 173 | Engineer
+  MATCH WORDS 4 | ID 1311 | Employee ID  | माया के.सी. खड्का | Maya KC Khadka | OFFICE 98 | Accountant
+  MATCH WORDS 4 | ID 1461 | Employee ID  | श्याम बहादुर खड्का | Shyam Bahadur Khadka | OFFICE 72 | Superintending Engineer
+  MATCH WORDS 3 | ID 47 | Employee ID  | अमरेन्द्र कुमार यादव | Amrendra Kumar Yadav | OFFICE 196 | Engineer
+  MATCH WORDS 3 | ID 74 | Employee ID  | अरबिन्द कुमार यादव | Arbind Kumar Yadav | OFFICE 175 | Sub Engineer
+
+इ. लोमश उपाध्याय [Information Officer]
+  MATCH WORDS 6 | ID 198 | Employee ID  | लोमश उपाध्याय | Lomus Upadhyaya | OFFICE 268 | Engineer
+  MATCH WORDS 4 | ID 2306 | Employee ID  | उमा उपाध्याय | Uma Upadhaya | OFFICE 147 | Sub Engineer
+  MATCH WORDS 4 | ID 2375 | Employee ID  | महादेव उपाध्याय | Mahadev Upadhyaya | OFFICE 242 | Sub Engineer
+  MATCH WORDS 4 | ID 2436 | Employee ID 214971 | देदिप्य राज उपाध्याय | Dedeepya Raj Upadhya | OFFICE 75 | Account Officer
+  MATCH WORDS 3 | ID 56 | Employee ID 185339 | युवराज पोखरेल | Yubaraj Pokharel | OFFICE 245 | Senior Division Engineer
+
+आशिक रिजाल [Information Officer]
+  MATCH WORDS 5 | ID 2247 | Employee ID  | आशिक रिजाल | Ashik Rijal | OFFICE 232 | Engineer
+  MATCH WORDS 4 | ID 48 | Employee ID  | कुमार बिक्रम पराजुली | Kumar Bikram Parajuli | OFFICE 196 | Engineer
+  MATCH WORDS 4 | ID 433 | Employee ID  | गोकुल राज अर्याल | Gokul raj Aryal | OFFICE 96 | Account Officer
+  MATCH WORDS 4 | ID 439 | Employee ID  | कार्मा तेन्जिन लामा | Karma Tengin Lama | OFFICE 101 | Sub Engineer
+  MATCH WORDS 4 | ID 559 | Employee ID  | ई. सरोज कुमार कोइराला | Er. Saroj Kumar Koirala | OFFICE 83 | Engineer
+
+विष्णु प्रसाद लामिछाने [Information Officer]
+  MATCH WORDS 10 | ID 2421 | Employee ID  | विष्णु प्रसाद लामिछाने | Bishnu Prasad Lamichhane | OFFICE 97 | Engineer
+  MATCH WORDS 7 | ID 30 | Employee ID  | सि.डि.ई. नारायण प्रसाद लामिछाने | S.D.Er. Narayan Prasad Lamichhane | OFFICE 83 | Senior Division Engineer
+  MATCH WORDS 7 | ID 653 | Employee ID  | यादव प्रसाद लामिछाने | Yadav Prasad Lamichane | OFFICE 114 | Senior Mechanic
+  MATCH WORDS 7 | ID 1424 | Employee ID  | ई. विष्णु प्रसाद खनाल | Er. Bishnu Prasad Khanal | OFFICE 227 | Engineer
+  MATCH WORDS 7 | ID 2106 | Employee ID  | विष्णु प्रसाद शर्मा | Bishnu Prasad Sharma | OFFICE 138 | Account Officer
+
+देव बहादुर घर्ती [Grievance Hearing Officer]
+  MATCH WORDS 6 | ID 421 | Employee ID  | देब बहादुर घर्ती | Dev Bahadur Gharti | OFFICE 93 | Chief Account Officer
+  MATCH WORDS 6 | ID 735 | Employee ID  | मान बहादुर घर्ती | Man Bahadur Gharti | OFFICE 119 | Senior Welder
+  MATCH WORDS 6 | ID 1498 | Employee ID  | विष्णु बहादुर बस्नेत | Bishnu Bahadur Basnet | OFFICE 173 | Office Assistant
+  MATCH WORDS 6 | ID 2273 | Employee ID  | जित बहादुर विष्ट | Jit Bahadur Bista | OFFICE 279 | Light Vechicle Driver
+  MATCH WORDS 5 | ID 121 | Employee ID  | वीर बहादुर बि.क. | Bir Bahadur B.K. | OFFICE 98 | Sub Engineer
+
+इन्जिनियर श्री प्रज्ञा शर्मा [Information Officer]
+  MATCH WORDS 6 | ID 152 | Employee ID  | निरज कुमार राजवंशी | Niraj Kumar Rajbanshi | OFFICE 98 | Engineer
+  MATCH WORDS 6 | ID 201 | Employee ID  | श्री जुक्तिमान सिं पाख्रिन | Mr. Juktiman Singh Pakhrin | OFFICE 88 | Sub Engineer
+  MATCH WORDS 6 | ID 665 | Employee ID  | पुष्कर मान श्रेष्ठ | Pusker Man Shrestha | OFFICE 115 | Senior Mechanic
+  MATCH WORDS 6 | ID 781 | Employee ID  | अर्जुन मिश्र | Arjun Misra | OFFICE 123 | Engineer
+  MATCH WORDS 6 | ID 1269 | Employee ID  | जितेन्द्र कुमार श्रेष्ठ | Jitendra Kumar Shrestha | OFFICE 251 | Light Vechicle Driver
+
+Kristina Thapa [Information Officer]
+  MATCH WORDS 2 | ID 430 | Employee ID  | कृष्टिना थापा | Kristina Thapa | OFFICE 96 | Engineer
+
+Er.Sanjay Kumar Yadav [Information Officer]
+  MATCH WORDS 3 | ID 1532 | Employee ID  | ई.संजय कुमार यादव | Er.Sanjay Kumar Yadav | OFFICE 81 | Sub Engineer
+  MATCH WORDS 3 | ID 1532 | Employee ID  | ई.संजय कुमार यादव | Er.Sanjay Kumar Yadav | OFFICE 80 | Sub Engineer
+  MATCH WORDS 3 | ID 1882 | Employee ID  | संजय कुमार यादय | Sanjay Kumar Yadav | OFFICE 243 | Sub Engineer
+  MATCH WORDS 3 | ID 1995 | Employee ID 194750 | संजय कुमार यादव | Sanjay Kumar Yadav | OFFICE 81 | Sub Engineer
+  MATCH WORDS 3 | ID 1995 | Employee ID 194750 | संजय कुमार यादव | Sanjay Kumar Yadav | OFFICE 81 | Engineer
+
+श्री राजेन्द्र कार्की [Information Officer]
+  MATCH WORDS 8 | ID 483 | Employee ID  | मुकुन्द राज अधिकारी | Mukunda raj Adhikari | OFFICE 84 | Senior Division Engineer
+  MATCH WORDS 8 | ID 1269 | Employee ID  | जितेन्द्र कुमार श्रेष्ठ | Jitendra Kumar Shrestha | OFFICE 251 | Light Vechicle Driver
+  MATCH WORDS 8 | ID 1301 | Employee ID  | ज्ञानेन्द्र बहादुर कार्की | Gyanendra Bahadur Karki | OFFICE 262 | Light Vechicle Driver
+  MATCH WORDS 8 | ID 1361 | Employee ID  | राजेन्द्र कुमार कार्की | Rajendra Kumar Karki | OFFICE 75 | Account Officer
+  MATCH WORDS 8 | ID 1704 | Employee ID  | श्री मुकुन्द  राज अधिकारी | Mr. Mukunda Raj Adhikari | OFFICE 170 | Senior Division Engineer
+
+श्री सतिश सुवेदी [Grievance Hearing Officer]
+  MATCH WORDS 4 | ID 117 | Employee ID  | Sushant Subedi | सुशान्त सुवेदी | OFFICE 75 | Engineer
+  MATCH WORDS 4 | ID 127 | Employee ID  | हरिश्चन्द्र सेजुवाल | Harischandra Sejuwal | OFFICE 268 | Sub Engineer
+  MATCH WORDS 4 | ID 191 | Employee ID  | श्री उमेश राज सुवेदी | Mr. Umesh Raj Subedi | OFFICE 88 | Engineer
+  MATCH WORDS 4 | ID 365 | Employee ID  | श्री सतिश सुबेदी | Mr. Satish Subedi | OFFICE 91 | Senior Division Engineer
+  MATCH WORDS 4 | ID 574 | Employee ID  | श्री शिव प्रसाद सापकोटा | Mr. Shiva Prasad Sapkota | OFFICE 92 | Light Vechicle Driver
+
+Ramesh Panta [Information Officer]
+  NO WORD MATCH CANDIDATE
+
+इ. शिव नारायण प्रसाद साह [Information Officer]
+  MATCH WORDS 10 | ID 1094 | Employee ID  | शिव नारायण प्रसाद साह | Shiv Narayan Prasad Sah | OFFICE 81 | Engineer
+  MATCH WORDS 10 | ID 2114 | Employee ID  | इ. श्री शिव नारायण प्रसाद साह | Er. Shiv Narayan Prasad Sah | OFFICE 78 | Engineer
+  MATCH WORDS 8 | ID 135 | Employee ID  | वीरेन्द्र प्रसाद साह | Birendra Prasad Sah | OFFICE 81 | Lab Assistant
+  MATCH WORDS 8 | ID 2195 | Employee ID  | देवेन्द्र प्रसाद साह | Debendra Prasad Sah | OFFICE 154 | Sub Engineer
+  MATCH WORDS 7 | ID 3 | Employee ID  | श्री राजेन्द्र प्रसाद साह | Mr. Rajendra Prasad Sah | OFFICE 77 | Senior Division Engineer
+
+सि.डि.इ. ध्रुव कुमार झा [Grievance Hearing Officer]
+  MATCH WORDS 7 | ID 2109 | Employee ID  | इ. श्री ध्रुव कुमार झा | DE. Dhrub kumar Jha | OFFICE 78 | Chief Adminstrative Officer
+  MATCH WORDS 6 | ID 218 | Employee ID  | सुधिर कुमार झा | Sudhir Kumar Jha | OFFICE 271 | Engineer
+  MATCH WORDS 6 | ID 799 | Employee ID  | विनय कुमार झा | Binaya Kumar Jha | OFFICE 123 | Office Assistant
+  MATCH WORDS 6 | ID 1751 | Employee ID 245457 | राधेश्याम कुश्वाहा | Radheshyam Kushwaha | OFFICE 81 | Engineer
+  MATCH WORDS 5 | ID 54 | Employee ID  | सुरेन कुमार माझी | Suren Kumar Majhi | OFFICE 120 | Senior Mechanic
+
+महेश वि.क. [Information Officer]
+  MATCH WORDS 4 | ID 1415 | Employee ID  | महेश वि.क. | Mahesh B.k. | OFFICE 95 | Sub Engineer
+  MATCH WORDS 4 | ID 2384 | Employee ID  | महेश वि.क. | Mahesh B K | OFFICE 287 | Sub Engineer
+  MATCH WORDS 3 | ID 23 | Employee ID  | विकाश थापा मगर | Bikash Thapa Magar | OFFICE 120 | Engineer
+  MATCH WORDS 3 | ID 136 | Employee ID 212597 | वृज किशोर गिरी | Brij Kishor Giri | OFFICE 275 | Sub Engineer
+  MATCH WORDS 3 | ID 213 | Employee ID  | शुवाष कुमार साह | Subash Kumar Sah | OFFICE 116 | Second Mechanic
+
+ई. देवेन्द्र भट्टराई [Grievance Hearing Officer]
+  MATCH WORDS 8 | ID 1757 | Employee ID  | देवेन्द्र भट्टराई | Devendra Bhattarai | OFFICE 276 | Engineer
+  MATCH WORDS 7 | ID 1517 | Employee ID  | ई. विनोद भट्टराई | Er. Binod Bhattarai | OFFICE 134 | Senior Division Engineer
+  MATCH WORDS 6 | ID 757 | Employee ID  | सुरेन्द्र भट्टराइ | Surendra Bhattarai | OFFICE 121 | Accountant
+  MATCH WORDS 6 | ID 782 | Employee ID  | मुरारी प्रसाद भट्टराई | Murari Prasad Bhattarai | OFFICE 123 | Nayab Subba
+  MATCH WORDS 6 | ID 1927 | Employee ID  | गोबिन्द प्रसाद भट्टराई | Govinda Prasad Bhattarai | OFFICE 254 | Chief Account Officer
+
+dil bahadur rawal [Information Officer]
+  MATCH WORDS 3 | ID 61 | Employee ID  | श्री दिल बहादुर रावल | Mr. Dil Bahadur Rawal | OFFICE 88 | Computer Operator
+  MATCH WORDS 3 | ID 2319 | Employee ID  | दिल बाहदुर रावल | Dil Bahadur Rawal | OFFICE 248 | Senior Mechanic
+  MATCH WORDS 2 | ID 317 | Employee ID  | ललित वहादुर रावल | Mr Lalit Bahadur Rawal | OFFICE 128 | Second Operator
+  MATCH WORDS 2 | ID 319 | Employee ID  | दिल वहादुर वली | Mr Dil bahadur wali | OFFICE 128 | Second Operator
+  MATCH WORDS 2 | ID 754 | Employee ID  | दिल बहादुर मलासी | Dil Bahadur Malashi | OFFICE 119 | Nayab Subba
+
+ई.शिव खनाल [Information Officer]
+  MATCH WORDS 4 | ID 1591 | Employee ID  | शिव खनाल | Shiva Khanal | OFFICE 194 | Engineer
+  MATCH WORDS 4 | ID 1796 | Employee ID  | विकाश खनाल | Bikash Khanal | OFFICE 263 | Engineer
+  MATCH WORDS 3 | ID 127 | Employee ID  | हरिश्चन्द्र सेजुवाल | Harischandra Sejuwal | OFFICE 268 | Sub Engineer
+  MATCH WORDS 3 | ID 179 | Employee ID  | विशाल आचार्य | Bishal Acharya | OFFICE 280 | Sub Engineer
+  MATCH WORDS 3 | ID 484 | Employee ID  | नेत्र विलाश पौडेल | Netra Bilash Poudel | OFFICE 84 | Engineer
+
+ई. देवेन्द्र स्वाँर [Information Officer]
+  MATCH WORDS 8 | ID 100 | Employee ID  | नरेन्द्र सुवेदी | Narendra Subedi | OFFICE 250 | Superintending Engineer
+  MATCH WORDS 8 | ID 135 | Employee ID  | वीरेन्द्र प्रसाद साह | Birendra Prasad Sah | OFFICE 81 | Lab Assistant
+  MATCH WORDS 8 | ID 583 | Employee ID  | विनोद श्रीवास्तव | Binod Shrivastav | OFFICE 95 | Sub Engineer
+  MATCH WORDS 8 | ID 1024 | Employee ID  | नारायण सुवेदी | Narayan Subedi | OFFICE 173 | Office Assistant
+  MATCH WORDS 8 | ID 1094 | Employee ID  | शिव नारायण प्रसाद साह | Shiv Narayan Prasad Sah | OFFICE 81 | Engineer
+
+ई. नेत्र प्रसाद देवकोटा [Grievance Hearing Officer]
+  MATCH WORDS 9 | ID 58 | Employee ID  | नेत्र प्रसाद देवकोटा | Netra Prasad Devkota | OFFICE 185 | Engineer
+  MATCH WORDS 9 | ID 469 | Employee ID  | नेत्र प्रसाद देवकोटा | Netra Prasad Devkota | OFFICE 105 | Senior Division Engineer
+  MATCH WORDS 7 | ID 68 | Employee ID 190662 | नरेन्द्र प्रसाद भट्ट | Narendra Prasad Bhatta | OFFICE 94 | Senior Division Engineer
+  MATCH WORDS 7 | ID 634 | Employee ID  | प्रेम प्रसाद देवकोटा | Prem Prasad Devkota | OFFICE 113 | Junior Mechanic
+  MATCH WORDS 7 | ID 1304 | Employee ID  | विरेन्द्र प्रसाद महत्ताे | Birendra prasad mahato | OFFICE 81 | Engineer
+
+शा.अ. श्री बद्री प्रसाद खतिवडा [Information Officer]
+  MATCH WORDS 7 | ID 233 | Employee ID  | गिरीश नन्दन प्रसाद पोरस | Girish Nandan Prasad Poras | OFFICE 81 | Engineer
+  MATCH WORDS 7 | ID 233 | Employee ID  | गिरीश नन्दन प्रसाद पोरस | Girish Nandan Prasad Poras | OFFICE 275 | Engineer
+  MATCH WORDS 7 | ID 385 | Employee ID  | रामेश्वर प्रसाद साह | Rameshwor Prasad shah | OFFICE 81 | Engineer
+  MATCH WORDS 7 | ID 647 | Employee ID  | प्रेम शंकर प्रसाद चौधरी | Prem Shanker Prasad Chaudhary | OFFICE 114 | Senior Mechanic
+  MATCH WORDS 7 | ID 658 | Employee ID  | शेखर प्रसाद घिमिरे | Sekhar Prasad Ghimire | OFFICE 115 | Mechanical Store Keeper
+
+सि.डि.ई. श्री सिंह बहादुर बिष्ट [Grievance Hearing Officer]
+  MATCH WORDS 7 | ID 452 | Employee ID  | दिपेन्द्र बहादुर बिष्ट | Dipendra Bahadur Bista | OFFICE 99 | Senior Division Engineer
+  MATCH WORDS 7 | ID 521 | Employee ID  | बिरेन्द्र बहादुर बिष्ट | BIRENDRA BAHADUR BIST | OFFICE 86 | Sub Engineer
+  MATCH WORDS 7 | ID 927 | Employee ID  | बिरेन्द्र बहादुर बिस्ट | Birendra Bahadur Bist | OFFICE 81 | Sub Engineer
+  MATCH WORDS 7 | ID 1868 | Employee ID  | टोप बहादुर बिष्ट | Top Bahadur Bist | OFFICE 181 | Lab Technician
+  MATCH WORDS 7 | ID 1891 | Employee ID  | नयन बहादुर बिष्ट | Nayan Bahadur Bista | OFFICE 248 | Engineer
+
+Amrit Prasad Yadav [Information Officer]
+  MATCH WORDS 3 | ID 209 | Employee ID  | अमृत प्रसाद यादव | Amrit Prasad Yadav | OFFICE 75 | Engineer
+  MATCH WORDS 2 | ID 291 | Employee ID  | सोभित प्रसाद यादव | Shovit Prasad Yadav | OFFICE 122 | सि.मे.
+  MATCH WORDS 2 | ID 297 | Employee ID  | श्री जगदिश प्रसाद यादव | Mr Jagdish Prasad Yadav | OFFICE 122 | सि.ब्लाकस्मीथ
+  MATCH WORDS 2 | ID 302 | Employee ID  | श्री मुरली प्रसाद यादव | Mr Murali prasad Yadav | OFFICE 122 | Second Operator
+  MATCH WORDS 2 | ID 585 | Employee ID  | नगेन्द्र प्रसाद यादव | Nagendra  Prasad Yadav | OFFICE 95 | Lab Assistant
+
+राम टहल यादव [Information Officer]
+  MATCH WORDS 5 | ID 1954 | Employee ID  | राम टहल यादव | Ram Tahal Yadav | OFFICE 238 | Engineer
+  MATCH WORDS 4 | ID 47 | Employee ID  | अमरेन्द्र कुमार यादव | Amrendra Kumar Yadav | OFFICE 196 | Engineer
+  MATCH WORDS 4 | ID 74 | Employee ID  | अरबिन्द कुमार यादव | Arbind Kumar Yadav | OFFICE 175 | Sub Engineer
+  MATCH WORDS 4 | ID 89 | Employee ID  | राजेश कुमार यादव | Rajesh Kumar Yadav | OFFICE 183 | Senior Division Engineer
+  MATCH WORDS 4 | ID 89 | Employee ID  | राजेश कुमार यादव | Rajesh Kumar Yadav | OFFICE 185 | Senior Division Engineer
+
+रमेश कुमार पाण्डेय [Grievance Hearing Officer]
+  MATCH WORDS 7 | ID 1643 | Employee ID  | शारद कुमार पाण्डे | Saarad Kumar Pandey | OFFICE 164 | Engineer
+  MATCH WORDS 6 | ID 203 | Employee ID  | कुमुद पाण्डेय | Kumud Pandey | OFFICE 174 | Sub Engineer
+  MATCH WORDS 6 | ID 600 | Employee ID  | विकाश पाण्डेय | Bikash Pandeya | OFFICE 98 | Computer Operator
+  MATCH WORDS 6 | ID 812 | Employee ID  | प्रमाेद कुमार यादब | Pramod Kumar Yadav | OFFICE 125 | Senior Mechanic
+  MATCH WORDS 6 | ID 2111 | Employee ID  | इ. श्री दिलिप कुमार यादब | Er. Dilip Kumar Yadav | OFFICE 78 | Engineer
+
+दिपक देवकोटा [Information Officer]
+  MATCH WORDS 4 | ID 58 | Employee ID  | नेत्र प्रसाद देवकोटा | Netra Prasad Devkota | OFFICE 185 | Engineer
+  MATCH WORDS 4 | ID 162 | Employee ID  | दिपक देबकोटा | Dipak Devkota | OFFICE 181 | Engineer
+  MATCH WORDS 4 | ID 217 | Employee ID  | वेदिराम सापकोटा | Bediram Sapkota | OFFICE 98 | Light Vechicle Driver
+  MATCH WORDS 4 | ID 324 | Employee ID  | रामहरी देवकोटा | Mr Ramhari Devkota | OFFICE 126 | Senior Painter
+  MATCH WORDS 4 | ID 469 | Employee ID  | नेत्र प्रसाद देवकोटा | Netra Prasad Devkota | OFFICE 105 | Senior Division Engineer
+
+भरत श्रेष्ठ [Information Officer]
+  MATCH WORDS 5 | ID 1478 | Employee ID  | ई. भरत श्रेष्ठ | Er. Bharat Shrestha | OFFICE 175 | Engineer
+  MATCH WORDS 4 | ID 11 | Employee ID  | श्री राज कुमार श्रेष्‍ठ | Mr. Raj Kumar Shrestha | OFFICE 89 | Account Officer
+  MATCH WORDS 4 | ID 27 | Employee ID  | राम कृष्ण श्रेष्ठ | Ram Krishna Shrestha | OFFICE 129 | Engineer
+  MATCH WORDS 4 | ID 53 | Employee ID  | देवी श्रेष्ठ | Devi Shreshtha | OFFICE 120 | Second Operator
+  MATCH WORDS 4 | ID 80 | Employee ID  | दीपक कुमार श्रेष्ठ | Deepak Kumar Shrestha | OFFICE 173 | Account Officer
+
+पल्लब श्रेष्ठ [Grievance Hearing Officer]
+  MATCH WORDS 6 | ID 1123 | Employee ID  | ई. पल्लब श्रेष्ठ | Er. Pallab Shrestha | OFFICE 175 | Engineer
+  MATCH WORDS 4 | ID 11 | Employee ID  | श्री राज कुमार श्रेष्‍ठ | Mr. Raj Kumar Shrestha | OFFICE 89 | Account Officer
+  MATCH WORDS 4 | ID 27 | Employee ID  | राम कृष्ण श्रेष्ठ | Ram Krishna Shrestha | OFFICE 129 | Engineer
+  MATCH WORDS 4 | ID 53 | Employee ID  | देवी श्रेष्ठ | Devi Shreshtha | OFFICE 120 | Second Operator
+  MATCH WORDS 4 | ID 80 | Employee ID  | दीपक कुमार श्रेष्ठ | Deepak Kumar Shrestha | OFFICE 173 | Account Officer
+
+TULA RAM SHARMA [Information Officer]
+  NO WORD MATCH CANDIDATE
+
+मोहन विक्रम भुजेल [Grievance Hearing Officer]
+  MATCH WORDS 8 | ID 206 | Employee ID  | मोहन विक्रम भुजेल | Mohan Bikram Bhujel | OFFICE 105 | Engineer
+  MATCH WORDS 5 | ID 48 | Employee ID  | कुमार बिक्रम पराजुली | Kumar Bikram Parajuli | OFFICE 196 | Engineer
+  MATCH WORDS 5 | ID 576 | Employee ID  | भोज राज कुमाल | Bhoj Raj Kumal | OFFICE 94 | Office Assistant
+  MATCH WORDS 5 | ID 876 | Employee ID  | मुकेन्द्र विक्रम मल्ल | Mukendra Bikram malla | OFFICE 140 | Sub Engineer
+  MATCH WORDS 4 | ID 439 | Employee ID  | कार्मा तेन्जिन लामा | Karma Tengin Lama | OFFICE 101 | Sub Engineer
+
+Ganesh Bahadur Budha [Information Officer]
+  MATCH WORDS 3 | ID 2370 | Employee ID  | गणेश बहादुर बुढा | Ganesh Bahadur Budha | OFFICE 242 | Engineer
+  MATCH WORDS 2 | ID 214 | Employee ID  | गगन बहादुर बुढा | Gagan Bahadur Budha | OFFICE 101 | Sub Engineer
+  MATCH WORDS 2 | ID 215 | Employee ID  | काली बहादुर बुढा | Kali Bahadur Budha | OFFICE 101 | Sub Engineer
+  MATCH WORDS 2 | ID 318 | Employee ID  | गणेश वहादुर रामजाली | Mr Ganesh Bahadur Ramjali | OFFICE 128 | Second Operator
+  MATCH WORDS 2 | ID 526 | Employee ID  | कृष्ण बहादुर बुढा | KRISHNA BAHADUR BUDHA | OFFICE 86 | Accountant
+
+Birendra Prasad Mahato [Information Officer]
+  MATCH WORDS 3 | ID 1304 | Employee ID  | विरेन्द्र प्रसाद महत्ताे | Birendra prasad mahato | OFFICE 81 | Engineer
+  MATCH WORDS 3 | ID 1304 | Employee ID  | विरेन्द्र प्रसाद महत्ताे | Birendra prasad mahato | OFFICE 229 | Engineer
+  MATCH WORDS 2 | ID 135 | Employee ID  | वीरेन्द्र प्रसाद साह | Birendra Prasad Sah | OFFICE 81 | Lab Assistant
+
+Bibek Pandey [Grievance Hearing Officer]
+  MATCH WORDS 2 | ID 1212 | Employee ID  | विवेक पाण्डे | Bibek pandey | OFFICE 229 | Senior Division Engineer
+
+अनुपम कुमार [Information Officer]
+  MATCH WORDS 5 | ID 1680 | Employee ID  | अनुपम कुमार | Anupam Kumar | OFFICE 265 | Engineer
+  MATCH WORDS 4 | ID 1172 | Employee ID  | अनोज कुमार राजवाहक | Anoj Kumar Rajbahak | OFFICE 114 | Second Operator
+  MATCH WORDS 4 | ID 1930 | Employee ID  | अन्जनी कुमार जोशी | Anjanee Kumar Joshi | OFFICE 254 | Section Officer
+  MATCH WORDS 3 | ID 9 | Employee ID  | श्री मनोज कुमार साह | Mr.Manoj Kumar Sah | OFFICE 80 | Account Officer
+  MATCH WORDS 3 | ID 11 | Employee ID  | श्री राज कुमार श्रेष्‍ठ | Mr. Raj Kumar Shrestha | OFFICE 89 | Account Officer
+
+माधव प्रसाद अधिकारी [Grievance Hearing Officer]
+  MATCH WORDS 7 | ID 338 | Employee ID  | श्री उद्धव प्रसाद अधिकारी | Mr. Udhav Prasad Adhikari | OFFICE 74 | Lab Assistant
+  MATCH WORDS 7 | ID 621 | Employee ID  | मुकुन्द प्रसाद अधिकारी | Mukunda Prasad Adhikari | OFFICE 113 | Senior Mechanic
+  MATCH WORDS 7 | ID 1079 | Employee ID  | श्री माधव प्रसाद तुम्रोक | Mr. Madhab Prasad Tumrok | OFFICE 170 | Computer Operator
+  MATCH WORDS 6 | ID 1365 | Employee ID  | ई.गुरु प्रसाद अधिकारी | Er.Guru Prasad Adhikari | OFFICE 98 | Senior Division Engineer
+  MATCH WORDS 6 | ID 1400 | Employee ID  | धर्मेन्द्र प्रसाद कुसवाह | Dharmendra Prasad Kushwaha | OFFICE 116 | Senior Mechanic
+
+सौम्या आनन्द [Information Officer]
+  MATCH WORDS 5 | ID 151 | Employee ID  | सौम्या आनन्द | Soumya Anand | OFFICE 288 | Engineer
+  MATCH WORDS 4 | ID 141 | Employee ID  | आनन्द कुमार साह | Anand Kumar Sah | OFFICE 75 | Sub Engineer
+  MATCH WORDS 4 | ID 935 | Employee ID  | सुरेन्द्र कुमार यादव | Surendra Kumar Yadav | OFFICE 81 | Office Assistant
+  MATCH WORDS 4 | ID 1173 | Employee ID  | सुर्य बहादुर मोक्तान | Surya Bahadur Moktan | OFFICE 114 | Second Operator
+  MATCH WORDS 4 | ID 1505 | Employee ID  | सुरेन्द्र प्रसाद मौर्या | Surendra Prasad Maurya | OFFICE 94 | Sub Engineer
+
+निशा बेल्वासे [Grievance Hearing Officer]
+  MATCH WORDS 4 | ID 117 | Employee ID  | Sushant Subedi | सुशान्त सुवेदी | OFFICE 75 | Engineer
+  MATCH WORDS 4 | ID 127 | Employee ID  | हरिश्चन्द्र सेजुवाल | Harischandra Sejuwal | OFFICE 268 | Sub Engineer
+  MATCH WORDS 4 | ID 150 | Employee ID  | बिशाल बि.सी. | Bishal B.C. | OFFICE 174 | Computer Operator
+  MATCH WORDS 4 | ID 431 | Employee ID  | सुबाश कान्त बानिया | Subash Kant Baniya | OFFICE 96 | Engineer
+  MATCH WORDS 4 | ID 484 | Employee ID  | नेत्र विलाश पौडेल | Netra Bilash Poudel | OFFICE 84 | Engineer
+
+रामकृष्ण श्रेष्ठ [Information Officer]
+  MATCH WORDS 8 | ID 1491 | Employee ID  | रामकृष्ण श्रेष्ठ | Ramkrishna Shrestha | OFFICE 116 | Engineer
+  MATCH WORDS 7 | ID 27 | Employee ID  | राम कृष्ण श्रेष्ठ | Ram Krishna Shrestha | OFFICE 129 | Engineer
+  MATCH WORDS 7 | ID 296 | Employee ID  | श्री विष्णु कुमार श्रेष्ठ | Mr Bishnu Kumar Shrestha | OFFICE 122 | सि.बे.
+  MATCH WORDS 7 | ID 805 | Employee ID  | श्रीकृष्ण श्रेष्ठ | Shreekrishna Shrestha | OFFICE 124 | Senior Recordkeeper
+  MATCH WORDS 7 | ID 1557 | Employee ID  | श्री कृष्ण श्रेष्ठ | Shree Krishna Shrestha | OFFICE 246 | Senior Store Mechanic
+
+सरोज सुवेदी [Grievance Hearing Officer]
+  MATCH WORDS 5 | ID 62 | Employee ID  | सरोज सुवेदी | Saroj Subedi | OFFICE 129 | Senior Division Engineer
+  MATCH WORDS 4 | ID 94 | Employee ID  | युवराज सुवेदी | Yubraj Subedi | OFFICE 97 | Sub Engineer
+  MATCH WORDS 4 | ID 127 | Employee ID  | हरिश्चन्द्र सेजुवाल | Harischandra Sejuwal | OFFICE 268 | Sub Engineer
+  MATCH WORDS 4 | ID 139 | Employee ID  | सरोज सुबेदी | Saroj Subedi | OFFICE 75 | Sub Engineer
+  MATCH WORDS 4 | ID 191 | Employee ID  | श्री उमेश राज सुवेदी | Mr. Umesh Raj Subedi | OFFICE 88 | Engineer
+
+विष्णु प्रसाद पाण्डे [Information Officer]
+  MATCH WORDS 8 | ID 13 | Employee ID  | लक्ष्मण  देव पाण्डेय | Laxman Dev Pandeya | OFFICE 104 | Nayab Subba
+  MATCH WORDS 8 | ID 194 | Employee ID  | इ.कृष्ण प्रसाद पाण्डे | Er.Krishna Prasad Pandye | OFFICE 98 | Engineer
+  MATCH WORDS 8 | ID 457 | Employee ID  | विष्णु प्रसाद पन्थी | Bishnu Prasad Panti | OFFICE 99 | Engineer
+  MATCH WORDS 8 | ID 825 | Employee ID  | विष्णु प्रसाद थारु | Bishnu Prasad Tharu | OFFICE 118 | Heavy Vechicle Driver
+  MATCH WORDS 8 | ID 1424 | Employee ID  | ई. विष्णु प्रसाद खनाल | Er. Bishnu Prasad Khanal | OFFICE 227 | Engineer
+
+कृष्ण बहादुर कुँवर [Grievance Hearing Officer]
+  MATCH WORDS 8 | ID 1189 | Employee ID  | कृष्ण बहादुर कुँवर | Krishna Bahadur Kunwar | OFFICE 177 | Senior Division Engineer
+  MATCH WORDS 7 | ID 355 | Employee ID  | कृष्ण बहादुर सार्की | Krishna Bahadur Sarki | OFFICE 85 | Light Vechicle Driver
+  MATCH WORDS 7 | ID 443 | Employee ID  | कृष्ण बहादुर के.सी. | Krishna Bahadur k.c. | OFFICE 102 | Office Assistant
+  MATCH WORDS 7 | ID 526 | Employee ID  | कृष्ण बहादुर बुढा | KRISHNA BAHADUR BUDHA | OFFICE 86 | Accountant
+  MATCH WORDS 7 | ID 706 | Employee ID  | कृष्ण बहादुर रोक्का क्षेत्री | Krishna Bahadur Rokka Chetri | OFFICE 117 | Heavy Vechicle Driver
+
+रणधीर कुमार सिंह [Information Officer]
+  MATCH WORDS 7 | ID 2337 | Employee ID  | ई. रणधीर कुमार सिंह | Randhir Kumar Singh | OFFICE 264 | Engineer
+  MATCH WORDS 6 | ID 9 | Employee ID  | श्री मनोज कुमार साह | Mr.Manoj Kumar Sah | OFFICE 80 | Account Officer
+  MATCH WORDS 6 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 98 | Engineer
+  MATCH WORDS 6 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 81 | Engineer
+  MATCH WORDS 6 | ID 137 | Employee ID  | संजय कुमार साह | Sanjaya kumar sah | OFFICE 175 | Sub Engineer
+
+ई. प्रभात तिवारी [Information Officer]
+  MATCH WORDS 6 | ID 1449 | Employee ID  | प्रभात तिवारी | PRABHAT TIWARI | OFFICE 182 | Engineer
+  MATCH WORDS 5 | ID 484 | Employee ID  | नेत्र विलाश पौडेल | Netra Bilash Poudel | OFFICE 84 | Engineer
+  MATCH WORDS 5 | ID 1068 | Employee ID  | ई. प्रभात कुमार झा | Er. Prabhat Kumar Jha | OFFICE 234 | Deputy Director General
+  MATCH WORDS 5 | ID 1288 | Employee ID  | प्रभात किरण राई | Prabhat Kiran Rai | OFFICE 262 | Engineer
+  MATCH WORDS 5 | ID 1304 | Employee ID  | विरेन्द्र प्रसाद महत्ताे | Birendra prasad mahato | OFFICE 81 | Engineer
+
+योजना प्रमुख श्री गागल बहादुर भण्डारी [Grievance Hearing Officer]
+  MATCH WORDS 9 | ID 81 | Employee ID  | गागल बहादुर भण्डारी | Gagal Bahadur Bhandari | OFFICE 280 | Senior Division Engineer
+  MATCH WORDS 8 | ID 1224 | Employee ID  | टोप बहादुर भण्डारी | Top Bahadur Bhandari | OFFICE 114 | Office Assistant
+  MATCH WORDS 8 | ID 1273 | Employee ID  | गोबिन्द बहादुर पाण्डे | Govinda Bahadur Pandey | OFFICE 251 | Office Assistant
+  MATCH WORDS 8 | ID 1470 | Employee ID  | खुम बहादुर भण्डारी | Khum Bahadur Bhandari | OFFICE 102 | Senior Division Engineer
+  MATCH WORDS 8 | ID 2091 | Employee ID  | भुप बहादुर भण्डारी | Bhup Bahadur Bhandari | OFFICE 291 | Accountant
+
+सरोज ढकाल [Information Officer]
+  MATCH WORDS 4 | ID 1612 | Employee ID  | सरोज ढकाल | Saroj Dhakal | OFFICE 250 | Engineer
+  MATCH WORDS 3 | ID 559 | Employee ID  | ई. सरोज कुमार कोइराला | Er. Saroj Kumar Koirala | OFFICE 83 | Engineer
+  MATCH WORDS 3 | ID 584 | Employee ID  | सरोज पोख्रेल | Saroj Pokhrel | OFFICE 95 | Computer Operator
+  MATCH WORDS 3 | ID 808 | Employee ID  | देव राज ढकाल | Dev Raj Dhakal | OFFICE 124 | Senior Mechanic
+  MATCH WORDS 3 | ID 1090 | Employee ID  | श्री सरिता जिरेल | Miss Sarita Jirel | OFFICE 244 | Office Assistant
+
+इ. नितिश झा [Information Officer]
+  MATCH WORDS 3 | ID 117 | Employee ID  | Sushant Subedi | सुशान्त सुवेदी | OFFICE 75 | Engineer
+  MATCH WORDS 3 | ID 173 | Employee ID  | शान्ति पुन | Shanti Pun | OFFICE 247 | Accountant
+  MATCH WORDS 3 | ID 185 | Employee ID  | श्री सुर्यकान्त झा | Mr. Suryakant Jha | OFFICE 176 | Chief Account Officer
+  MATCH WORDS 3 | ID 399 | Employee ID  | श्री त्रिरत्‍न शाही | Mr. Triratna Shahi | OFFICE 89 | Light Vechicle Driver
+  MATCH WORDS 3 | ID 431 | Employee ID  | सुबाश कान्त बानिया | Subash Kant Baniya | OFFICE 96 | Engineer
+
+इ.राजेन्द्र महर्जन [Grievance Hearing Officer]
+  MATCH WORDS 7 | ID 670 | Employee ID  | जितेन्द्र महर्जन | Jitendra Maharjan | OFFICE 115 | Senior Operator
+  MATCH WORDS 6 | ID 1056 | Employee ID  | नगेन्द्र महर्जन | Nagendra Maharjan | OFFICE 129 | Computer Operator
+  MATCH WORDS 5 | ID 3 | Employee ID  | श्री राजेन्द्र प्रसाद साह | Mr. Rajendra Prasad Sah | OFFICE 77 | Senior Division Engineer
+  MATCH WORDS 5 | ID 21 | Employee ID  | राजेन्द्र प्रसाद बराल | Rajendra Prasad Baral | OFFICE 116 | Nayab Subba
+  MATCH WORDS 5 | ID 64 | Employee ID  | गजेन्द्र राज जोशी | Gajendra Raj Joshi | OFFICE 196 | Sub Engineer
+
+उज्जवल शर्मा [Information Officer]
+  MATCH WORDS 3 | ID 244 | Employee ID  | उज्ज्वल शर्मा | Ujjwal Sharma | OFFICE 269 | Engineer
+  MATCH WORDS 3 | ID 1345 | Employee ID  | Ujjwal Kumar Jha | उज्जवल कुमार झा | OFFICE 98 | Engineer
+  MATCH WORDS 3 | ID 1714 | Employee ID  | ई.उज्जवल कुमार झा | Er.Ujwal Kumar Jha | OFFICE 80 | Engineer
+  MATCH WORDS 2 | ID 35 | Employee ID  | बिजय शर्मा | Bijaya sharma | OFFICE 175 | Sub Engineer
+  MATCH WORDS 2 | ID 78 | Employee ID  | गणेश प्रसाद शर्मा | Ganesh prasad Sharma | OFFICE 268 | Kharidar
+
+नारायण दत्त भण्डारी [Grievance Hearing Officer]
+  MATCH WORDS 8 | ID 1060 | Employee ID  | नारायण दत्त भण्डारी | Narayan datta Bhandari | OFFICE 92 | Senior Division Engineer
+  MATCH WORDS 6 | ID 243 | Employee ID  | नारायणदत्त भण्डारी | Narayan Datta Bhandari | OFFICE 269 | Senior Division Engineer
+  MATCH WORDS 6 | ID 337 | Employee ID  | श्री नेत्र कुमार भण्डारी | Mr. Netra Kumar Bhandari | OFFICE 74 | Computer Operator
+  MATCH WORDS 6 | ID 1204 | Employee ID  | निता भण्डारी | Nita Bhandari | OFFICE 119 | Office Assistant
+  MATCH WORDS 5 | ID 15 | Employee ID  | ई. सन्तोष भण्डारी | Er. Santosh Bhandari | OFFICE 83 | Engineer
+
+चेतराज पन्त [Information Officer]
+  MATCH WORDS 4 | ID 823 | Employee ID  | चेत राज पन्त | Chet Raj Panta | OFFICE 130 | Senior Welder
+  MATCH WORDS 3 | ID 1261 | Employee ID  | सरोज पन्त | Saroj Pantha | OFFICE 117 | Office Assistant
+  MATCH WORDS 3 | ID 1863 | Employee ID  | तेजेन्द्र चौधरी | Tejendra Chaudhary | OFFICE 104 | Sub Engineer
+  MATCH WORDS 3 | ID 2100 | Employee ID  | मंजिता भट्ट चापागाईं | Manjita Bhatta Chapagai | OFFICE 139 | Kharidar
+  MATCH WORDS 2 | ID 4 | Employee ID  | ई. तुलाकान्त चौधरी | Er. Tulakant Chaudhary | OFFICE 235 | Engineer
+
+ईश्वर जोशी [Grievance Hearing Officer]
+  MATCH WORDS 4 | ID 95 | Employee ID  | ईश्वर बहादुर रिजाल | Ishwor Bahadur Rijal | OFFICE 194 | Senior Division Engineer
+  MATCH WORDS 4 | ID 106 | Employee ID  | ईश्वर जोशी | Ishwar Joshi | OFFICE 130 | Engineer
+  MATCH WORDS 4 | ID 1599 | Employee ID  | बिश्वराज पाेखरेल | Bishwaoraj Pokharel | OFFICE 81 | Account Officer
+  MATCH WORDS 4 | ID 2341 | Employee ID  | शिवराज गिरि | Shivraj Giri | OFFICE 97 | Chief Account Officer
+  MATCH WORDS 3 | ID 11 | Employee ID  | श्री राज कुमार श्रेष्‍ठ | Mr. Raj Kumar Shrestha | OFFICE 89 | Account Officer
+
+टोपेन्द्र खड्का [Information Officer]
+  MATCH WORDS 7 | ID 1585 | Employee ID  | टोपेन्द्र खड्का | Topendra Khadka | OFFICE 291 | Engineer
+  MATCH WORDS 5 | ID 58 | Employee ID  | नेत्र प्रसाद देवकोटा | Netra Prasad Devkota | OFFICE 185 | Engineer
+  MATCH WORDS 5 | ID 68 | Employee ID 190662 | नरेन्द्र प्रसाद भट्ट | Narendra Prasad Bhatta | OFFICE 94 | Senior Division Engineer
+  MATCH WORDS 5 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 98 | Engineer
+  MATCH WORDS 5 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 81 | Engineer
+
+प्रदीप कुमार श्रेष्ठ [Information Officer]
+  MATCH WORDS 10 | ID 1160 | Employee ID  | प्रदीप कुमार श्रेष्ठ | Pradeep Kumar Shrestha | OFFICE 115 | Engineer
+  MATCH WORDS 8 | ID 665 | Employee ID  | पुष्कर मान श्रेष्ठ | Pusker Man Shrestha | OFFICE 115 | Senior Mechanic
+  MATCH WORDS 8 | ID 1005 | Employee ID  | प्रदिप श्रेष्ठ | Pradeep Shrestha | OFFICE 83 | Sub Engineer
+  MATCH WORDS 8 | ID 1509 | Employee ID  | प्रदिप कुमार शाह | Pradip Kumar Shah | OFFICE 76 | Lab Officer
+  MATCH WORDS 8 | ID 1643 | Employee ID  | शारद कुमार पाण्डे | Saarad Kumar Pandey | OFFICE 164 | Engineer
+
+सुरेश कुमार चौधरी [Information Officer]
+  MATCH WORDS 8 | ID 1238 | Employee ID  | सुरेश कुमार चौधरी | Suresh Kumar Chaudhary | OFFICE 145 | Engineer
+  MATCH WORDS 7 | ID 90 | Employee ID  | शितल कुमार चाैधरी | sital Kumar Chaudhary | OFFICE 247 | Senior Mechanic
+  MATCH WORDS 7 | ID 183 | Employee ID  | ई.श्याम कुमार चौधरी | Er. Shyam Kumar Chaudhary | OFFICE 176 | Engineer
+  MATCH WORDS 7 | ID 1000 | Employee ID  | सुरेन्द्र कुमार चौधरी | Surendra Kumar Chaudhary | OFFICE 183 | Sub Engineer
+  MATCH WORDS 7 | ID 1219 | Employee ID  | मुकेश कुमार चौधरी | Mukesh Kumar Chaudhary | OFFICE 114 | Second Mechanic
+
+इ. पवित्रमणी आचार्य [Information Officer]
+  MATCH WORDS 6 | ID 1245 | Employee ID  | पवित्रमणी आचार्य | Pabitramani Acharya | OFFICE 94 | Engineer
+  MATCH WORDS 4 | ID 366 | Employee ID  | श्री तारा देवी आचार्य | Miss Tara Devi Aacharya | OFFICE 91 | Sub Engineer
+  MATCH WORDS 4 | ID 432 | Employee ID  | सन्तोष आचार्य | Santosh Acharya | OFFICE 96 | Engineer
+  MATCH WORDS 4 | ID 1708 | Employee ID  | श्री नितेश आचार्य | Mr. Nitesh Acharya | OFFICE 170 | Engineer
+  MATCH WORDS 4 | ID 1979 | Employee ID  | श्री शिशिर रमण आचार्य | Mr. Shishir raman Acharya | OFFICE 88 | Sub Engineer
+
+इ. हिमांशु कुँवर [Grievance Hearing Officer]
+  MATCH WORDS 5 | ID 1246 | Employee ID  | हिमांशु कुँवर | Himansu Kunwar | OFFICE 94 | Engineer
+  MATCH WORDS 4 | ID 38 | Employee ID  | कौशल कुमार शाह | Kausal Kumar Sah | OFFICE 173 | Sub Engineer
+  MATCH WORDS 4 | ID 213 | Employee ID  | शुवाष कुमार साह | Subash Kumar Sah | OFFICE 116 | Second Mechanic
+  MATCH WORDS 4 | ID 290 | Employee ID  | श्री रामेश्वर शाह | Mr Rameshor Shah | OFFICE 122 | Engineer
+  MATCH WORDS 4 | ID 374 | Employee ID  | श्री प्रकाश कुमार शाह | Mr. Prakash Kumar Shaha | OFFICE 91 | Sub Engineer
+
+ई.प्रभात किरण राई [Information Officer]
+  MATCH WORDS 7 | ID 1288 | Employee ID  | प्रभात किरण राई | Prabhat Kiran Rai | OFFICE 262 | Engineer
+  MATCH WORDS 7 | ID 1343 | Employee ID  | प्रभात किरण राई | Prabhat Kiran Rai | OFFICE 76 | Engineer
+  MATCH WORDS 5 | ID 1068 | Employee ID  | ई. प्रभात कुमार झा | Er. Prabhat Kumar Jha | OFFICE 234 | Deputy Director General
+  MATCH WORDS 4 | ID 125 | Employee ID  | सुनिल कुमार गुप्ता | Sunil Kumar Gupta | OFFICE 268 | Engineer
+  MATCH WORDS 4 | ID 145 | Employee ID  | सुनिल कुमार गुप्ता | Sunil Kumar Gupta | OFFICE 75 | Engineer
+
+इ श्री सुरेश खत्री [Information Officer]
+  MATCH WORDS 7 | ID 2392 | Employee ID  | सुरेश खत्री | Suresh Khatri | OFFICE 101 | Engineer
+  MATCH WORDS 6 | ID 103 | Employee ID  | थानेश्वर खत्री | Thaneshwor Khatri | OFFICE 164 | Superintending Engineer
+  MATCH WORDS 6 | ID 105 | Employee ID  | शोभ बहादुर के.सी. | Shova Bahadur KC | OFFICE 164 | Account Officer
+  MATCH WORDS 6 | ID 127 | Employee ID  | हरिश्चन्द्र सेजुवाल | Harischandra Sejuwal | OFFICE 268 | Sub Engineer
+  MATCH WORDS 6 | ID 191 | Employee ID  | श्री उमेश राज सुवेदी | Mr. Umesh Raj Subedi | OFFICE 88 | Engineer
+
+बिबेक चौधरी [Information Officer]
+  MATCH WORDS 5 | ID 606 | Employee ID  | बाल कुमारी चौधरी | Bal Kumari Chaudhari | OFFICE 98 | Office Assistant
+  MATCH WORDS 4 | ID 490 | Employee ID  | हेम बिक्रम चौहान | Hem Bikram Chauhan | OFFICE 84 | Accountant
+  MATCH WORDS 4 | ID 1167 | Employee ID  | लालबाबु चौधरी | Lalbabu Chaudhary | OFFICE 114 | Senior Mechanic
+  MATCH WORDS 3 | ID 4 | Employee ID  | ई. तुलाकान्त चौधरी | Er. Tulakant Chaudhary | OFFICE 235 | Engineer
+  MATCH WORDS 3 | ID 6 | Employee ID  | बिक्रम बानियाँ | Bikram Baniya | OFFICE 85 | Accountant
+
+shila shrestha [Information Officer]
+  NO WORD MATCH CANDIDATE
+
+प्रमोद कुमार यादव [Information Officer]
+  MATCH WORDS 7 | ID 812 | Employee ID  | प्रमाेद कुमार यादब | Pramod Kumar Yadav | OFFICE 125 | Senior Mechanic
+  MATCH WORDS 7 | ID 998 | Employee ID  | दिलिप कुमार यादव | Dilip Kumar Yadav | OFFICE 183 | Sub Engineer
+  MATCH WORDS 7 | ID 2116 | Employee ID  | श्री प्रमोद कुमार यादब | Pramod Kumar Yadav | OFFICE 78 | Nayab Subba
+  MATCH WORDS 6 | ID 47 | Employee ID  | अमरेन्द्र कुमार यादव | Amrendra Kumar Yadav | OFFICE 196 | Engineer
+  MATCH WORDS 6 | ID 74 | Employee ID  | अरबिन्द कुमार यादव | Arbind Kumar Yadav | OFFICE 175 | Sub Engineer
+
+श्री दिपेन्द्र कुमार चौधरी [Information Officer]
+  MATCH WORDS 9 | ID 1000 | Employee ID  | सुरेन्द्र कुमार चौधरी | Surendra Kumar Chaudhary | OFFICE 183 | Sub Engineer
+  MATCH WORDS 9 | ID 1400 | Employee ID  | धर्मेन्द्र प्रसाद कुसवाह | Dharmendra Prasad Kushwaha | OFFICE 116 | Senior Mechanic
+  MATCH WORDS 9 | ID 2371 | Employee ID  | प्रमोद कुमार चौधरी | Pramod Kumar Chaudhary | OFFICE 242 | Engineer
+  MATCH WORDS 8 | ID 41 | Employee ID 224848 | धर्मेन्द्र चौधरी | Dharmendra Chaudhary | OFFICE 81 | Computer Operator
+  MATCH WORDS 8 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 98 | Engineer
+
+ई.जितेन्द्र प्रसाद यादव [Information Officer]
+  MATCH WORDS 8 | ID 585 | Employee ID  | नगेन्द्र प्रसाद यादव | Nagendra  Prasad Yadav | OFFICE 95 | Lab Assistant
+  MATCH WORDS 8 | ID 1307 | Employee ID  | नागेन्द्र प्रसाद यादव | Nagendra Prasad Yadav | OFFICE 81 | Accountant
+  MATCH WORDS 8 | ID 1788 | Employee ID  | उपेन्द्र प्रसाद कुसियैत | Upendra Prasad Kushiyat | OFFICE 76 | Office Assistant
+  MATCH WORDS 8 | ID 1899 | Employee ID  | जितेन्द्र प्रसाद सिंह | jitendra prasad sing | OFFICE 229 | Sub Engineer
+  MATCH WORDS 8 | ID 2057 | Employee ID  | श्री उपेन्द्र प्रसाद यादव | Mr Upendra Prasad Yadav | OFFICE 77 | Light Vechicle Driver
+
+Er.Jeetendra Prasad yadav [Grievance Hearing Officer]
+  MATCH WORDS 2 | ID 209 | Employee ID  | अमृत प्रसाद यादव | Amrit Prasad Yadav | OFFICE 75 | Engineer
+  MATCH WORDS 2 | ID 291 | Employee ID  | सोभित प्रसाद यादव | Shovit Prasad Yadav | OFFICE 122 | सि.मे.
+  MATCH WORDS 2 | ID 297 | Employee ID  | श्री जगदिश प्रसाद यादव | Mr Jagdish Prasad Yadav | OFFICE 122 | सि.ब्लाकस्मीथ
+  MATCH WORDS 2 | ID 302 | Employee ID  | श्री मुरली प्रसाद यादव | Mr Murali prasad Yadav | OFFICE 122 | Second Operator
+  MATCH WORDS 2 | ID 585 | Employee ID  | नगेन्द्र प्रसाद यादव | Nagendra  Prasad Yadav | OFFICE 95 | Lab Assistant
+
+ई. रेशम बहादुर वली [Information Officer]
+  MATCH WORDS 5 | ID 61 | Employee ID  | श्री दिल बहादुर रावल | Mr. Dil Bahadur Rawal | OFFICE 88 | Computer Operator
+  MATCH WORDS 5 | ID 917 | Employee ID  | राम बहादुर वली | Ram Bahadur Oli | OFFICE 98 | Kharidar
+  MATCH WORDS 5 | ID 969 | Employee ID  | रेशम बहादुर शाही | Resham Bahadur Shahi | OFFICE 174 | Light Vechicle Driver
+  MATCH WORDS 5 | ID 1417 | Employee ID  | धन बहादुर रावल | Dhan Bahadur Rawal | OFFICE 101 | Computer Operator
+  MATCH WORDS 5 | ID 1454 | Employee ID  | लक्ष्मण बहादुर रावल | Laxman Bahadur Rawal | OFFICE 185 | Engineer
+
+ई. आशिष खड्का [Grievance Hearing Officer]
+  MATCH WORDS 4 | ID 880 | Employee ID  | आशिष खड्का | Aashish Khadka | OFFICE 100 | Engineer
+  MATCH WORDS 3 | ID 664 | Employee ID  | बाल कृष्ण खड्का | Bal krishna Khadka | OFFICE 115 | Senior Mechanic
+  MATCH WORDS 3 | ID 2071 | Employee ID  | कृष्ण बहादुर खड्का | Krishna Bahadur Khadka | OFFICE 274 | Engineer
+  MATCH WORDS 2 | ID 11 | Employee ID  | श्री राज कुमार श्रेष्‍ठ | Mr. Raj Kumar Shrestha | OFFICE 89 | Account Officer
+  MATCH WORDS 2 | ID 14 | Employee ID  | ई. कृष्ण प्रसाद आचार्य | Er. Krishna Prasad Acharya | OFFICE 83 | Engineer
+
+सब-ई. श्री सलिना दाहाल [Information Officer]
+  MATCH WORDS 5 | ID 43 | Employee ID  | बिरेन्द्र शाहु | Birendra Shahu | OFFICE 104 | Sub Engineer
+  MATCH WORDS 5 | ID 124 | Employee ID  | भुपेन्द्र सिंह वडाल | Bhupendra sing Badal | OFFICE 268 | Engineer
+  MATCH WORDS 5 | ID 813 | Employee ID  | दिनेश दाहाल | Dinesh Dahal | OFFICE 125 | Senior Operator
+  MATCH WORDS 5 | ID 813 | Employee ID  | दिनेश दाहाल | Dinesh Dahal | OFFICE 173 | Accountant
+  MATCH WORDS 5 | ID 878 | Employee ID  | ई. दिनेश रैखोला | Er. Dinesh Raikhola | OFFICE 140 | Engineer
+
+ई. विवश बाबु सदादेव (योजना प्रमुख) [Grievance Hearing Officer]
+  MATCH WORDS 7 | ID 1931 | Employee ID 4565 | विवश बाबु सदादेव | bibas babu sadadev | OFFICE 226 | Senior Division Engineer
+  MATCH WORDS 5 | ID 13 | Employee ID  | लक्ष्मण  देव पाण्डेय | Laxman Dev Pandeya | OFFICE 104 | Nayab Subba
+  MATCH WORDS 5 | ID 34 | Employee ID  | ई.विदुर पोख्रेल | Er.Bidur Pokhrel | OFFICE 175 | Senior Division Engineer
+  MATCH WORDS 5 | ID 40 | Employee ID  | विवश वावु सदादेव | Biwas Babu Sadadev | OFFICE 100 | Senior Division Engineer
+  MATCH WORDS 5 | ID 121 | Employee ID  | वीर बहादुर बि.क. | Bir Bahadur B.K. | OFFICE 98 | Sub Engineer
+
+ई. चेतन कुमार मण्डल [Information Officer]
+  MATCH WORDS 7 | ID 1959 | Employee ID  | श्री चेतन कुमार मण्डल | Er. Chetan Kumar Mandal | OFFICE 80 | Engineer
+  MATCH WORDS 7 | ID 1959 | Employee ID  | श्री चेतन कुमार मण्डल | Er. Chetan Kumar Mandal | OFFICE 197 | Engineer
+  MATCH WORDS 5 | ID 207 | Employee ID  | करण कुमार मण्डल | Karan Kumar Mandal | OFFICE 280 | Sub Engineer
+  MATCH WORDS 5 | ID 896 | Employee ID  | श्री मनोज कुमार मण्डल | Mr. Manoj Kumar Mandal | OFFICE 79 | Engineer
+  MATCH WORDS 5 | ID 1521 | Employee ID  | श्री मुकेश कुमार मण्डल | Mr. Mukesh Kumar Mandal | OFFICE 91 | Sub Engineer
+
+सब-ई. सलिना दाहाल [Information Officer]
+  MATCH WORDS 5 | ID 1936 | Employee ID  | सलिना दाहाल | Salina Dahal | OFFICE 226 | Sub Engineer
+  MATCH WORDS 4 | ID 124 | Employee ID  | भुपेन्द्र सिंह वडाल | Bhupendra sing Badal | OFFICE 268 | Engineer
+  MATCH WORDS 4 | ID 758 | Employee ID  | विन्दु दाहाल | Bindu Dahal | OFFICE 121 | Computer Operator
+  MATCH WORDS 4 | ID 813 | Employee ID  | दिनेश दाहाल | Dinesh Dahal | OFFICE 125 | Senior Operator
+  MATCH WORDS 4 | ID 813 | Employee ID  | दिनेश दाहाल | Dinesh Dahal | OFFICE 173 | Accountant
+
+सब-ई. विजय रायमाझी [Grievance Hearing Officer]
+  MATCH WORDS 4 | ID 1937 | Employee ID  | बिजय रायमाझी | bijaya rayamajhi | OFFICE 226 | Sub Engineer
+  MATCH WORDS 3 | ID 396 | Employee ID  | विजय कुमार सिंह | Bijay Kumar  singh | OFFICE 81 | Lab Assistant
+  MATCH WORDS 3 | ID 423 | Employee ID  | विजय कुमार खड्का | Bijaya kumar Khadka | OFFICE 93 | Sub Engineer
+  MATCH WORDS 3 | ID 598 | Employee ID  | विजय रेग्मी | Vijay Regmi | OFFICE 98 | Sub Engineer
+  MATCH WORDS 3 | ID 799 | Employee ID  | विनय कुमार झा | Binaya Kumar Jha | OFFICE 123 | Office Assistant
+
+सञ्जय पन्थी [Information Officer]
+  MATCH WORDS 3 | ID 581 | Employee ID  | सञ्जीव पन्थी | Sanjiv Panthi | OFFICE 95 | Nayab Subba
+  MATCH WORDS 3 | ID 1926 | Employee ID  | संजय पन्थी | Sanjaya Panthi | OFFICE 254 | Senior Division Engineer
+  MATCH WORDS 2 | ID 25 | Employee ID  | विजय हाछेथु | Bijay Hachhethu | OFFICE 125 | Engineer
+  MATCH WORDS 2 | ID 370 | Employee ID  | श्री दिपेन्द्र पन्थ | Mr. Dipendra Pantha | OFFICE 91 | Sub Engineer
+  MATCH WORDS 2 | ID 457 | Employee ID  | विष्णु प्रसाद पन्थी | Bishnu Prasad Panti | OFFICE 99 | Engineer
+
+बिरेन्द्र बहादुर चन्द [Information Officer]
+  MATCH WORDS 10 | ID 1472 | Employee ID  | बिरेन्द्र बहादुर चन्द | Birendra Bahadur Chand | OFFICE 102 | Engineer
+  MATCH WORDS 9 | ID 452 | Employee ID  | दिपेन्द्र बहादुर बिष्ट | Dipendra Bahadur Bista | OFFICE 99 | Senior Division Engineer
+  MATCH WORDS 9 | ID 521 | Employee ID  | बिरेन्द्र बहादुर बिष्ट | BIRENDRA BAHADUR BIST | OFFICE 86 | Sub Engineer
+  MATCH WORDS 9 | ID 764 | Employee ID  | गोविन्द बहादुर बिश्वकर्मा | Gobinda Bahadur Biswokarma | OFFICE 121 | Senior Blacksmith
+  MATCH WORDS 9 | ID 927 | Employee ID  | बिरेन्द्र बहादुर बिस्ट | Birendra Bahadur Bist | OFFICE 81 | Sub Engineer
+
+डा. छबिलाल पौडेल [Grievance Hearing Officer]
+  MATCH WORDS 7 | ID 2023 | Employee ID  | छबिलाल पौडेल | Chhabi Lal Paudel | OFFICE 295 | Senior Division Engineer
+  MATCH WORDS 6 | ID 26 | Employee ID  | राम चन्द्र पौडेल | Ram Chandra Poudel | OFFICE 129 | Superintending Engineer
+  MATCH WORDS 6 | ID 51 | Employee ID  | रुप नारायण पौडेल | Rup Narayan Poudel | OFFICE 196 | Sub Engineer
+  MATCH WORDS 6 | ID 83 | Employee ID  | परिक्षा पौडेल | Pariksha Poudel | OFFICE 280 | Engineer
+  MATCH WORDS 6 | ID 87 | Employee ID  | अमृत पौडेल | Amrit  Poudel | OFFICE 280 | Sub Engineer
+
+Yadav Subedi [Information Officer]
+  MATCH WORDS 2 | ID 1908 | Employee ID  | यादव सुवेदी | Yadav Subedi | OFFICE 251 | Engineer
+
+आशिष देव [Information Officer]
+  MATCH WORDS 4 | ID 1495 | Employee ID  | श्री आशिष देव | Mr. Ashish Deo | OFFICE 74 | Engineer
+  MATCH WORDS 4 | ID 1560 | Employee ID 247783 | आशिष देव | Aashish Deo | OFFICE 289 | Engineer
+  MATCH WORDS 3 | ID 13 | Employee ID  | लक्ष्मण  देव पाण्डेय | Laxman Dev Pandeya | OFFICE 104 | Nayab Subba
+  MATCH WORDS 3 | ID 19 | Employee ID  | विद्य्या लक्ष्मी तामाङ्ग | Bidhaya Laxmi Tamang | OFFICE 97 | Sub Engineer
+  MATCH WORDS 3 | ID 53 | Employee ID  | देवी श्रेष्ठ | Devi Shreshtha | OFFICE 120 | Second Operator
+
+संजय कुमार मिश्र‍ [Grievance Hearing Officer]
+  MATCH WORDS 8 | ID 1907 | Employee ID  | संजय कुमार मिश्र | Sanjay Kumar Mishra | OFFICE 151 | Senior Division Engineer
+  MATCH WORDS 7 | ID 137 | Employee ID  | संजय कुमार साह | Sanjaya kumar sah | OFFICE 175 | Sub Engineer
+  MATCH WORDS 7 | ID 192 | Employee ID 217940 | संजय कुमार राय | Sanjay Kumar Ray | OFFICE 81 | Sub Engineer
+  MATCH WORDS 7 | ID 213 | Employee ID  | शुवाष कुमार साह | Subash Kumar Sah | OFFICE 116 | Second Mechanic
+  MATCH WORDS 7 | ID 396 | Employee ID  | विजय कुमार सिंह | Bijay Kumar  singh | OFFICE 81 | Lab Assistant
+
+ई.अनुप साउदेन [Information Officer]
+  MATCH WORDS 5 | ID 2324 | Employee ID  | अनुप साउदेन | Anup Sauden | OFFICE 270 | Engineer
+  MATCH WORDS 3 | ID 3 | Employee ID  | श्री राजेन्द्र प्रसाद साह | Mr. Rajendra Prasad Sah | OFFICE 77 | Senior Division Engineer
+  MATCH WORDS 3 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 98 | Engineer
+  MATCH WORDS 3 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 81 | Engineer
+  MATCH WORDS 3 | ID 124 | Employee ID  | भुपेन्द्र सिंह वडाल | Bhupendra sing Badal | OFFICE 268 | Engineer
+
+ई. अशोक ताजपुरिया [Grievance Hearing Officer]
+  MATCH WORDS 4 | ID 910 | Employee ID  | श्री सन्तोष कुमार यादव | Er. Santosh Kumar Yadab | OFFICE 79 | Engineer
+  MATCH WORDS 4 | ID 1139 | Employee ID  | ई.रंजित कुमार राय | Er.Ranjit Kumar Ray | OFFICE 243 | Engineer
+  MATCH WORDS 4 | ID 1173 | Employee ID  | सुर्य बहादुर मोक्तान | Surya Bahadur Moktan | OFFICE 114 | Second Operator
+  MATCH WORDS 4 | ID 1375 | Employee ID  | चन्द्र प्रसाद ताजपुरिया | Chandra Prasad Tajpuriya | OFFICE 75 | Lab Assistant
+  MATCH WORDS 4 | ID 1484 | Employee ID  | अशोक कुमार राय यादव | Ashok Kumar Ray Yadav | OFFICE 81 | Engineer
+
+शितल कुमार चाैधरी [Information Officer]
+  MATCH WORDS 7 | ID 90 | Employee ID  | शितल कुमार चाैधरी | sital Kumar Chaudhary | OFFICE 247 | Senior Mechanic
+  MATCH WORDS 6 | ID 183 | Employee ID  | ई.श्याम कुमार चौधरी | Er. Shyam Kumar Chaudhary | OFFICE 176 | Engineer
+  MATCH WORDS 6 | ID 1219 | Employee ID  | मुकेश कुमार चौधरी | Mukesh Kumar Chaudhary | OFFICE 114 | Second Mechanic
+  MATCH WORDS 6 | ID 1232 | Employee ID  | काशिराम चौधरी | Kashiram Chaudhary | OFFICE 98 | Engineer
+  MATCH WORDS 6 | ID 1238 | Employee ID  | सुरेश कुमार चौधरी | Suresh Kumar Chaudhary | OFFICE 145 | Engineer
+
+विवेक कुँवर [Information Officer]
+  MATCH WORDS 5 | ID 18 | Employee ID  | विवेक कुवर | Bibek Kunwar | OFFICE 97 | Engineer
+  MATCH WORDS 4 | ID 23 | Employee ID  | विकाश थापा मगर | Bikash Thapa Magar | OFFICE 120 | Engineer
+  MATCH WORDS 4 | ID 36 | Employee ID  | गोविन्द खड्का | Gobinda Khadka | OFFICE 173 | Nayab Subba
+  MATCH WORDS 4 | ID 79 | Employee ID  | कृष्ण केशब सुवेदी | Krishna Keshab Subedi | OFFICE 98 | Sub Engineer
+  MATCH WORDS 4 | ID 121 | Employee ID  | वीर बहादुर बि.क. | Bir Bahadur B.K. | OFFICE 98 | Sub Engineer
+
+Bharat Shrestha [Information Officer]
+  MATCH WORDS 2 | ID 1478 | Employee ID  | ई. भरत श्रेष्ठ | Er. Bharat Shrestha | OFFICE 175 | Engineer
+
+Pallab Shrestha [Grievance Hearing Officer]
+  MATCH WORDS 2 | ID 1123 | Employee ID  | ई. पल्लब श्रेष्ठ | Er. Pallab Shrestha | OFFICE 175 | Engineer
+
+चितरंजन कुमार रान [Information Officer]
+  MATCH WORDS 6 | ID 1000 | Employee ID  | सुरेन्द्र कुमार चौधरी | Surendra Kumar Chaudhary | OFFICE 183 | Sub Engineer
+  MATCH WORDS 6 | ID 1549 | Employee ID  | नविन कुमार चौधरी | Nabin Kumar Chaudhary | OFFICE 81 | Sub Engineer
+  MATCH WORDS 6 | ID 1916 | Employee ID  | निराजन कुमार मण्डल | Nirajan Kumar Mandal | OFFICE 151 | Sub Engineer
+  MATCH WORDS 6 | ID 1942 | Employee ID  | अर्जुन कुमार चाैधरी | Arjun Kumar Chaudhary | OFFICE 226 | Heavy Vechicle Driver
+  MATCH WORDS 6 | ID 2120 | Employee ID  | श्री नविन कुमार चौधरी | Nabin kumar chaudhary | OFFICE 78 | Sub Engineer
+
+नबिन खराल [Information Officer]
+  MATCH WORDS 3 | ID 1151 | Employee ID  | निरज पोखरेल | Niraj Pokharel | OFFICE 114 | Nayab Subba
+  MATCH WORDS 3 | ID 1603 | Employee ID  | ई. नविन खराल | Er. Nabin Kharal | OFFICE 174 | Engineer
+  MATCH WORDS 3 | ID 1996 | Employee ID  | तेज बिनोद पोखरेल | Tej Binod Pokharel | OFFICE 131 | Accountant
+  MATCH WORDS 3 | ID 2259 | Employee ID  | राजेन्द्र पोखरेल | Rajendra Pokhrel | OFFICE 279 | Nayab Subba
+  MATCH WORDS 2 | ID 4 | Employee ID  | ई. तुलाकान्त चौधरी | Er. Tulakant Chaudhary | OFFICE 235 | Engineer
+
+नविन खराल [Information Officer]
+  MATCH WORDS 4 | ID 1603 | Employee ID  | ई. नविन खराल | Er. Nabin Kharal | OFFICE 174 | Engineer
+  MATCH WORDS 3 | ID 632 | Employee ID  | नविन कुमार मैनाली | Nabin Kumar Mainali | OFFICE 113 | Junior Mechanic
+  MATCH WORDS 3 | ID 1151 | Employee ID  | निरज पोखरेल | Niraj Pokharel | OFFICE 114 | Nayab Subba
+  MATCH WORDS 3 | ID 1203 | Employee ID  | नविन दाहाल | Nabin Dahal | OFFICE 119 | Office Assistant
+  MATCH WORDS 3 | ID 1996 | Employee ID  | तेज बिनोद पोखरेल | Tej Binod Pokharel | OFFICE 131 | Accountant
+
+सव-ई. अन्तराज शाही [Information Officer]
+  MATCH WORDS 5 | ID 2385 | Employee ID  | अन्तराज शाही | Antaraj Shahi | OFFICE 287 | Sub Engineer
+  MATCH WORDS 4 | ID 736 | Employee ID  | अन्तराम जोशी | Anta Ram Joshi | OFFICE 119 | Senior Store Mechanic
+  MATCH WORDS 3 | ID 190 | Employee ID  | श्री अनिश भुजेल | Mr. Anish Bhujel | OFFICE 88 | Sub Engineer
+  MATCH WORDS 3 | ID 1285 | Employee ID  | हेमन्त राज जोशी | Hemant Raj Joshi | OFFICE 185 | Sub Engineer
+  MATCH WORDS 3 | ID 1790 | Employee ID  | सरोज कुमार शाह | Saroj Kumar Shah | OFFICE 76 | Light Vechicle Driver
+
+ई. लिलाधर भट्ट [Grievance Hearing Officer]
+  MATCH WORDS 5 | ID 2382 | Employee ID  | लिलाधर भट्ट | Liladhar Bhatt | OFFICE 287 | Engineer
+  MATCH WORDS 3 | ID 4 | Employee ID  | ई. तुलाकान्त चौधरी | Er. Tulakant Chaudhary | OFFICE 235 | Engineer
+  MATCH WORDS 3 | ID 242 | Employee ID  | टंक बहादुर कटुवाल | Tanka bahadur katuwal | OFFICE 247 | Office Assistant
+  MATCH WORDS 3 | ID 314 | Employee ID  | प्रेम वहादुर धौलाकोटी | Mr Prem Bahadur Dhaulakoti | OFFICE 128 | Computer Operator
+  MATCH WORDS 3 | ID 456 | Employee ID  | क्रिमलाल चौधरी | Krimlal Chaudhary | OFFICE 99 | Assistant Accountant
+
+Ujjwal Khatiwoda [Information Officer]
+  NO WORD MATCH CANDIDATE
+
+Ajay kumar Sah [Grievance Hearing Officer]
+  MATCH WORDS 3 | ID 202 | Employee ID  | ई.अजय कुमार साह | Er. Ajay Kumar Sah | OFFICE 80 | Engineer
+  MATCH WORDS 3 | ID 1378 | Employee ID  | श्री अजय कुमार साह | Mr. Ajay Kumar Sah | OFFICE 77 | Engineer
+  MATCH WORDS 2 | ID 9 | Employee ID  | श्री मनोज कुमार साह | Mr.Manoj Kumar Sah | OFFICE 80 | Account Officer
+  MATCH WORDS 2 | ID 38 | Employee ID  | कौशल कुमार शाह | Kausal Kumar Sah | OFFICE 173 | Sub Engineer
+  MATCH WORDS 2 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 98 | Engineer
+
+Ashim Rasaili [Information Officer]
+  NO WORD MATCH CANDIDATE
+
+सतिश सुबेदी [Grievance Hearing Officer]
+  MATCH WORDS 5 | ID 365 | Employee ID  | श्री सतिश सुबेदी | Mr. Satish Subedi | OFFICE 91 | Senior Division Engineer
+  MATCH WORDS 3 | ID 43 | Employee ID  | बिरेन्द्र शाहु | Birendra Shahu | OFFICE 104 | Sub Engineer
+  MATCH WORDS 3 | ID 50 | Employee ID  | प्रकाश चन्द्र बुडथापा | Prakash Chandra BudThapa | OFFICE 196 | Nayab Subba
+  MATCH WORDS 3 | ID 105 | Employee ID  | शोभ बहादुर के.सी. | Shova Bahadur KC | OFFICE 164 | Account Officer
+  MATCH WORDS 3 | ID 117 | Employee ID  | Sushant Subedi | सुशान्त सुवेदी | OFFICE 75 | Engineer
+
+यहोसु लिम्बु [Information Officer]
+  MATCH WORDS 4 | ID 222 | Employee ID  | यहोशु  लिम्बु | Yahosu Limbu | OFFICE 271 | Sub Engineer
+  MATCH WORDS 3 | ID 10 | Employee ID  | श्री अविमनदास मुल्मी | Mr. Abiman Das Mulmi | OFFICE 89 | Senior Division Engineer
+  MATCH WORDS 3 | ID 48 | Employee ID  | कुमार बिक्रम पराजुली | Kumar Bikram Parajuli | OFFICE 196 | Engineer
+  MATCH WORDS 3 | ID 125 | Employee ID  | सुनिल कुमार गुप्ता | Sunil Kumar Gupta | OFFICE 268 | Engineer
+  MATCH WORDS 3 | ID 145 | Employee ID  | सुनिल कुमार गुप्ता | Sunil Kumar Gupta | OFFICE 75 | Engineer
+
+धर्मेन्द्र कुमार दास [Information Officer]
+  MATCH WORDS 10 | ID 229 | Employee ID  | धर्मेन्द्र कुमार दास | Dharmendra kumar Das | OFFICE 81 | Engineer
+  MATCH WORDS 10 | ID 229 | Employee ID  | धर्मेन्द्र कुमार दास | Dharmendra kumar Das | OFFICE 275 | Engineer
+  MATCH WORDS 10 | ID 1000 | Employee ID  | सुरेन्द्र कुमार चौधरी | Surendra Kumar Chaudhary | OFFICE 183 | Sub Engineer
+  MATCH WORDS 9 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 98 | Engineer
+  MATCH WORDS 9 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 81 | Engineer
+
+टिकेन्द्र कुमार सिजपती [Information Officer]
+  MATCH WORDS 8 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 98 | Engineer
+  MATCH WORDS 8 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 81 | Engineer
+  MATCH WORDS 8 | ID 229 | Employee ID  | धर्मेन्द्र कुमार दास | Dharmendra kumar Das | OFFICE 81 | Engineer
+  MATCH WORDS 8 | ID 229 | Employee ID  | धर्मेन्द्र कुमार दास | Dharmendra kumar Das | OFFICE 275 | Engineer
+  MATCH WORDS 8 | ID 487 | Employee ID  | सुरेन्द्र कुमार सिंह | Surendra Kumar Singh | OFFICE 84 | Engineer
+
+Kisan Prasad Gaire [Information Officer]
+  MATCH WORDS 3 | ID 1769 | Employee ID  | किसन प्रसाद गैरे | Kisan Prasad Gaire | OFFICE 96 | Engineer
+
+मुकुन्द प्रसाद लामिछाने [Information Officer]
+  MATCH WORDS 11 | ID 2430 | Employee ID 1 | मुकुन्द प्रसाद लामिछाने | Mukunda Prasad Lamichhane | OFFICE 279 | Senior Division Engineer
+  MATCH WORDS 10 | ID 30 | Employee ID  | सि.डि.ई. नारायण प्रसाद लामिछाने | S.D.Er. Narayan Prasad Lamichhane | OFFICE 83 | Senior Division Engineer
+  MATCH WORDS 10 | ID 653 | Employee ID  | यादव प्रसाद लामिछाने | Yadav Prasad Lamichane | OFFICE 114 | Senior Mechanic
+  MATCH WORDS 10 | ID 2421 | Employee ID  | विष्णु प्रसाद लामिछाने | Bishnu Prasad Lamichhane | OFFICE 97 | Engineer
+  MATCH WORDS 9 | ID 621 | Employee ID  | मुकुन्द प्रसाद अधिकारी | Mukunda Prasad Adhikari | OFFICE 113 | Senior Mechanic
+
+मुकुन्द प्रसाद अधिकारी [Grievance Hearing Officer]
+  MATCH WORDS 10 | ID 621 | Employee ID  | मुकुन्द प्रसाद अधिकारी | Mukunda Prasad Adhikari | OFFICE 113 | Senior Mechanic
+  MATCH WORDS 9 | ID 1400 | Employee ID  | धर्मेन्द्र प्रसाद कुसवाह | Dharmendra Prasad Kushwaha | OFFICE 116 | Senior Mechanic
+  MATCH WORDS 8 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 98 | Engineer
+  MATCH WORDS 8 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 81 | Engineer
+  MATCH WORDS 8 | ID 338 | Employee ID  | श्री उद्धव प्रसाद अधिकारी | Mr. Udhav Prasad Adhikari | OFFICE 74 | Lab Assistant
+
+सानु थापा [Information Officer]
+  MATCH WORDS 3 | ID 3 | Employee ID  | श्री राजेन्द्र प्रसाद साह | Mr. Rajendra Prasad Sah | OFFICE 77 | Senior Division Engineer
+  MATCH WORDS 3 | ID 7 | Employee ID २४५४६१ | श्री तारानाथ सिग्देल | Mr. Taranath Sigdel | OFFICE 91 | Engineer
+  MATCH WORDS 3 | ID 59 | Employee ID  | गोविन्द थापा मगर | Gobinda Thapa Magar | OFFICE 129 | Operator Instructor
+  MATCH WORDS 3 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 98 | Engineer
+  MATCH WORDS 3 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 81 | Engineer
+
+ई. उदयराम कठायत [Information Officer]
+  MATCH WORDS 4 | ID 169 | Employee ID  | उदयराम कठायत | Udayram Kathayat | OFFICE 104 | Engineer
+  MATCH WORDS 3 | ID 2357 | Employee ID  | पारस कुमार कठायत | Paras Kumar Kathayat | OFFICE 197 | Sub Engineer
+  MATCH WORDS 2 | ID 446 | Employee ID  | बर्ख बहादुर कठायत | Barkha Bahadur Kathayat | OFFICE 100 | Engineer
+  MATCH WORDS 2 | ID 1107 | Employee ID  | रमिता कुमारी खडायत | Ramita Kumari Khadayat | OFFICE 129 | Office Assistant
+  MATCH WORDS 2 | ID 2389 | Employee ID  | दिपेन्द्र कठायत | Dipendra Kathayat | OFFICE 242 | Sub Engineer
+
+सि.डि.ई. वेल बहादुर नेपाली [Grievance Hearing Officer]
+  MATCH WORDS 7 | ID 293 | Employee ID  | श्री खड्ग बहादुर नेपाल | Mr Khadga Bahadur Nepal | OFFICE 122 | सि.रे.कि.
+  MATCH WORDS 7 | ID 354 | Employee ID  | इन्द्र बहादुर पुलामी | Indra Bahadur Pulami | OFFICE 85 | Light Vechicle Driver
+  MATCH WORDS 7 | ID 753 | Employee ID  | मान बहादुर नेपाली | Man Bahadur Nepali | OFFICE 119 | Office Assistant
+  MATCH WORDS 7 | ID 2410 | Employee ID  | बेल बहादुर नेपाली | Bel Bahadur Nepali | OFFICE 104 | Senior Division Engineer
+  MATCH WORDS 6 | ID 21 | Employee ID  | राजेन्द्र प्रसाद बराल | Rajendra Prasad Baral | OFFICE 116 | Nayab Subba
+
+सचेन्द्र मिश्र [Information Officer]
+  MATCH WORDS 7 | ID 887 | Employee ID  | ई. सचेन्द्र मिश्र | Er. Sachendra Mishra | OFFICE 142 | Engineer
+  MATCH WORDS 7 | ID 1427 | Employee ID  | सचेन्द्र मिश्र | Sachendra Mishra | OFFICE 283 | Engineer
+  MATCH WORDS 6 | ID 764 | Employee ID  | गोविन्द बहादुर बिश्वकर्मा | Gobinda Bahadur Biswokarma | OFFICE 121 | Senior Blacksmith
+  MATCH WORDS 6 | ID 953 | Employee ID  | शैलेन्द्र कुमार दुलाल | Shailendra Kumar Dulal | OFFICE 81 | Account Officer
+  MATCH WORDS 6 | ID 1269 | Employee ID  | जितेन्द्र कुमार श्रेष्ठ | Jitendra Kumar Shrestha | OFFICE 251 | Light Vechicle Driver
+
+हरिप्रसाद सुवेदी [Grievance Hearing Officer]
+  MATCH WORDS 7 | ID 1426 | Employee ID  | हरिप्रसाद सुवेदी | Hari Prasad Subedi | OFFICE 283 | Senior Division Engineer
+  MATCH WORDS 6 | ID 17 | Employee ID  | हरी प्रसाद लम्साल | Hari Prasad Lamsal | OFFICE 83 | Chief Account Officer
+  MATCH WORDS 6 | ID 135 | Employee ID  | वीरेन्द्र प्रसाद साह | Birendra Prasad Sah | OFFICE 81 | Lab Assistant
+  MATCH WORDS 6 | ID 574 | Employee ID  | श्री शिव प्रसाद सापकोटा | Mr. Shiva Prasad Sapkota | OFFICE 92 | Light Vechicle Driver
+  MATCH WORDS 6 | ID 608 | Employee ID  | ई हरिस प्रसाद जोशी | Er. Harish Prashad Joshi | OFFICE 103 | Engineer
+
+Sudip Karki [Information Officer]
+  MATCH WORDS 2 | ID 897 | Employee ID  | ई‍. सुदिप कार्की | Er. Sudip Karki | OFFICE 90 | Engineer
+
+Sanjay Gautam [Grievance Hearing Officer]
+  MATCH WORDS 2 | ID 1289 | Employee ID  | सञ्जय गौतम | Sanjay Gautam | OFFICE 262 | Engineer
+  MATCH WORDS 2 | ID 1488 | Employee ID  | ई‍. संजय गौतम | Er. Sanjay Gautam | OFFICE 90 | Engineer
+
+सागर शर्मा [Information Officer]
+  MATCH WORDS 4 | ID 2213 | Employee ID  | सागर शर्मा | Shagar Sharma | OFFICE 256 | Sub Engineer
+  MATCH WORDS 3 | ID 453 | Employee ID  | राम सागर हरिजन | Ram Sagar Harijan | OFFICE 99 | Engineer
+  MATCH WORDS 3 | ID 515 | Employee ID  | सागर कुमारी जोशी | SAGAR KUMARI JOSHI | OFFICE 86 | Sub Engineer
+  MATCH WORDS 3 | ID 624 | Employee ID  | सुरेश शर्मा | suresh Sharma | OFFICE 113 | Senior Machinist
+  MATCH WORDS 3 | ID 1328 | Employee ID  | श्री सागर कुमारी जोशी | Mrs. Sagar Kumari Joshi | OFFICE 88 | Sub Engineer
+
+Ujwal Chaulagain [Information Officer]
+  NO WORD MATCH CANDIDATE
+
+Pramod Khatiwada [Grievance Hearing Officer]
+  MATCH WORDS 2 | ID 510 | Employee ID  | प्रमोद खतिवडा | PRAMOD KHATIWADA | OFFICE 86 | Engineer
+
+Harish Prashad Joshi [Information Officer]
+  MATCH WORDS 3 | ID 608 | Employee ID  | ई हरिस प्रसाद जोशी | Er. Harish Prashad Joshi | OFFICE 103 | Engineer
+  MATCH WORDS 2 | ID 1844 | Employee ID  | हरिश जोशी | Harish joshi | OFFICE 140 | Sub Engineer
+  MATCH WORDS 2 | ID 2021 | Employee ID  | हरिश राज जोशी | Harish Raj Joshi | OFFICE 251 | Sub Engineer
+
+Birendra Prakash Teli [Information Officer]
+  MATCH WORDS 3 | ID 1568 | Employee ID  | बिरेन्द्र प्रकाश तेली | Birendra Prakash Teli | OFFICE 274 | Engineer
+
+Krishna Prasad Acharya [Grievance Hearing Officer]
+  MATCH WORDS 3 | ID 14 | Employee ID  | ई. कृष्ण प्रसाद आचार्य | Er. Krishna Prasad Acharya | OFFICE 83 | Engineer
+  MATCH WORDS 3 | ID 802 | Employee ID  | कृष्ण प्रसाद आचार्य | Krishna Prasad Acharya | OFFICE 124 | Accountant
+  MATCH WORDS 2 | ID 194 | Employee ID  | इ.कृष्ण प्रसाद पाण्डे | Er.Krishna Prasad Pandye | OFFICE 98 | Engineer
+  MATCH WORDS 2 | ID 1474 | Employee ID  | कृष्ण आचार्य | Krishna Acharya | OFFICE 102 | Light Vechicle Driver
+  MATCH WORDS 2 | ID 1477 | Employee ID  | गणेश प्रसाद आचार्य | Ganesh Prasad Acharya | OFFICE 227 | Section Officer
+
+बाबुसाहेब कुमार बैठा [Information Officer]
+  MATCH WORDS 10 | ID 166 | Employee ID  | ई बाबुसाहेब कुमार  बैठा | Er.Babusaheb Kumar Baitha | OFFICE 273 | Engineer
+  MATCH WORDS 8 | ID 248 | Employee ID 218728 | ब्रज किशोर साह | Braj Kishor Sah | OFFICE 81 | Accountant
+  MATCH WORDS 8 | ID 248 | Employee ID 218728 | ब्रज किशोर साह | Braj Kishor Sah | OFFICE 81 | Accountant
+  MATCH WORDS 8 | ID 638 | Employee ID  | रोहित कुमार बिश्वकर्मा | Rohit Kumar Bisowkarma | OFFICE 113 | Senior Blacksmith
+  MATCH WORDS 8 | ID 1135 | Employee ID  | सुबोध कुमार देवकोटा | SUBODH KUMAR DEVKOTA | OFFICE 86 | Senior Division Engineer
+
+तेजश्वि शर्मा [Grievance Hearing Officer]
+  MATCH WORDS 4 | ID 1525 | Employee ID  | शर्मिला तिवारी | Sharmila Tiwari | OFFICE 134 | Nayab Subba
+  MATCH WORDS 4 | ID 1971 | Employee ID  | सि.डि.ई. तेजस्वी शर्मा | S.D.E. Tejaswi Sharma | OFFICE 273 | Senior Division Engineer
+  MATCH WORDS 3 | ID 19 | Employee ID  | विद्य्या लक्ष्मी तामाङ्ग | Bidhaya Laxmi Tamang | OFFICE 97 | Sub Engineer
+  MATCH WORDS 3 | ID 507 | Employee ID  | तुलाराम शर्मा | TULARAM SHARMA | OFFICE 86 | Engineer
+  MATCH WORDS 3 | ID 630 | Employee ID  | विष्णु माया तामाङ | Bishnu Maya Tamang | OFFICE 113 | Typist
+
+इ. राम कुमार श्रेष्‍ठ [Information Officer]
+  MATCH WORDS 9 | ID 11 | Employee ID  | श्री राज कुमार श्रेष्‍ठ | Mr. Raj Kumar Shrestha | OFFICE 89 | Account Officer
+  MATCH WORDS 9 | ID 27 | Employee ID  | राम कृष्ण श्रेष्ठ | Ram Krishna Shrestha | OFFICE 129 | Engineer
+  MATCH WORDS 9 | ID 80 | Employee ID  | दीपक कुमार श्रेष्ठ | Deepak Kumar Shrestha | OFFICE 173 | Account Officer
+  MATCH WORDS 9 | ID 296 | Employee ID  | श्री विष्णु कुमार श्रेष्ठ | Mr Bishnu Kumar Shrestha | OFFICE 122 | सि.बे.
+  MATCH WORDS 9 | ID 426 | Employee ID  | राज कुमार श्रेष्ठ | Raj Kumar  Shrestha | OFFICE 93 | Heavy Vechicle Driver
+
+इ. गंगा बहादुर महर्जन [Grievance Hearing Officer]
+  MATCH WORDS 7 | ID 1725 | Employee ID  | गंगा बहादुर महर्जन | Ganga Bahadur Maharjan | OFFICE 152 | Engineer
+  MATCH WORDS 5 | ID 81 | Employee ID  | गागल बहादुर भण्डारी | Gagal Bahadur Bhandari | OFFICE 280 | Senior Division Engineer
+  MATCH WORDS 5 | ID 293 | Employee ID  | श्री खड्ग बहादुर नेपाल | Mr Khadga Bahadur Nepal | OFFICE 122 | सि.रे.कि.
+  MATCH WORDS 5 | ID 325 | Employee ID  | अमर बहादुर सुसलिङ्ग | Mr Amar Bahadur Susling | OFFICE 126 | Senior Operator
+  MATCH WORDS 5 | ID 332 | Employee ID  | राम बहादुर तामांग | Ram Bahadur Tamang | OFFICE 75 | Light Vechicle Driver
+
+दिपक यकामी [Information Officer]
+  MATCH WORDS 3 | ID 80 | Employee ID  | दीपक कुमार श्रेष्ठ | Deepak Kumar Shrestha | OFFICE 173 | Account Officer
+  MATCH WORDS 3 | ID 133 | Employee ID  | दिपक धामी | Dipak Dhami | OFFICE 268 | Sub Engineer
+  MATCH WORDS 3 | ID 217 | Employee ID  | वेदिराम सापकोटा | Bediram Sapkota | OFFICE 98 | Light Vechicle Driver
+  MATCH WORDS 3 | ID 429 | Employee ID  | दिपक शर्मा | Dipak Sharma | OFFICE 93 | Office Assistant
+  MATCH WORDS 3 | ID 429 | Employee ID  | दिपक शर्मा | Dipak Sharma | OFFICE 246 | Senior Division Engineer
+
+ईश्वर कार्कि [Grievance Hearing Officer]
+  MATCH WORDS 5 | ID 618 | Employee ID  | चन्द्रेश्वर कामैत | Chandesor Kamait | OFFICE 113 | Operator Officer
+  MATCH WORDS 4 | ID 11 | Employee ID  | श्री राज कुमार श्रेष्‍ठ | Mr. Raj Kumar Shrestha | OFFICE 89 | Account Officer
+  MATCH WORDS 4 | ID 27 | Employee ID  | राम कृष्ण श्रेष्ठ | Ram Krishna Shrestha | OFFICE 129 | Engineer
+  MATCH WORDS 4 | ID 29 | Employee ID  | ई इश्वर कार्की | Er Ishwor Karki | OFFICE 140 | Engineer
+  MATCH WORDS 4 | ID 38 | Employee ID  | कौशल कुमार शाह | Kausal Kumar Sah | OFFICE 173 | Sub Engineer
+
+सुशील पौडेल [Information Officer]
+  MATCH WORDS 6 | ID 1705 | Employee ID  | श्री सुरेश  पौडेल | Mr. Suresh Poudel | OFFICE 170 | Senior Division Engineer
+  MATCH WORDS 6 | ID 1772 | Employee ID  | सुशील पौडेल | Shushil Poudel | OFFICE 95 | Engineer
+  MATCH WORDS 6 | ID 2173 | Employee ID  | श्याम सुन्दर पौडेल | Shyam sundar paudel | OFFICE 92 | Sub Engineer
+  MATCH WORDS 5 | ID 110 | Employee ID  | ई. शंकर पौडेल | Er. Shankar Paudel | OFFICE 119 | Senior Division Engineer
+  MATCH WORDS 5 | ID 161 | Employee ID  | सृजना कोईराला पौडेल | Srijana Koirala Paudel | OFFICE 278 | Office Assistant
+
+इन्जिनियर नविन विष्ट [Information Officer]
+  MATCH WORDS 6 | ID 2378 | Employee ID  | मान वहादुर विष्ट | Man Bahadur Bist | OFFICE 242 | Sub Engineer
+  MATCH WORDS 5 | ID 167 | Employee ID  | श्री टेकेन्द्र वि.क. | Tekendra. B.k. | OFFICE 98 | Sub Engineer
+  MATCH WORDS 5 | ID 167 | Employee ID  | श्री टेकेन्द्र वि.क. | Tekendra. B.k. | OFFICE 268 | Sub Engineer
+  MATCH WORDS 5 | ID 430 | Employee ID  | कृष्टिना थापा | Kristina Thapa | OFFICE 96 | Engineer
+  MATCH WORDS 5 | ID 452 | Employee ID  | दिपेन्द्र बहादुर बिष्ट | Dipendra Bahadur Bista | OFFICE 99 | Senior Division Engineer
+
+इन्जिनियर शरद आचार्य [Grievance Hearing Officer]
+  MATCH WORDS 5 | ID 587 | Employee ID  | अच्युत राज मरासिनि | Achut Raj Marasini | OFFICE 95 | Light Vechicle Driver
+  MATCH WORDS 5 | ID 1708 | Employee ID  | श्री नितेश आचार्य | Mr. Nitesh Acharya | OFFICE 170 | Engineer
+  MATCH WORDS 5 | ID 1763 | Employee ID  | अर्जुन बहादुर रोकाया | Arjun Bahadur Rokaya | OFFICE 276 | Data Entry Operator/ Assistant Computer Operator
+  MATCH WORDS 4 | ID 1 | Employee ID  | श्री दीपेन्द्र पाण्डेय | Mr.Dipendra Pandaya | OFFICE 79 | Senior Division Engineer
+  MATCH WORDS 4 | ID 3 | Employee ID  | श्री राजेन्द्र प्रसाद साह | Mr. Rajendra Prasad Sah | OFFICE 77 | Senior Division Engineer
+
+Anupam Kumar [Information Officer]
+  MATCH WORDS 2 | ID 1680 | Employee ID  | अनुपम कुमार | Anupam Kumar | OFFICE 265 | Engineer
+
+Madhav Prasad Adhikari [Grievance Hearing Officer]
+  MATCH WORDS 2 | ID 338 | Employee ID  | श्री उद्धव प्रसाद अधिकारी | Mr. Udhav Prasad Adhikari | OFFICE 74 | Lab Assistant
+  MATCH WORDS 2 | ID 621 | Employee ID  | मुकुन्द प्रसाद अधिकारी | Mukunda Prasad Adhikari | OFFICE 113 | Senior Mechanic
+  MATCH WORDS 2 | ID 1365 | Employee ID  | ई.गुरु प्रसाद अधिकारी | Er.Guru Prasad Adhikari | OFFICE 98 | Senior Division Engineer
+  MATCH WORDS 2 | ID 1615 | Employee ID  | कमल प्रसाद अधिकारी | Kamal Prasad Adhikari | OFFICE 250 | Computer Operator
+
+Sudarshan upreti [Information Officer]
+  NO WORD MATCH CANDIDATE
+
+रस्किन ढकाल [Information Officer]
+  MATCH WORDS 4 | ID 919 | Employee ID  | मुकुन्दहरि ढकाल | Mukunda Hari Dhakal | OFFICE 83 | Sub Engineer
+  MATCH WORDS 4 | ID 2430 | Employee ID 1 | मुकुन्द प्रसाद लामिछाने | Mukunda Prasad Lamichhane | OFFICE 279 | Senior Division Engineer
+  MATCH WORDS 3 | ID 4 | Employee ID  | ई. तुलाकान्त चौधरी | Er. Tulakant Chaudhary | OFFICE 235 | Engineer
+  MATCH WORDS 3 | ID 21 | Employee ID  | राजेन्द्र प्रसाद बराल | Rajendra Prasad Baral | OFFICE 116 | Nayab Subba
+  MATCH WORDS 3 | ID 30 | Employee ID  | सि.डि.ई. नारायण प्रसाद लामिछाने | S.D.Er. Narayan Prasad Lamichhane | OFFICE 83 | Senior Division Engineer
+
+Er. Saarad Kumar Pandey [Information Officer]
+  MATCH WORDS 3 | ID 1643 | Employee ID  | शारद कुमार पाण्डे | Saarad Kumar Pandey | OFFICE 164 | Engineer
+
+Er. Utsav Bashyal [Grievance Hearing Officer]
+  NO WORD MATCH CANDIDATE
+
+Udayram Kathayat [Information Officer]
+  MATCH WORDS 2 | ID 169 | Employee ID  | उदयराम कठायत | Udayram Kathayat | OFFICE 104 | Engineer
+
+Dhiraj Dhakal [Information Officer]
+  MATCH WORDS 2 | ID 888 | Employee ID  | धीरज ढकाल | Dhiraj Dhakal | OFFICE 142 | Engineer
+
+Arjun Ghimire [Grievance Hearing Officer]
+  MATCH WORDS 2 | ID 149 | Employee ID  | ई. अर्जुन घिमिरे | Er. Arjun Ghimire | OFFICE 83 | Engineer
+  MATCH WORDS 2 | ID 334 | Employee ID  | श्री अर्जुन घिमिरे | Mr. Arjun Ghimire | OFFICE 74 | Engineer
+  MATCH WORDS 2 | ID 1393 | Employee ID  | अर्जुन घिमिरे | Arjun Ghimire | OFFICE 244 | Engineer
+  MATCH WORDS 2 | ID 1624 | Employee ID  | अर्जुन घिमिरे | Arjun Ghimire | OFFICE 117 | Senior Welder
+
+Pramod Kumar Yadav [Information Officer]
+  MATCH WORDS 3 | ID 812 | Employee ID  | प्रमाेद कुमार यादब | Pramod Kumar Yadav | OFFICE 125 | Senior Mechanic
+  MATCH WORDS 3 | ID 2116 | Employee ID  | श्री प्रमोद कुमार यादब | Pramod Kumar Yadav | OFFICE 78 | Nayab Subba
+  MATCH WORDS 2 | ID 47 | Employee ID  | अमरेन्द्र कुमार यादव | Amrendra Kumar Yadav | OFFICE 196 | Engineer
+  MATCH WORDS 2 | ID 74 | Employee ID  | अरबिन्द कुमार यादव | Arbind Kumar Yadav | OFFICE 175 | Sub Engineer
+  MATCH WORDS 2 | ID 89 | Employee ID  | राजेश कुमार यादव | Rajesh Kumar Yadav | OFFICE 183 | Senior Division Engineer
+
+Jagdish chaudhary [Information Officer]
+  NO WORD MATCH CANDIDATE
+
+Bijay kumar sah [Grievance Hearing Officer]
+  MATCH WORDS 2 | ID 9 | Employee ID  | श्री मनोज कुमार साह | Mr.Manoj Kumar Sah | OFFICE 80 | Account Officer
+  MATCH WORDS 2 | ID 38 | Employee ID  | कौशल कुमार शाह | Kausal Kumar Sah | OFFICE 173 | Sub Engineer
+  MATCH WORDS 2 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 98 | Engineer
+  MATCH WORDS 2 | ID 116 | Employee ID  | दिपेन्द्र कुमार साह | Dipendra Kumar Sah | OFFICE 81 | Engineer
+  MATCH WORDS 2 | ID 137 | Employee ID  | संजय कुमार साह | Sanjaya kumar sah | OFFICE 175 | Sub Engineer
+
+सुमन थापा [Grievance Hearing Officer]
+  MATCH WORDS 4 | ID 730 | Employee ID  | सुमन थापा | Suman Thapa | OFFICE 119 | Engineer
+  MATCH WORDS 3 | ID 489 | Employee ID  | मदन सिंह थापा | Madan Singh Thapa | OFFICE 84 | Account Officer
+  MATCH WORDS 3 | ID 1070 | Employee ID  | श्री संगीता थापा | Miss Sangeeta Thapa | OFFICE 234 | Sub Engineer
+  MATCH WORDS 3 | ID 1619 | Employee ID  | गगन सिं थापा | Gagan Singh Thapa | OFFICE 250 | Light Vechicle Driver
+  MATCH WORDS 3 | ID 2251 | Employee ID  | सुजन थापा मगर | Sujan Thapa Magar | OFFICE 232 | Sub Engineer
+
+श्रवण कुमार महतारा [Information Officer]
+  MATCH WORDS 7 | ID 112 | Employee ID  | श्रवण कुमार महतारा | Shrawan Kumar Mahatara | OFFICE 101 | Engineer
+  MATCH WORDS 6 | ID 234 | Employee ID  | राम किशोर महतो | Ram Kishor Mahato | OFFICE 295 | Nayab Subba
+  MATCH WORDS 6 | ID 1122 | Employee ID  | दिपेश कुमार महतो | dipesh kumar mahato | OFFICE 140 | Account Officer
+  MATCH WORDS 6 | ID 1713 | Employee ID  | ई.श्रवण कुमार मण्डल | Er.Shrawan Kumar Mandal | OFFICE 80 | Engineer
+  MATCH WORDS 6 | ID 1851 | Employee ID  | राम किशोर महतो | Ram Kishor Mahato | OFFICE 265 | Nayab Subba
+
+विनोद पुन [Grievance Hearing Officer]
+  MATCH WORDS 5 | ID 59 | Employee ID  | गोविन्द थापा मगर | Gobinda Thapa Magar | OFFICE 129 | Operator Instructor
+  MATCH WORDS 5 | ID 135 | Employee ID  | वीरेन्द्र प्रसाद साह | Birendra Prasad Sah | OFFICE 81 | Lab Assistant
+  MATCH WORDS 5 | ID 810 | Employee ID  | देवीप्रसाद निउरे | Devi prasad Niure | OFFICE 124 | Office Assistant
+  MATCH WORDS 5 | ID 1094 | Employee ID  | शिव नारायण प्रसाद साह | Shiv Narayan Prasad Sah | OFFICE 81 | Engineer
+  MATCH WORDS 5 | ID 1304 | Employee ID  | विरेन्द्र प्रसाद महत्ताे | Birendra prasad mahato | OFFICE 81 | Engineer
+doradmin@dorweb:/var/www/dor$
