@@ -1,2419 +1,2220 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
 php artisan tinker --execute='
-echo "===== DUPLICATE CONTACT VALUES =====\n";
-
 $groups = DB::table("employee_contacts as c")
     ->join("employees as e", "e.id", "=", "c.employee_master_id")
     ->whereNull("e.deleted_at")
-    ->where("c.contact_value", "!=", "")
     ->select("c.contact_type", "c.contact_value")
     ->groupBy("c.contact_type", "c.contact_value")
     ->orderBy("c.contact_type")
     ->get();
 
-$duplicates = $groups->filter(function ($item) {
-    return DB::table("employee_contacts as c")
+foreach ($groups as $item) {
+    $records = DB::table("employee_contacts as c")
         ->join("employees as e", "e.id", "=", "c.employee_master_id")
+        ->leftJoin("employee_details as d", function ($join) {
+            $join->on("d.employee_master_id", "=", "e.id")
+                ->where("d.language_id", 2);
+        })
+        ->leftJoin("employee_office_assignments as a", function ($join) {
+            $join->on("a.employee_master_id", "=", "e.id")
+                ->where("a.is_primary", 1)
+                ->whereNull("a.valid_to");
+        })
+        ->leftJoin("office_detail as od", function ($join) {
+            $join->on("od.office_id", "=", "a.office_id")
+                ->where("od.language_id", 2);
+        })
         ->whereNull("e.deleted_at")
         ->where("c.contact_type", $item->contact_type)
         ->where("c.contact_value", $item->contact_value)
-        ->distinct()
-        ->count("c.employee_master_id") > 1;
-});
+        ->select(
+            "e.id",
+            "e.employee_id",
+            "d.full_name",
+            "a.office_id",
+            "od.office_name",
+            "a.designation",
+            "c.id as contact_id"
+        )
+        ->get();
 
-echo "Duplicate contact groups: ".$duplicates->count()."\n";
-
-foreach ($duplicates as $item) {
-    echo "\n--- ".$item->contact_type.": ".$item->contact_value." ---\n";
-
-    dump(DB::table("employee_contacts as c")
-        ->join("employees as e", "e.id", "=", "c.employee_master_id")
-        ->whereNull("e.deleted_at")
-        ->where("c.contact_type", $item->contact_type)
-        ->where("c.contact_value", $item->contact_value)
-        ->orderBy("e.id")
-        ->get([
-            "e.id as employee_internal_id",
-            "e.employee_id as official_employee_id",
-            "e.is_verified",
-            "e.employment_status",
-            "c.id as contact_id",
-            "c.is_primary",
-            "c.is_verified as contact_verified",
-            "c.is_public"
-        ]));
+    if ($records->pluck("id")->unique()->count() > 1) {
+        echo "\n===== ".$item->contact_type.": ".$item->contact_value." =====\n";
+        dump($records);
+    }
 }
 '
-===== DUPLICATE CONTACT VALUES =====
-Duplicate contact groups: 57
 
---- email: 11kiloroad@gmail.com ---
-Illuminate\Support\Collection^ {#7957
+===== email: 11kiloroad@gmail.com =====
+Illuminate\Support\Collection^ {#7995
   #items: array:3 [
-    0 => {#7963
-      +"employee_internal_id": 2159
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8002
+      +"id": 2159
+      +"employee_id": null
+      +"full_name": "Binod Pun"
+      +"office_id": 232
+      +"office_name": "Gorkha Road Project, Gorkha"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 681
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7958
-      +"employee_internal_id": 2160
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8003
+      +"id": 2160
+      +"employee_id": null
+      +"full_name": "Kalyan Khadka"
+      +"office_id": 232
+      +"office_name": "Gorkha Road Project, Gorkha"
+      +"designation": "Engineer"
       +"contact_id": 682
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7962
-      +"employee_internal_id": 2247
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#7999
+      +"id": 2247
+      +"employee_id": null
+      +"full_name": "Ashik Rijal"
+      +"office_id": 232
+      +"office_name": "Gorkha Road Project, Gorkha"
+      +"designation": "Engineer"
       +"contact_id": 703
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: acc.bkgupta@gmail.com ---
-Illuminate\Support\Collection^ {#7958
+===== email: acc.bkgupta@gmail.com =====
+Illuminate\Support\Collection^ {#8003
   #items: array:2 [
-    0 => {#7964
-      +"employee_internal_id": 1266
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8000
+      +"id": 1266
+      +"employee_id": null
+      +"full_name": "Bhagwat Kumar Gupta"
+      +"office_id": 251
+      +"office_name": "Road Division, Hetauda"
+      +"designation": "Sub Engineer"
       +"contact_id": 371
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7963
-      +"employee_internal_id": 1534
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8007
+      +"id": 1534
+      +"employee_id": null
+      +"full_name": "Bhagwat Kumar Gupta"
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"designation": "Sub Engineer"
       +"contact_id": 455
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: bckrishan38@gmail.com ---
-Illuminate\Support\Collection^ {#7964
+===== email: bckrishan38@gmail.com =====
+Illuminate\Support\Collection^ {#7485
   #items: array:2 [
-    0 => {#6945
-      +"employee_internal_id": 1356
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#7993
+      +"id": 1356
+      +"employee_id": null
+      +"full_name": "Krishna Ram Koli"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 404
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7962
-      +"employee_internal_id": 2356
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8002
+      +"id": 2356
+      +"employee_id": null
+      +"full_name": "Shree Krishna Ram Koli"
+      +"office_id": 233
+      +"office_name": "Seti Highway (North Section) Chainpur-Taklakot Road Project"
+      +"designation": "Computer Officer"
       +"contact_id": 737
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: bhuwanj27@gmail.com ---
+===== email: bhuwanj27@gmail.com =====
 Illuminate\Support\Collection^ {#6945
   #items: array:2 [
-    0 => {#7965
-      +"employee_internal_id": 1646
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#7993
+      +"id": 1646
+      +"employee_id": null
+      +"full_name": "Bhuwan Chandra Joshi"
+      +"office_id": 105
+      +"office_name": "Road Division, Sanphebagar"
+      +"designation": "Sub Engineer"
       +"contact_id": 510
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7963
-      +"employee_internal_id": 2316
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8004
+      +"id": 2316
+      +"employee_id": null
+      +"full_name": "Bhuwan Chandra Joshi"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 717
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: birendramahato2030@gmail.com ---
-Illuminate\Support\Collection^ {#7965
+===== email: birendramahato2030@gmail.com =====
+Illuminate\Support\Collection^ {#8003
   #items: array:2 [
-    0 => {#7960
-      +"employee_internal_id": 928
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#7993
+      +"id": 928
+      +"employee_id": null
+      +"full_name": "Birendra Prasad Mahato"
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"designation": "Engineer"
       +"contact_id": 273
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7962
-      +"employee_internal_id": 1304
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#7998
+      +"id": 1304
+      +"employee_id": null
+      +"full_name": "Birendra prasad mahato"
+      +"office_id": 229
+      +"office_name": "Mirchaiya-Katari-Ghurmi Road Project"
+      +"designation": "Engineer"
       +"contact_id": 378
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: brightujjwal@yahoo.com ---
-Illuminate\Support\Collection^ {#7960
+===== email: brightujjwal@yahoo.com =====
+Illuminate\Support\Collection^ {#7999
   #items: array:3 [
-    0 => {#7959
-      +"employee_internal_id": 250
-      +"official_employee_id": "191214"
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#7993
+      +"id": 250
+      +"employee_id": "191214"
+      +"full_name": "Ujjwal Shrestha"
+      +"office_id": 173
+      +"office_name": "Madan Bhandari Highway Project Office, Damak"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 147
-      +"is_primary": 0
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7963
-      +"employee_internal_id": 1312
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8008
+      +"id": 1312
+      +"employee_id": null
+      +"full_name": "ujjwal shrestha"
+      +"office_id": 261
+      +"office_name": "Road Improvement and Development Project Office, Kailali"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 381
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7964
-      +"employee_internal_id": 1679
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#7995
+      +"id": 1679
+      +"employee_id": null
+      +"full_name": "Ujjwal Shrestha"
+      +"office_id": 265
+      +"office_name": "Kanchanpur-Kamala Road Project (Western Section)"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 523
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: chetan.dor@gmail.com ---
-Illuminate\Support\Collection^ {#7963
+===== email: chetan.dor@gmail.com =====
+Illuminate\Support\Collection^ {#7485
   #items: array:2 [
-    0 => {#7969
-      +"employee_internal_id": 1959
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
-      +"contact_id": 612
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
-    }
-    1 => {#7959
-      +"employee_internal_id": 2416
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
-      +"contact_id": 774
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
-
---- email: chy.krishna15@gmail.com ---
-Illuminate\Support\Collection^ {#7969
-  #items: array:2 [
-    0 => {#7965
-      +"employee_internal_id": 982
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
-      +"contact_id": 298
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
-    }
-    1 => {#7964
-      +"employee_internal_id": 2128
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
-      +"contact_id": 674
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
-
---- email: damaulidivision@gmail.com ---
-Illuminate\Support\Collection^ {#7965
-  #items: array:7 [
     0 => {#6945
-      +"employee_internal_id": 7
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+      +"id": 1959
+      +"employee_id": null
+      +"full_name": "Er. Chetan Kumar Mandal"
+      +"office_id": 80
+      +"office_name": "Road Division, Janakpur"
+      +"designation": "Engineer"
+      +"contact_id": 612
+    }
+    1 => {#8002
+      +"id": 2416
+      +"employee_id": null
+      +"full_name": "Er. Chetan Kumar Mandal"
+      +"office_id": 197
+      +"office_name": "Seti Highway (South Section) Tikapur-Lode-Chainpur Road Project"
+      +"designation": "Engineer"
+      +"contact_id": 774
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
+
+===== email: chy.krishna15@gmail.com =====
+Illuminate\Support\Collection^ {#8002
+  #items: array:2 [
+    0 => {#7485
+      +"id": 982
+      +"employee_id": null
+      +"full_name": "Krishna Kumar Chaudhary"
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"designation": "Sub Engineer"
+      +"contact_id": 298
+    }
+    1 => {#8000
+      +"id": 2128
+      +"employee_id": null
+      +"full_name": "Krishna Kumar Chaudhary"
+      +"office_id": 78
+      +"office_name": "Road Division, Lahan"
+      +"designation": "Sub Engineer"
+      +"contact_id": 674
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
+
+===== email: damaulidivision@gmail.com =====
+Illuminate\Support\Collection^ {#8003
+  #items: array:7 [
+    0 => {#7997
+      +"id": 7
+      +"employee_id": null
+      +"full_name": "Mr. Rajendra Karki"
+      +"office_id": 91
+      +"office_name": "Road Division, Damauli"
+      +"designation": "Engineer"
       +"contact_id": 2
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7959
-      +"employee_internal_id": 115
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#7996
+      +"id": 115
+      +"employee_id": null
+      +"full_name": "Mrs Manisha Bhattrai"
+      +"office_id": 91
+      +"office_name": "Road Division, Damauli"
+      +"designation": "Engineer"
       +"contact_id": 70
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7960
-      +"employee_internal_id": 365
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#7994
+      +"id": 365
+      +"employee_id": null
+      +"full_name": "Mr. Satish Subedi"
+      +"office_id": 91
+      +"office_name": "Road Division, Damauli"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 191
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    3 => {#7963
-      +"employee_internal_id": 368
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    3 => {#8008
+      +"id": 368
+      +"employee_id": null
+      +"full_name": "Mr. Amit Dhakal"
+      +"office_id": 91
+      +"office_name": "Road Division, Damauli"
+      +"designation": "Engineer"
       +"contact_id": 192
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    4 => {#7962
-      +"employee_internal_id": 1496
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    4 => {#7998
+      +"id": 1496
+      +"employee_id": null
+      +"full_name": "Mr. Raju Prasad Paudel"
+      +"office_id": 91
+      +"office_name": "Road Division, Damauli"
+      +"designation": "Engineer"
       +"contact_id": 444
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    5 => {#7968
-      +"employee_internal_id": 1582
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    5 => {#8001
+      +"id": 1582
+      +"employee_id": null
+      +"full_name": "Mr. Nakul Sapkota"
+      +"office_id": 91
+      +"office_name": "Road Division, Damauli"
+      +"designation": "Account Officer"
       +"contact_id": 487
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    6 => {#7966
-      +"employee_internal_id": 1854
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    6 => {#8009
+      +"id": 1854
+      +"employee_id": null
+      +"full_name": "Mr. Chandra Shekhar Rauniyar"
+      +"office_id": 91
+      +"office_name": "Road Division, Damauli"
+      +"designation": "Engineer"
       +"contact_id": 599
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: dbc.roadproject@gmail.com ---
-Illuminate\Support\Collection^ {#7968
+===== email: dbc.roadproject@gmail.com =====
+Illuminate\Support\Collection^ {#8009
   #items: array:3 [
-    0 => {#7964
-      +"employee_internal_id": 1426
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8003
+      +"id": 1426
+      +"employee_id": null
+      +"full_name": "Hari Prasad Subedi"
+      +"office_id": 283
+      +"office_name": "Dumre-Besishahar-Chame Road Project"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 414
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7962
-      +"employee_internal_id": 1427
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8000
+      +"id": 1427
+      +"employee_id": null
+      +"full_name": "Sachendra Mishra"
+      +"office_id": 283
+      +"office_name": "Dumre-Besishahar-Chame Road Project"
+      +"designation": "Engineer"
       +"contact_id": 415
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7963
-      +"employee_internal_id": 1428
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#8004
+      +"id": 1428
+      +"employee_id": null
+      +"full_name": "Hari Bahadur Lama"
+      +"office_id": 283
+      +"office_name": "Dumre-Besishahar-Chame Road Project"
+      +"designation": "Engineer"
       +"contact_id": 416
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: dbdurgabaral@gmail.com ---
-Illuminate\Support\Collection^ {#7962
+===== email: dbdurgabaral@gmail.com =====
+Illuminate\Support\Collection^ {#7994
   #items: array:2 [
-    0 => {#7959
-      +"employee_internal_id": 923
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#7485
+      +"id": 923
+      +"employee_id": null
+      +"full_name": "Durga Prasad Baral"
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"designation": "Nayab Subba"
       +"contact_id": 268
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7964
-      +"employee_internal_id": 1956
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8011
+      +"id": 1956
+      +"employee_id": null
+      +"full_name": "Durga Prasad Baral"
+      +"office_id": 238
+      +"office_name": "Kamala-Dhalkebar-Pathalaiya Road Project (Eastern Section)"
+      +"designation": "Nayab Subba"
       +"contact_id": 609
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: dor@dor.com ---
-Illuminate\Support\Collection^ {#7959
+===== email: dor@dor.com =====
+Illuminate\Support\Collection^ {#8001
   #items: array:27 [
-    0 => {#7965
-      +"employee_internal_id": 254
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8004
+      +"id": 254
+      +"employee_id": null
+      +"full_name": "Krishna Prasad Archaraya"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 151
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7963
-      +"employee_internal_id": 255
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#6945
+      +"id": 255
+      +"employee_id": null
+      +"full_name": "Bhawani Sankar Ghimire"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 152
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7960
-      +"employee_internal_id": 256
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#7997
+      +"id": 256
+      +"employee_id": null
+      +"full_name": "Narendra Kumar Shrestha"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 153
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    3 => {#7968
-      +"employee_internal_id": 257
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    3 => {#8007
+      +"id": 257
+      +"employee_id": null
+      +"full_name": "Mean Prasad Bhandari"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 154
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    4 => {#7975
-      +"employee_internal_id": 258
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    4 => {#8008
+      +"id": 258
+      +"employee_id": null
+      +"full_name": "Gitanjali Koirala"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 155
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    5 => {#7972
-      +"employee_internal_id": 259
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    5 => {#7996
+      +"id": 259
+      +"employee_id": null
+      +"full_name": "Laxman Devkota"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 156
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    6 => {#7976
-      +"employee_internal_id": 260
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    6 => {#8002
+      +"id": 260
+      +"employee_id": null
+      +"full_name": "Ghahendra Shrestha"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 157
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    7 => {#7973
-      +"employee_internal_id": 261
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    7 => {#8014
+      +"id": 261
+      +"employee_id": null
+      +"full_name": "Shushil Prasad Bhandari"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 158
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    8 => {#7974
-      +"employee_internal_id": 262
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    8 => {#7999
+      +"id": 262
+      +"employee_id": null
+      +"full_name": "Aanand Kumar Shrestha"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 159
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    9 => {#7961
-      +"employee_internal_id": 263
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    9 => {#7993
+      +"id": 263
+      +"employee_id": null
+      +"full_name": "Aanand Kumar Karna"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 160
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    10 => {#7967
-      +"employee_internal_id": 264
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    10 => {#8013
+      +"id": 264
+      +"employee_id": null
+      +"full_name": "Prakash Paudel"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 161
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    11 => {#7957
-      +"employee_internal_id": 265
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    11 => {#8012
+      +"id": 265
+      +"employee_id": null
+      +"full_name": "Sumitra Adhikari"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 162
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    12 => {#7958
-      +"employee_internal_id": 266
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    12 => {#8015
+      +"id": 266
+      +"employee_id": null
+      +"full_name": "Birendra Kumar Yadav"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 163
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    13 => {#7979
-      +"employee_internal_id": 267
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    13 => {#8016
+      +"id": 267
+      +"employee_id": null
+      +"full_name": "Narayan Prasad Lamichane"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 164
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    14 => {#7969
-      +"employee_internal_id": 268
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    14 => {#8017
+      +"id": 268
+      +"employee_id": null
+      +"full_name": "Ram Bhadur Thapa"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 165
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    15 => {#7978
-      +"employee_internal_id": 269
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    15 => {#8018
+      +"id": 269
+      +"employee_id": null
+      +"full_name": "Gita Pudasaini"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 166
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    16 => {#7977
-      +"employee_internal_id": 270
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    16 => {#8019
+      +"id": 270
+      +"employee_id": null
+      +"full_name": "Daje Tamrakar"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 167
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    17 => {#7980
-      +"employee_internal_id": 271
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    17 => {#8020
+      +"id": 271
+      +"employee_id": null
+      +"full_name": "Laxman Datta Joshi"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 168
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    18 => {#7981
-      +"employee_internal_id": 272
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    18 => {#8021
+      +"id": 272
+      +"employee_id": null
+      +"full_name": "Dipesh Munkarmi"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 169
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    19 => {#7982
-      +"employee_internal_id": 273
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    19 => {#8022
+      +"id": 273
+      +"employee_id": null
+      +"full_name": "Kalpana Tamang"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 170
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    20 => {#7983
-      +"employee_internal_id": 274
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    20 => {#8023
+      +"id": 274
+      +"employee_id": null
+      +"full_name": "Bishnulal Shrestha"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 171
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    21 => {#7984
-      +"employee_internal_id": 275
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    21 => {#8024
+      +"id": 275
+      +"employee_id": null
+      +"full_name": "Aamar Nath Shrestha"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 172
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    22 => {#7985
-      +"employee_internal_id": 276
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    22 => {#8025
+      +"id": 276
+      +"employee_id": null
+      +"full_name": "Majila Shrestha"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 173
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    23 => {#7986
-      +"employee_internal_id": 277
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    23 => {#8026
+      +"id": 277
+      +"employee_id": null
+      +"full_name": "Rajesh Kumar Yadav"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 174
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    24 => {#7987
-      +"employee_internal_id": 278
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    24 => {#8027
+      +"id": 278
+      +"employee_id": null
+      +"full_name": "Satya Raj Sapkota"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 175
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    25 => {#7988
-      +"employee_internal_id": 279
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    25 => {#8028
+      +"id": 279
+      +"employee_id": null
+      +"full_name": "Prakash paudel"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 176
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    26 => {#7989
-      +"employee_internal_id": 288
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    26 => {#8029
+      +"id": 288
+      +"employee_id": null
+      +"full_name": "Dharma"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 182
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: dorshahidmarga@gmail.com ---
-Illuminate\Support\Collection^ {#7988
+===== email: dorshahidmarga@gmail.com =====
+Illuminate\Support\Collection^ {#8029
   #items: array:9 [
-    0 => {#7982
-      +"employee_internal_id": 2025
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8001
+      +"id": 2025
+      +"employee_id": null
+      +"full_name": "Er. Kiran Ghimire"
+      +"office_id": 279
+      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
+      +"designation": "Engineer"
       +"contact_id": 649
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7987
-      +"employee_internal_id": 2258
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8022
+      +"id": 2258
+      +"employee_id": null
+      +"full_name": "Hikmat Kumar Roka Magar"
+      +"office_id": 279
+      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
+      +"designation": "Computer Operator"
       +"contact_id": 704
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7986
-      +"employee_internal_id": 2259
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#8019
+      +"id": 2259
+      +"employee_id": null
+      +"full_name": "Rajendra Pokhrel"
+      +"office_id": 279
+      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
+      +"designation": "Nayab Subba"
       +"contact_id": 705
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    3 => {#7981
-      +"employee_internal_id": 2260
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    3 => {#8021
+      +"id": 2260
+      +"employee_id": null
+      +"full_name": "Pitamber Banjade"
+      +"office_id": 279
+      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
+      +"designation": "Chief Account Officer"
       +"contact_id": 706
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    4 => {#7983
-      +"employee_internal_id": 2270
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    4 => {#8018
+      +"id": 2270
+      +"employee_id": null
+      +"full_name": "Nabin Pun Magar"
+      +"office_id": 279
+      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
+      +"designation": "Office Assistant"
       +"contact_id": 712
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    5 => {#7980
-      +"employee_internal_id": 2272
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    5 => {#8017
+      +"id": 2272
+      +"employee_id": null
+      +"full_name": "Sub. Er. Ratish Kumar Shah"
+      +"office_id": 279
+      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
+      +"designation": "Sub Engineer"
       +"contact_id": 713
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    6 => {#7977
-      +"employee_internal_id": 2275
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    6 => {#8016
+      +"id": 2275
+      +"employee_id": null
+      +"full_name": "Sub.Er. Aman Mandal"
+      +"office_id": 279
+      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
+      +"designation": "Sub Engineer"
       +"contact_id": 714
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    7 => {#7978
-      +"employee_internal_id": 2276
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    7 => {#8015
+      +"id": 2276
+      +"employee_id": null
+      +"full_name": "Sub.Er. Kashiram Chaudhari"
+      +"office_id": 279
+      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
+      +"designation": "Sub Engineer"
       +"contact_id": 715
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    8 => {#7969
-      +"employee_internal_id": 2430
-      +"official_employee_id": "1"
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    8 => {#8012
+      +"id": 2430
+      +"employee_id": "1"
+      +"full_name": "Mukunda Prasad Lamichhane"
+      +"office_id": 279
+      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 790
-      +"is_primary": 0
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: drochandranigahpur@gmail.com ---
-Illuminate\Support\Collection^ {#7978
+===== email: drochandranigahpur@gmail.com =====
+Illuminate\Support\Collection^ {#8015
   #items: array:4 [
-    0 => {#7987
-      +"employee_internal_id": 383
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8021
+      +"id": 383
+      +"employee_id": null
+      +"full_name": "arbinda kumar gupta"
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 195
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7977
-      +"employee_internal_id": 385
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8022
+      +"id": 385
+      +"employee_id": null
+      +"full_name": "Rameshwor Prasad shah"
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"designation": "Engineer"
       +"contact_id": 197
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7980
-      +"employee_internal_id": 921
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#8023
+      +"id": 921
+      +"employee_id": null
+      +"full_name": "Daroga Prasad"
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 266
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    3 => {#7982
-      +"employee_internal_id": 929
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    3 => {#8001
+      +"id": 929
+      +"employee_id": null
+      +"full_name": "Suman Yogesh"
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 274
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: drocjirukum@gmail.com ---
-Illuminate\Support\Collection^ {#7980
+===== email: drocjirukum@gmail.com =====
+Illuminate\Support\Collection^ {#8029
   #items: array:3 [
-    0 => {#7989
-      +"employee_internal_id": 2404
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8012
+      +"id": 2404
+      +"employee_id": null
+      +"full_name": "Braham Kumar Khadka"
+      +"office_id": 102
+      +"office_name": "Road Division Chaurjahari"
+      +"designation": "Nayab Subba"
       +"contact_id": 762
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7977
-      +"employee_internal_id": 2405
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8019
+      +"id": 2405
+      +"employee_id": null
+      +"full_name": "Naresh Prasad Devkota"
+      +"office_id": 102
+      +"office_name": "Road Division Chaurjahari"
+      +"designation": "Sub Engineer"
       +"contact_id": 763
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7987
-      +"employee_internal_id": 2406
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#8020
+      +"id": 2406
+      +"employee_id": null
+      +"full_name": "Sagar Kumar Singh"
+      +"office_id": 102
+      +"office_name": "Road Division Chaurjahari"
+      +"designation": "Sub Engineer"
       +"contact_id": 764
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: drodng@gmail.com ---
-Illuminate\Support\Collection^ {#7977
+===== email: drodng@gmail.com =====
+Illuminate\Support\Collection^ {#7999
   #items: array:2 [
-    0 => {#7976
-      +"employee_internal_id": 96
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8028
+      +"id": 96
+      +"employee_id": null
+      +"full_name": "Hum Bahadur Saru Magar"
+      +"office_id": 98
+      +"office_name": "Road Division, Dang"
+      +"designation": "Account Officer"
       +"contact_id": 58
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7989
-      +"employee_internal_id": 108
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8013
+      +"id": 108
+      +"employee_id": null
+      +"full_name": "Khadga Lal Shrestha"
+      +"office_id": 98
+      +"office_name": "Road Division, Dang"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 66
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: drolahan@gmail.com ---
-Illuminate\Support\Collection^ {#7976
+===== email: drolahan@gmail.com =====
+Illuminate\Support\Collection^ {#8028
   #items: array:2 [
-    0 => {#7978
-      +"employee_internal_id": 2109
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8012
+      +"id": 2109
+      +"employee_id": null
+      +"full_name": "DE. Dhrub kumar Jha"
+      +"office_id": 78
+      +"office_name": "Road Division, Lahan"
+      +"designation": "Chief Adminstrative Officer"
       +"contact_id": 666
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7987
-      +"employee_internal_id": 2114
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8014
+      +"id": 2114
+      +"employee_id": null
+      +"full_name": "Er. Shiv Narayan Prasad Sah"
+      +"office_id": 78
+      +"office_name": "Road Division, Lahan"
+      +"designation": "Engineer"
       +"contact_id": 667
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: drolalitpur075@gmail.com ---
-Illuminate\Support\Collection^ {#7978
+===== email: drolalitpur075@gmail.com =====
+Illuminate\Support\Collection^ {#8018
   #items: array:4 [
-    0 => {#7986
-      +"employee_internal_id": 1331
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8020
+      +"id": 1331
+      +"employee_id": null
+      +"full_name": "Mr. Rakesh Maharjan"
+      +"office_id": 88
+      +"office_name": "Road Division, Lalitpur"
+      +"designation": "Light Vechicle Driver"
       +"contact_id": 396
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7989
-      +"employee_internal_id": 1336
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8023
+      +"id": 1336
+      +"employee_id": null
+      +"full_name": "Mr. Prem Thokar"
+      +"office_id": 88
+      +"office_name": "Road Division, Lalitpur"
+      +"designation": "Light Vechicle Driver"
       +"contact_id": 397
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7980
-      +"employee_internal_id": 2399
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#7999
+      +"id": 2399
+      +"employee_id": null
+      +"full_name": "Mr. Yograj Upreti"
+      +"office_id": 88
+      +"office_name": "Road Division, Lalitpur"
+      +"designation": "Office Assistant"
       +"contact_id": 757
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    3 => {#7977
-      +"employee_internal_id": 2400
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    3 => {#8016
+      +"id": 2400
+      +"employee_id": null
+      +"full_name": "Mr. Krishna Bhujel"
+      +"office_id": 88
+      +"office_name": "Road Division, Lalitpur"
+      +"designation": "Second Mechanic"
       +"contact_id": 758
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: dronepalgunj@gmail.com ---
-Illuminate\Support\Collection^ {#7980
+===== email: dronepalgunj@gmail.com =====
+Illuminate\Support\Collection^ {#8019
   #items: array:2 [
-    0 => {#7988
-      +"employee_internal_id": 452
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8012
+      +"id": 452
+      +"employee_id": null
+      +"full_name": "Dipendra Bahadur Bista"
+      +"office_id": 99
+      +"office_name": "Road Division, Nepalgunj"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 206
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7989
-      +"employee_internal_id": 1233
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8017
+      +"id": 1233
+      +"employee_id": null
+      +"full_name": "Basant Bahadur Shahi"
+      +"office_id": 99
+      +"office_name": "Road Division, Nepalgunj"
+      +"designation": "Account Officer"
       +"contact_id": 356
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: dropalpa@gmail.com ---
-Illuminate\Support\Collection^ {#7988
+===== email: dropalpa@gmail.com =====
+Illuminate\Support\Collection^ {#8020
   #items: array:11 [
-    0 => {#7969
-      +"employee_internal_id": 68
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8016
+      +"id": 68
+      +"employee_id": null
+      +"full_name": "Pabitra Mani Acharya"
+      +"office_id": 94
+      +"office_name": "Road Division, Palpa"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 33
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7977
-      +"employee_internal_id": 76
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8021
+      +"id": 76
+      +"employee_id": null
+      +"full_name": "Maheshwor Lamsal"
+      +"office_id": 94
+      +"office_name": "Road Division, Palpa"
+      +"designation": "Engineer"
       +"contact_id": 40
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7982
-      +"employee_internal_id": 1245
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#8015
+      +"id": 1245
+      +"employee_id": null
+      +"full_name": "Pabitramani Acharya"
+      +"office_id": 94
+      +"office_name": "Road Division, Palpa"
+      +"designation": "Engineer"
       +"contact_id": 366
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    3 => {#7978
-      +"employee_internal_id": 1246
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    3 => {#8022
+      +"id": 1246
+      +"employee_id": null
+      +"full_name": "Himansu Kunwar"
+      +"office_id": 94
+      +"office_name": "Road Division, Palpa"
+      +"designation": "Engineer"
       +"contact_id": 367
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    4 => {#7987
-      +"employee_internal_id": 1697
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    4 => {#8014
+      +"id": 1697
+      +"employee_id": null
+      +"full_name": "Deepak B.K."
+      +"office_id": 94
+      +"office_name": "Road Division, Palpa"
+      +"designation": "Engineer"
       +"contact_id": 536
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    5 => {#7972
-      +"employee_internal_id": 1964
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    5 => {#8001
+      +"id": 1964
+      +"employee_id": null
+      +"full_name": "Mukti Ram Bashyal"
+      +"office_id": 94
+      +"office_name": "Road Division, Palpa"
+      +"designation": "Computer Operator"
       +"contact_id": 615
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    6 => {#7981
-      +"employee_internal_id": 2263
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    6 => {#8026
+      +"id": 2263
+      +"employee_id": null
+      +"full_name": "Pawan Subedi"
+      +"office_id": 94
+      +"office_name": "Road Division, Palpa"
+      +"designation": "Engineer"
       +"contact_id": 707
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    7 => {#7973
-      +"employee_internal_id": 2264
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    7 => {#8046
+      +"id": 2264
+      +"employee_id": null
+      +"full_name": "Nisha Sharma"
+      +"office_id": 94
+      +"office_name": "Road Division, Palpa"
+      +"designation": "Sub Engineer"
       +"contact_id": 708
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    8 => {#7976
-      +"employee_internal_id": 2265
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    8 => {#8027
+      +"id": 2265
+      +"employee_id": null
+      +"full_name": "Tika Bahadur Thapa Magar"
+      +"office_id": 94
+      +"office_name": "Road Division, Palpa"
+      +"designation": "Sub Engineer"
       +"contact_id": 709
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    9 => {#7974
-      +"employee_internal_id": 2266
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    9 => {#8025
+      +"id": 2266
+      +"employee_id": null
+      +"full_name": "Sangam Bhusal"
+      +"office_id": 94
+      +"office_name": "Road Division, Palpa"
+      +"designation": "Sub Engineer"
       +"contact_id": 710
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    10 => {#7983
-      +"employee_internal_id": 2267
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    10 => {#8050
+      +"id": 2267
+      +"employee_id": null
+      +"full_name": "Rasul Rain"
+      +"office_id": 94
+      +"office_name": "Road Division, Palpa"
+      +"designation": "Sub Engineer"
       +"contact_id": 711
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: dropkr@gmail.com ---
-Illuminate\Support\Collection^ {#7974
+===== email: dropkr@gmail.com =====
+Illuminate\Support\Collection^ {#8002
   #items: array:2 [
-    0 => {#7978
-      +"employee_internal_id": 1060
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#7993
+      +"id": 1060
+      +"employee_id": null
+      +"full_name": "Narayan datta Bhandari"
+      +"office_id": 92
+      +"office_name": "Road Division, Pokhara"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 321
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7976
-      +"employee_internal_id": 2174
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#7999
+      +"id": 2174
+      +"employee_id": null
+      +"full_name": "Raju Pandey"
+      +"office_id": 92
+      +"office_name": "Road Division, Pokhara"
+      +"designation": "Account Officer"
       +"contact_id": 686
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: eryadavrajesh@gmail.com ---
-Illuminate\Support\Collection^ {#7978
+===== email: eryadavrajesh@gmail.com =====
+Illuminate\Support\Collection^ {#8027
   #items: array:2 [
-    0 => {#7969
-      +"employee_internal_id": 89
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#7993
+      +"id": 89
+      +"employee_id": null
+      +"full_name": "Rajesh Kumar Yadav"
+      +"office_id": 185
+      +"office_name": "Mahakali Bridge Project"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 52
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7983
-      +"employee_internal_id": 993
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8015
+      +"id": 993
+      +"employee_id": null
+      +"full_name": "Rajesh Kumar Yadav"
+      +"office_id": 183
+      +"office_name": "Postal Highway Directorate, Project Office, Kapilvastu"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 302
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: girianup47@yahoo.com ---
-Illuminate\Support\Collection^ {#7969
+===== email: girianup47@yahoo.com =====
+Illuminate\Support\Collection^ {#8022
   #items: array:2 [
-    0 => {#7987
-      +"employee_internal_id": 251
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8046
+      +"id": 251
+      +"employee_id": null
+      +"full_name": "sharmila deshar"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 148
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7976
-      +"employee_internal_id": 252
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8001
+      +"id": 252
+      +"employee_id": null
+      +"full_name": "Veshraj Joshi"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 149
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: giriraj1154@gmail.com ---
-Illuminate\Support\Collection^ {#7987
+===== email: giriraj1154@gmail.com =====
+Illuminate\Support\Collection^ {#8046
   #items: array:2 [
-    0 => {#7981
-      +"employee_internal_id": 131
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8050
+      +"id": 131
+      +"employee_id": null
+      +"full_name": "Nawaraj Giri"
+      +"office_id": 268
+      +"office_name": "Madan Bhandari Highway Project Office, Surkhet"
+      +"designation": "Sub Engineer"
       +"contact_id": 83
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7983
-      +"employee_internal_id": 1602
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8014
+      +"id": 1602
+      +"employee_id": null
+      +"full_name": "Nabaraj Giri"
+      +"office_id": 98
+      +"office_name": "Road Division, Dang"
+      +"designation": "Sub Engineer"
       +"contact_id": 500
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: hedpokhara@dor.gov.np ---
-Illuminate\Support\Collection^ {#7981
+===== email: hedpokhara@dor.gov.np =====
+Illuminate\Support\Collection^ {#8014
   #items: array:2 [
-    0 => {#7973
-      +"employee_internal_id": 2401
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8046
+      +"id": 2401
+      +"employee_id": null
+      +"full_name": "Rajan Man Shrestha"
+      +"office_id": 116
+      +"office_name": "Heavy Equipment Division, Pokhara"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 759
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7976
-      +"employee_internal_id": 2402
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8027
+      +"id": 2402
+      +"employee_id": null
+      +"full_name": "Rupesh Yadav"
+      +"office_id": 116
+      +"office_name": "Heavy Equipment Division, Pokhara"
+      +"designation": "Engineer"
       +"contact_id": 760
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: hedpokhara@gmail.com ---
-Illuminate\Support\Collection^ {#7973
+===== email: hedpokhara@gmail.com =====
+Illuminate\Support\Collection^ {#8020
   #items: array:3 [
-    0 => {#7982
-      +"employee_internal_id": 1464
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#7993
+      +"id": 1464
+      +"employee_id": null
+      +"full_name": "Tekraj Bohara"
+      +"office_id": 116
+      +"office_name": "Heavy Equipment Division, Pokhara"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 427
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7983
-      +"employee_internal_id": 1491
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#7999
+      +"id": 1491
+      +"employee_id": null
+      +"full_name": "Ramkrishna Shrestha"
+      +"office_id": 116
+      +"office_name": "Heavy Equipment Division, Pokhara"
+      +"designation": "Engineer"
       +"contact_id": 440
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7969
-      +"employee_internal_id": 2026
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#8025
+      +"id": 2026
+      +"employee_id": null
+      +"full_name": "Shankar Thapa"
+      +"office_id": 116
+      +"office_name": "Heavy Equipment Division, Pokhara"
+      +"designation": "Computer Operator"
       +"contact_id": 650
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: hombaral54@gmail.com ---
-Illuminate\Support\Collection^ {#7983
+===== email: hombaral54@gmail.com =====
+Illuminate\Support\Collection^ {#8025
   #items: array:2 [
-    0 => {#7972
-      +"employee_internal_id": 220
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8020
+      +"id": 220
+      +"employee_id": null
+      +"full_name": "HoM Nath  Baral"
+      +"office_id": 271
+      +"office_name": "Tamor Corridor (Subhangkhola-Dobhan-Olangchunggola) Road Project"
+      +"designation": "Nayab Subba"
       +"contact_id": 128
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7982
-      +"employee_internal_id": 2438
-      +"official_employee_id": "202834"
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8026
+      +"id": 2438
+      +"employee_id": "202834"
+      +"full_name": "Homnath Baral"
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"designation": "Nayab Subba"
       +"contact_id": 837
-      +"is_primary": 0
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: kckhima11@gmail.com ---
-Illuminate\Support\Collection^ {#7972
+===== email: kckhima11@gmail.com =====
+Illuminate\Support\Collection^ {#8020
   #items: array:2 [
-    0 => {#7981
-      +"employee_internal_id": 1322
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#7993
+      +"id": 1322
+      +"employee_id": null
+      +"full_name": "Mrs. Khima K.C."
+      +"office_id": 88
+      +"office_name": "Road Division, Lalitpur"
+      +"designation": "Nayab Subba"
       +"contact_id": 388
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7969
-      +"employee_internal_id": 1729
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8022
+      +"id": 1729
+      +"employee_id": null
+      +"full_name": "Khima K.C."
+      +"office_id": 152
+      +"office_name": "Kathmandu Ring Road Improvement Project"
+      +"designation": "Nayab Subba"
       +"contact_id": 555
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: koharomprakash9@gmail.com ---
-Illuminate\Support\Collection^ {#7981
+===== email: koharomprakash9@gmail.com =====
+Illuminate\Support\Collection^ {#8050
   #items: array:2 [
-    0 => {#7987
-      +"employee_internal_id": 122
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8002
+      +"id": 122
+      +"employee_id": null
+      +"full_name": "OM PRAKASH KOHAR"
+      +"office_id": 276
+      +"office_name": "Karnali Corridor North Section (Hilsa-Simikot Road Project)"
+      +"designation": "Engineer"
       +"contact_id": 74
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7982
-      +"employee_internal_id": 2036
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8016
+      +"id": 2036
+      +"employee_id": null
+      +"full_name": "Om prakash Kohar"
+      +"office_id": 95
+      +"office_name": "Road Division, Butwal"
+      +"designation": "Engineer"
       +"contact_id": 652
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: ltamang827@gmail.com ---
-Illuminate\Support\Collection^ {#7987
+===== email: ltamang827@gmail.com =====
+Illuminate\Support\Collection^ {#8026
   #items: array:2 [
-    0 => {#7977
-      +"employee_internal_id": 1804
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8002
+      +"id": 1804
+      +"employee_id": null
+      +"full_name": "Laxmi Tamang"
+      +"office_id": 195
+      +"office_name": "Sagarmatha Lokmarg (Gaighat Diktel) Road Project"
+      +"designation": "Nayab Subba"
       +"contact_id": 592
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7969
-      +"employee_internal_id": 2150
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8015
+      +"id": 2150
+      +"employee_id": null
+      +"full_name": "Laxmi Tamang"
+      +"office_id": 264
+      +"office_name": "Kanchanpur-Kamala Road Project (Eastern Section)"
+      +"designation": "Nayab Subba"
       +"contact_id": 680
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: madansingh2070@gmail.com ---
-Illuminate\Support\Collection^ {#7977
+===== email: madansingh2070@gmail.com =====
+Illuminate\Support\Collection^ {#8015
   #items: array:2 [
-    0 => {#7976
-      +"employee_internal_id": 926
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8026
+      +"id": 926
+      +"employee_id": null
+      +"full_name": "Madan Mohan Kumar Singh"
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"designation": "Engineer"
       +"contact_id": 271
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7982
-      +"employee_internal_id": 1263
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#7993
+      +"id": 1263
+      +"employee_id": null
+      +"full_name": "Madan Mohan Kumar Singh"
+      +"office_id": 251
+      +"office_name": "Road Division, Hetauda"
+      +"designation": "Engineer"
       +"contact_id": 369
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: me_shiv@hotmail.com ---
-Illuminate\Support\Collection^ {#7976
+===== email: me_shiv@hotmail.com =====
+Illuminate\Support\Collection^ {#8022
   #items: array:2 [
-    0 => {#7978
-      +"employee_internal_id": 392
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8014
+      +"id": 392
+      +"employee_id": null
+      +"full_name": "Shiva Nath Misra"
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"designation": "Sub Engineer"
       +"contact_id": 198
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7969
-      +"employee_internal_id": 1324
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#7999
+      +"id": 1324
+      +"employee_id": null
+      +"full_name": "Mr. Shiv Nath Mishra"
+      +"office_id": 88
+      +"office_name": "Road Division, Lalitpur"
+      +"designation": "Sub Engineer"
       +"contact_id": 390
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: mishrakeshab2856@gmail.com ---
-Illuminate\Support\Collection^ {#7978
+===== email: mishrakeshab2856@gmail.com =====
+Illuminate\Support\Collection^ {#7999
   #items: array:2 [
-    0 => {#7973
-      +"employee_internal_id": 239
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8022
+      +"id": 239
+      +"employee_id": null
+      +"full_name": "Er. Keshab Dutt Mishra"
+      +"office_id": 197
+      +"office_name": "Seti Highway (South Section) Tikapur-Lode-Chainpur Road Project"
+      +"designation": "Engineer"
       +"contact_id": 138
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7982
-      +"employee_internal_id": 1186
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8026
+      +"id": 1186
+      +"employee_id": null
+      +"full_name": "Keshab Datt Mishra"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 343
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: mprpwestern@dor.gov.np ---
-Illuminate\Support\Collection^ {#7973
+===== email: mprpwestern@dor.gov.np =====
+Illuminate\Support\Collection^ {#8026
   #items: array:5 [
-    0 => {#7983
-      +"employee_internal_id": 1190
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#7999
+      +"id": 1190
+      +"employee_id": null
+      +"full_name": "Anant Baral"
+      +"office_id": 177
+      +"office_name": "Muglin-Pokhara Road Project (Western Section)"
+      +"designation": "Engineer"
       +"contact_id": 346
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7969
-      +"employee_internal_id": 1191
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8002
+      +"id": 1191
+      +"employee_id": null
+      +"full_name": "Mahesh Dhakal"
+      +"office_id": 177
+      +"office_name": "Muglin-Pokhara Road Project (Western Section)"
+      +"designation": "Account Officer"
       +"contact_id": 347
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7977
-      +"employee_internal_id": 1192
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#8021
+      +"id": 1192
+      +"employee_id": null
+      +"full_name": "Narayan Prasad Poudel"
+      +"office_id": 177
+      +"office_name": "Muglin-Pokhara Road Project (Western Section)"
+      +"designation": "Nayab Subba"
       +"contact_id": 348
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    3 => {#7976
-      +"employee_internal_id": 1193
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    3 => {#8050
+      +"id": 1193
+      +"employee_id": null
+      +"full_name": "Sudip Koirala"
+      +"office_id": 177
+      +"office_name": "Muglin-Pokhara Road Project (Western Section)"
+      +"designation": "Computer Operator"
       +"contact_id": 349
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    4 => {#7981
-      +"employee_internal_id": 1194
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    4 => {#8019
+      +"id": 1194
+      +"employee_id": null
+      +"full_name": "Man Kumari Paudel"
+      +"office_id": 177
+      +"office_name": "Muglin-Pokhara Road Project (Western Section)"
+      +"designation": "Office Assistant"
       +"contact_id": 350
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: nandaraj508@gmail.com ---
-Illuminate\Support\Collection^ {#7976
+===== email: nandaraj508@gmail.com =====
+Illuminate\Support\Collection^ {#8050
   #items: array:2 [
-    0 => {#7988
-      +"employee_internal_id": 438
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8022
+      +"id": 438
+      +"employee_id": null
+      +"full_name": "Nandaraj Giri"
+      +"office_id": 101
+      +"office_name": "Road Division Jumla"
+      +"designation": "Nayab Subba"
       +"contact_id": 203
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7977
-      +"employee_internal_id": 1911
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8015
+      +"id": 1911
+      +"employee_id": null
+      +"full_name": "Nanda Raj Giri"
+      +"office_id": 282
+      +"office_name": "Nagma-Gamgadhi-Nakchalagna Road Project"
+      +"designation": "Nayab Subba"
       +"contact_id": 603
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: nirajshakya16@gmail.com ---
-Illuminate\Support\Collection^ {#7988
+===== email: nirajshakya16@gmail.com =====
+Illuminate\Support\Collection^ {#8022
   #items: array:2 [
-    0 => {#7963
-      +"employee_internal_id": 381
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#7999
+      +"id": 381
+      +"employee_id": null
+      +"full_name": "Er. Niraj Sakya"
+      +"office_id": 98
+      +"office_name": "Road Division, Dang"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 193
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7981
-      +"employee_internal_id": 1699
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8026
+      +"id": 1699
+      +"employee_id": null
+      +"full_name": "Niraj Shakya"
+      +"office_id": 264
+      +"office_name": "Kanchanpur-Kamala Road Project (Eastern Section)"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 537
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: ojhapawan061@gmail.com ---
-Illuminate\Support\Collection^ {#7963
+===== email: ojhapawan061@gmail.com =====
+Illuminate\Support\Collection^ {#8022
   #items: array:2 [
-    0 => {#7975
-      +"employee_internal_id": 1538
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8026
+      +"id": 1538
+      +"employee_id": null
+      +"full_name": "Pawan Kumar Ojha"
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"designation": "Sub Engineer"
       +"contact_id": 459
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7977
-      +"employee_internal_id": 2019
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8020
+      +"id": 2019
+      +"employee_id": null
+      +"full_name": "Pawan Ojha"
+      +"office_id": 251
+      +"office_name": "Road Division, Hetauda"
+      +"designation": "Sub Engineer"
       +"contact_id": 646
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: pcb.dor@gmail.com ---
-Illuminate\Support\Collection^ {#7975
+===== email: pcb.dor@gmail.com =====
+Illuminate\Support\Collection^ {#8020
   #items: array:2 [
-    0 => {#7983
-      +"employee_internal_id": 2328
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8022
+      +"id": 2328
+      +"employee_id": null
+      +"full_name": "Prakash Chandra Bhandari"
+      +"office_id": 267
+      +"office_name": "Muglin-Pokhara Road Project (Eastern Section)"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 723
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7981
-      +"employee_internal_id": 2396
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#7993
+      +"id": 2396
+      +"employee_id": null
+      +"full_name": "Mr. Prakash Chandra Bhandari"
+      +"office_id": 88
+      +"office_name": "Road Division, Lalitpur"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 754
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: pdhami797@gmail.com ---
-Illuminate\Support\Collection^ {#7983
+===== email: pdhami797@gmail.com =====
+Illuminate\Support\Collection^ {#8021
   #items: array:2 [
-    0 => {#7969
-      +"employee_internal_id": 1352
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8015
+      +"id": 1352
+      +"employee_id": null
+      +"full_name": "Pankaj Singh Dhami"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 401
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7977
-      +"employee_internal_id": 1419
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8014
+      +"id": 1419
+      +"employee_id": null
+      +"full_name": "Er. Pankaj Singh Dhami"
+      +"office_id": 103
+      +"office_name": "Road Division, Mahendranagar"
+      +"designation": "Engineer"
       +"contact_id": 413
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: poras.gnp@gmail.com ---
-Illuminate\Support\Collection^ {#7969
+===== email: poras.gnp@gmail.com =====
+Illuminate\Support\Collection^ {#8015
   #items: array:2 [
-    0 => {#7989
-      +"employee_internal_id": 233
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8026
+      +"id": 233
+      +"employee_id": null
+      +"full_name": "Girish Nandan Prasad Poras"
+      +"office_id": 275
+      +"office_name": "Bheri Corridor (Jajarkot-Dunai-Marim-Tinje Dho) Road Project"
+      +"designation": "Engineer"
       +"contact_id": 134
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7981
-      +"employee_internal_id": 1482
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8019
+      +"id": 1482
+      +"employee_id": null
+      +"full_name": "Girish Nandan Prasad Poras"
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"designation": "Engineer"
       +"contact_id": 436
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: poweredbymanish@gmail.com ---
-Illuminate\Support\Collection^ {#7989
+===== email: poweredbymanish@gmail.com =====
+Illuminate\Support\Collection^ {#8019
   #items: array:2 [
-    0 => {#7973
-      +"employee_internal_id": 481
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8015
+      +"id": 481
+      +"employee_id": null
+      +"full_name": "Manish Mahato"
+      +"office_id": 131
+      +"office_name": "Road Division Harkapur"
+      +"designation": "Sub Engineer"
       +"contact_id": 219
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7977
-      +"employee_internal_id": 1141
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#7999
+      +"id": 1141
+      +"employee_id": null
+      +"full_name": "Manish Mahato"
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"designation": "Sub Engineer"
       +"contact_id": 338
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: ramala99@gmail.com ---
-Illuminate\Support\Collection^ {#7973
+===== email: ramala99@gmail.com =====
+Illuminate\Support\Collection^ {#7999
   #items: array:2 [
-    0 => {#7976
-      +"employee_internal_id": 1187
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8019
+      +"id": 1187
+      +"employee_id": null
+      +"full_name": "Ram Bahadur Majhi"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 344
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7981
-      +"employee_internal_id": 2349
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8050
+      +"id": 2349
+      +"employee_id": null
+      +"full_name": "Ram Bahadur Majhi"
+      +"office_id": 197
+      +"office_name": "Seti Highway (South Section) Tikapur-Lode-Chainpur Road Project"
+      +"designation": "Accountant"
       +"contact_id": 731
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: ramkumardeo2@gmail.com ---
-Illuminate\Support\Collection^ {#7976
+===== email: ramkumardeo2@gmail.com =====
+Illuminate\Support\Collection^ {#8020
   #items: array:2 [
-    0 => {#7988
-      +"employee_internal_id": 238
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8016
+      +"id": 238
+      +"employee_id": null
+      +"full_name": "Er. Ram Kumar Deo"
+      +"office_id": 197
+      +"office_name": "Seti Highway (South Section) Tikapur-Lode-Chainpur Road Project"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 137
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7977
-      +"employee_internal_id": 1969
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8001
+      +"id": 1969
+      +"employee_id": null
+      +"full_name": "Ram Kumar Deo"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 616
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: rd_bharatpur@dor.gov.np ---
-Illuminate\Support\Collection^ {#7988
+===== email: rd_bharatpur@dor.gov.np =====
+Illuminate\Support\Collection^ {#8016
   #items: array:8 [
-    0 => {#7963
-      +"employee_internal_id": 14
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8015
+      +"id": 14
+      +"employee_id": null
+      +"full_name": "Er. Krishna Prasad Acharya"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Engineer"
       +"contact_id": 5
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7981
-      +"employee_internal_id": 30
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8022
+      +"id": 30
+      +"employee_id": null
+      +"full_name": "S.D.Er. Narayan Prasad Lamichhane"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 13
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7989
-      +"employee_internal_id": 31
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#8021
+      +"id": 31
+      +"employee_id": null
+      +"full_name": "Er. Ashish Nepal"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Engineer"
       +"contact_id": 14
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    3 => {#7973
-      +"employee_internal_id": 557
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    3 => {#8014
+      +"id": 557
+      +"employee_id": null
+      +"full_name": "Padam Bahadur Gurau"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Sub Engineer"
       +"contact_id": 222
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    4 => {#7983
-      +"employee_internal_id": 562
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    4 => {#8027
+      +"id": 562
+      +"employee_id": null
+      +"full_name": "Hari Kumar Shrestha"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Sub Engineer"
       +"contact_id": 227
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    5 => {#7972
-      +"employee_internal_id": 919
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    5 => {#8008
+      +"id": 919
+      +"employee_id": null
+      +"full_name": "Mukunda Hari Dhakal"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Sub Engineer"
       +"contact_id": 264
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    6 => {#7975
-      +"employee_internal_id": 1628
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    6 => {#8024
+      +"id": 1628
+      +"employee_id": null
+      +"full_name": "Ganes man Shrestha"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Sub Engineer"
       +"contact_id": 505
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    7 => {#7974
-      +"employee_internal_id": 1629
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    7 => {#8046
+      +"id": 1629
+      +"employee_id": null
+      +"full_name": "Ram Swarth Mahato"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Accountant"
       +"contact_id": 506
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: rdbharatpur7@gmail.com ---
-Illuminate\Support\Collection^ {#7975
+===== email: rdbharatpur7@gmail.com =====
+Illuminate\Support\Collection^ {#8024
   #items: array:11 [
-    0 => {#7963
-      +"employee_internal_id": 17
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8021
+      +"id": 17
+      +"employee_id": null
+      +"full_name": "Hari Prasad Lamsal"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Chief Account Officer"
       +"contact_id": 8
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7972
-      +"employee_internal_id": 558
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8026
+      +"id": 558
+      +"employee_id": null
+      +"full_name": "Deepak Raj Poudel"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Sub Engineer"
       +"contact_id": 223
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7983
-      +"employee_internal_id": 561
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#8015
+      +"id": 561
+      +"employee_id": null
+      +"full_name": "Uma Devi Bartaula"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Sub Engineer"
       +"contact_id": 226
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    3 => {#7977
-      +"employee_internal_id": 563
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    3 => {#8022
+      +"id": 563
+      +"employee_id": null
+      +"full_name": "Prashant Pradeep Khatiwada"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Sub Engineer"
       +"contact_id": 228
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    4 => {#7981
-      +"employee_internal_id": 567
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    4 => {#7996
+      +"id": 567
+      +"employee_id": null
+      +"full_name": "Binod Tiwari"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Sub Engineer"
       +"contact_id": 229
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    5 => {#7979
-      +"employee_internal_id": 920
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    5 => {#8023
+      +"id": 920
+      +"employee_id": null
+      +"full_name": "Sanjib Shrestha"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Sub Engineer"
       +"contact_id": 265
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    6 => {#7984
-      +"employee_internal_id": 937
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    6 => {#8019
+      +"id": 937
+      +"employee_id": null
+      +"full_name": "Rakesh Kumar Ray"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Sub Engineer"
       +"contact_id": 277
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    7 => {#7985
-      +"employee_internal_id": 938
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    7 => {#8029
+      +"id": 938
+      +"employee_id": null
+      +"full_name": "Rajendra Giri"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Sub Engineer"
       +"contact_id": 278
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    8 => {#7968
-      +"employee_internal_id": 965
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    8 => {#8001
+      +"id": 965
+      +"employee_id": null
+      +"full_name": "Munna Tamang"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Sub Engineer"
       +"contact_id": 289
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    9 => {#7959
-      +"employee_internal_id": 1005
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    9 => {#8002
+      +"id": 1005
+      +"employee_id": null
+      +"full_name": "Pradeep Shrestha"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Sub Engineer"
       +"contact_id": 304
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    10 => {#7978
-      +"employee_internal_id": 1630
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    10 => {#7999
+      +"id": 1630
+      +"employee_id": null
+      +"full_name": "Harihar Dawadi"
+      +"office_id": 83
+      +"office_name": "Road Division, Bharatpur"
+      +"designation": "Nayab Subba"
       +"contact_id": 507
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: rikesh089@gmail.com ---
-Illuminate\Support\Collection^ {#7959
+===== email: rikesh089@gmail.com =====
+Illuminate\Support\Collection^ {#8050
   #items: array:3 [
-    0 => {#7977
-      +"employee_internal_id": 594
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8012
+      +"id": 594
+      +"employee_id": null
+      +"full_name": "Er. Rikesh Maharjan"
+      +"office_id": 98
+      +"office_name": "Road Division, Dang"
+      +"designation": "Engineer"
       +"contact_id": 238
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7968
-      +"employee_internal_id": 1805
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8021
+      +"id": 1805
+      +"employee_id": null
+      +"full_name": "Er. Rikesh Maharjan"
+      +"office_id": 195
+      +"office_name": "Sagarmatha Lokmarg (Gaighat Diktel) Road Project"
+      +"designation": "Engineer"
       +"contact_id": 593
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7985
-      +"employee_internal_id": 2435
-      +"official_employee_id": "207879"
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#7996
+      +"id": 2435
+      +"employee_id": "207879"
+      +"full_name": "Er. Rikesh Maharjan"
+      +"office_id": 78
+      +"office_name": "Road Division, Lahan"
+      +"designation": "Engineer"
       +"contact_id": 827
-      +"is_primary": 0
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: rjcivil100@gmail.com ---
-Illuminate\Support\Collection^ {#7968
+===== email: rjcivil100@gmail.com =====
+Illuminate\Support\Collection^ {#8026
   #items: array:2 [
-    0 => {#7979
-      +"employee_internal_id": 1353
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8001
+      +"id": 1353
+      +"employee_id": null
+      +"full_name": "Rajendra Chand"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 402
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7977
-      +"employee_internal_id": 2353
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8007
+      +"id": 2353
+      +"employee_id": null
+      +"full_name": "Shree Rajendra Chand"
+      +"office_id": 233
+      +"office_name": "Seti Highway (North Section) Chainpur-Taklakot Road Project"
+      +"designation": "Sub Engineer"
       +"contact_id": 735
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: roaddivisionhetauda@gmail.com ---
-Illuminate\Support\Collection^ {#7979
+===== email: roaddivisionhetauda@gmail.com =====
+Illuminate\Support\Collection^ {#8001
   #items: array:2 [
-    0 => {#7975
-      +"employee_internal_id": 55
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8023
+      +"id": 55
+      +"employee_id": null
+      +"full_name": "Kiran Karki"
+      +"office_id": 251
+      +"office_name": "Road Division, Hetauda"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 25
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7985
-      +"employee_internal_id": 1908
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8028
+      +"id": 1908
+      +"employee_id": null
+      +"full_name": "Yadav Subedi"
+      +"office_id": 251
+      +"office_name": "Road Division, Hetauda"
+      +"designation": "Engineer"
       +"contact_id": 602
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: rupeshkathayat.123@gmail.com ---
-Illuminate\Support\Collection^ {#7975
+===== email: rupeshkathayat.123@gmail.com =====
+Illuminate\Support\Collection^ {#8019
   #items: array:2 [
-    0 => {#7983
-      +"employee_internal_id": 444
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8023
+      +"id": 444
+      +"employee_id": null
+      +"full_name": "Rupesh K.C."
+      +"office_id": 100
+      +"office_name": "Road Division, Surkhet"
+      +"designation": "Engineer"
       +"contact_id": 204
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7977
-      +"employee_internal_id": 1745
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8002
+      +"id": 1745
+      +"employee_id": null
+      +"full_name": "Rupesh KC"
+      +"office_id": 101
+      +"office_name": "Road Division Jumla"
+      +"designation": "Engineer"
       +"contact_id": 565
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: sahdipendra914@gmail.com ---
-Illuminate\Support\Collection^ {#7983
+===== email: sahdipendra914@gmail.com =====
+Illuminate\Support\Collection^ {#8023
   #items: array:2 [
-    0 => {#7972
-      +"employee_internal_id": 116
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#7999
+      +"id": 116
+      +"employee_id": null
+      +"full_name": "Dipendra Kumar Sah"
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"designation": "Engineer"
       +"contact_id": 71
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7985
-      +"employee_internal_id": 1490
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8012
+      +"id": 1490
+      +"employee_id": null
+      +"full_name": "Dipendra Kumar Sah"
+      +"office_id": 98
+      +"office_name": "Road Division, Dang"
+      +"designation": "Engineer"
       +"contact_id": 439
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: sarmatularam@gmail.com ---
-Illuminate\Support\Collection^ {#7972
+===== email: sarmatularam@gmail.com =====
+Illuminate\Support\Collection^ {#8023
   #items: array:2 [
-    0 => {#7978
-      +"employee_internal_id": 1351
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8012
+      +"id": 1351
+      +"employee_id": null
+      +"full_name": "Tularam Sharma"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 400
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7977
-      +"employee_internal_id": 2351
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8028
+      +"id": 2351
+      +"employee_id": null
+      +"full_name": "SDE Tularam Sharma"
+      +"office_id": 233
+      +"office_name": "Seti Highway (North Section) Chainpur-Taklakot Road Project"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 733
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: shambhuacharya040@gmail.com ---
-Illuminate\Support\Collection^ {#7978
+===== email: shambhuacharya040@gmail.com =====
+Illuminate\Support\Collection^ {#7999
   #items: array:2 [
-    0 => {#7984
-      +"employee_internal_id": 1014
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8007
+      +"id": 1014
+      +"employee_id": null
+      +"full_name": "SHAMBHU PRASAD ACHARYA"
+      +"office_id": 192
+      +"office_name": "Madan Bhandari Highway Project Office, Gaighat"
+      +"designation": "Engineer"
       +"contact_id": 310
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7985
-      +"employee_internal_id": 2211
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8026
+      +"id": 2211
+      +"employee_id": null
+      +"full_name": "Shambhu Prasad Acharya"
+      +"office_id": 256
+      +"office_name": "Road Improvement and Development Project Office, Ramechhap"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 695
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: ssdrp@dor.gov.np ---
-Illuminate\Support\Collection^ {#7984
+===== email: ssdrp@dor.gov.np =====
+Illuminate\Support\Collection^ {#7999
   #items: array:11 [
-    0 => {#7959
-      +"employee_internal_id": 81
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8026
+      +"id": 81
+      +"employee_id": null
+      +"full_name": "Gagal Bahadur Bhandari"
+      +"office_id": 280
+      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
+      +"designation": "Senior Division Engineer"
       +"contact_id": 44
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7977
-      +"employee_internal_id": 82
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8001
+      +"id": 82
+      +"employee_id": null
+      +"full_name": "Govinda Gaire"
+      +"office_id": 280
+      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
+      +"designation": "Engineer"
       +"contact_id": 45
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    2 => {#7983
-      +"employee_internal_id": 83
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    2 => {#8015
+      +"id": 83
+      +"employee_id": null
+      +"full_name": "Pariksha Poudel"
+      +"office_id": 280
+      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
+      +"designation": "Engineer"
       +"contact_id": 46
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    3 => {#7972
-      +"employee_internal_id": 84
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    3 => {#7996
+      +"id": 84
+      +"employee_id": null
+      +"full_name": "Ramesh Nyaupane"
+      +"office_id": 280
+      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
+      +"designation": "Nayab Subba"
       +"contact_id": 47
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    4 => {#7979
-      +"employee_internal_id": 85
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    4 => {#8021
+      +"id": 85
+      +"employee_id": null
+      +"full_name": "BalKrishna Bhattari"
+      +"office_id": 280
+      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
+      +"designation": "Accountant"
       +"contact_id": 48
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    5 => {#8016
-      +"employee_internal_id": 86
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    5 => {#8024
+      +"id": 86
+      +"employee_id": null
+      +"full_name": "Saroj gautam"
+      +"office_id": 280
+      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
+      +"designation": "Sub Engineer"
       +"contact_id": 49
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    6 => {#7968
-      +"employee_internal_id": 87
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    6 => {#8013
+      +"id": 87
+      +"employee_id": null
+      +"full_name": "Amrit  Poudel"
+      +"office_id": 280
+      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
+      +"designation": "Sub Engineer"
       +"contact_id": 50
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    7 => {#7974
-      +"employee_internal_id": 88
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    7 => {#8018
+      +"id": 88
+      +"employee_id": null
+      +"full_name": "Purnima Nyaupane"
+      +"office_id": 280
+      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
+      +"designation": "Computer Operator"
       +"contact_id": 51
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    8 => {#7963
-      +"employee_internal_id": 179
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    8 => {#8004
+      +"id": 179
+      +"employee_id": null
+      +"full_name": "Bishal Acharya"
+      +"office_id": 280
+      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
+      +"designation": "Sub Engineer"
       +"contact_id": 111
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    9 => {#7986
-      +"employee_internal_id": 207
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    9 => {#8016
+      +"id": 207
+      +"employee_id": null
+      +"full_name": "Karan Kumar Mandal"
+      +"office_id": 280
+      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
+      +"designation": "Sub Engineer"
       +"contact_id": 124
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    10 => {#7961
-      +"employee_internal_id": 208
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    10 => {#8027
+      +"id": 208
+      +"employee_id": null
+      +"full_name": "Rahul Raj Pandeya"
+      +"office_id": 280
+      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
+      +"designation": "Engineer"
       +"contact_id": 125
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: subodhrawal1234@gmail.com ---
-Illuminate\Support\Collection^ {#7986
+===== email: subodhrawal1234@gmail.com =====
+Illuminate\Support\Collection^ {#8016
   #items: array:2 [
-    0 => {#7972
-      +"employee_internal_id": 1354
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8024
+      +"id": 1354
+      +"employee_id": null
+      +"full_name": "Sunraj Rawal"
+      +"office_id": null
+      +"office_name": null
+      +"designation": null
       +"contact_id": 403
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7963
-      +"employee_internal_id": 2354
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8026
+      +"id": 2354
+      +"employee_id": null
+      +"full_name": "Shree Sunraj Rawal"
+      +"office_id": 233
+      +"office_name": "Seti Highway (North Section) Chainpur-Taklakot Road Project"
+      +"designation": "Nayab Subba"
       +"contact_id": 736
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: tekendrabk721@gmail.com ---
-Illuminate\Support\Collection^ {#7972
+===== email: tekendrabk721@gmail.com =====
+Illuminate\Support\Collection^ {#8016
   #items: array:2 [
-    0 => {#7959
-      +"employee_internal_id": 167
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8026
+      +"id": 167
+      +"employee_id": null
+      +"full_name": "Tekendra. B.k."
+      +"office_id": 268
+      +"office_name": "Madan Bhandari Highway Project Office, Surkhet"
+      +"designation": "Sub Engineer"
       +"contact_id": 108
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7961
-      +"employee_internal_id": 597
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#7999
+      +"id": 597
+      +"employee_id": null
+      +"full_name": "Tekendra BK"
+      +"office_id": 98
+      +"office_name": "Road Division, Dang"
+      +"designation": "Sub Engineer"
       +"contact_id": 239
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- email: ysanjay897@gmail.com ---
-Illuminate\Support\Collection^ {#7959
+===== email: ysanjay897@gmail.com =====
+Illuminate\Support\Collection^ {#8015
   #items: array:2 [
-    0 => {#7979
-      +"employee_internal_id": 933
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8024
+      +"id": 933
+      +"employee_id": null
+      +"full_name": "Sanjay Kumar Yadav"
+      +"office_id": 81
+      +"office_name": "Road Division Chandranigahapur"
+      +"designation": "Sub Engineer"
       +"contact_id": 276
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7963
-      +"employee_internal_id": 1532
-      +"official_employee_id": null
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8001
+      +"id": 1532
+      +"employee_id": null
+      +"full_name": "Er.Sanjay Kumar Yadav"
+      +"office_id": 80
+      +"office_name": "Road Division, Janakpur"
+      +"designation": "Sub Engineer"
       +"contact_id": 454
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
---- mobile: 9840110450 ---
-Illuminate\Support\Collection^ {#7979
+===== mobile: 9840110450 =====
+Illuminate\Support\Collection^ {#8024
   #items: array:2 [
-    0 => {#7968
-      +"employee_internal_id": 147
-      +"official_employee_id": "214295"
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    0 => {#8013
+      +"id": 147
+      +"employee_id": "214295"
+      +"full_name": "Beepin Dhungana"
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"designation": "Engineer"
       +"contact_id": 828
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
-    1 => {#7961
-      +"employee_internal_id": 2437
-      +"official_employee_id": "250877"
-      +"is_verified": 0
-      +"employment_status": "unknown"
+    1 => {#8004
+      +"id": 2437
+      +"employee_id": "250877"
+      +"full_name": "Kailas Giri"
+      +"office_id": 75
+      +"office_name": "Road Division, Damak"
+      +"designation": "Engineer"
       +"contact_id": 834
-      +"is_primary": 1
-      +"contact_verified": 0
-      +"is_public": 0
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:9
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 doradmin@dorweb:/var/www/dor$
