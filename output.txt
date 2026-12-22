@@ -1,3763 +1,2624 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
-echo "===== ROLE MAP STRUCTURE ====="
 php artisan tinker --execute='
-dump(DB::select("DESCRIBE pndc_user_map"));
-dump(DB::select("DESCRIBE pndc_users"));
-'
+echo "===== PRIMARY ASSIGNMENT COVERAGE =====";
 
-echo "===== ROLE 12 OFFICE LIST ====="
-php artisan tinker --execute='
-dump(DB::select("
-    SELECT DISTINCT
-        u.office_id,
-        o.office_subdomain,
-        od.office_name,
-        COUNT(DISTINCT u.id) AS role12_users
-    FROM pndc_users u
-    JOIN pndc_user_map um ON um.user_id = u.id
-    JOIN pndc_office o ON o.id = u.office_id
-    LEFT JOIN pndc_office_detail od
-        ON od.office_id = o.id AND od.language_id = 2
-    WHERE um.user_type_id = 12
-      AND u.is_deleted = 0
-      AND o.is_deleted = 0
-    GROUP BY u.office_id, o.office_subdomain, od.office_name
-    ORDER BY u.office_id
-"));
-'
+dump([
+    "active_employee_master" => DB::table("employees")
+        ->whereNull("deleted_at")->count(),
 
-echo "===== ALL CONTACT-RELATED HOME RECORDS ====="
-php artisan tinker --execute='
-dump(DB::select("
-    SELECT
-        h.office_id,
-        o.office_subdomain,
-        h.id AS home_record_id,
-        h.home_url,
-        h.show_in,
-        h.is_active,
-        h.is_deleted,
-        d.home_id,
-        d.language_id,
-        d.home_heading,
-        d.officer_name,
-        h.data_3,
-        h.data_4
-    FROM pndc_home h
-    JOIN pndc_office o ON o.id = h.office_id
-    LEFT JOIN pndc_home_detail d ON d.home_id = h.id
-    WHERE h.is_deleted = 0
-      AND (
-sed -n '230,430p' resources/views/home/other_office_officers.blade.php
-===== ROLE MAP STRUCTURE =====
-array:13 [
-  0 => {#6982
-    +"Field": "id"
-    +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#6980
-    +"Field": "user_id"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": "MUL"
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#6979
-    +"Field": "user_type_id"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#6978
-    +"Field": "user_name"
-    +"Type": "varchar(100)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#6977
-    +"Field": "password"
-    +"Type": "varchar(100)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#6976
-    +"Field": "remember_token"
-    +"Type": "varchar(200)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#6975
-    +"Field": "password_changed_on"
-    +"Type": "datetime"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#6974
-    +"Field": "is_active"
-    +"Type": "enum('0','1')"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#6991
-    +"Field": "is_deleted"
-    +"Type": "enum('0','1')"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#6947
-    +"Field": "created_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#6992
-    +"Field": "updated_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  11 => {#6993
-    +"Field": "created_at"
-    +"Type": "datetime"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  12 => {#6994
-    +"Field": "updated_at"
-    +"Type": "datetime"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
-array:15 [
-  0 => {#6992
-    +"Field": "id"
-    +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": "PRI"
-    +"Default": null
-    +"Extra": "auto_increment"
-  }
-  1 => {#6947
-    +"Field": "email_address"
-    +"Type": "varchar(100)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  2 => {#6991
-    +"Field": "office_id"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  3 => {#6974
-    +"Field": "project_id"
-    +"Type": "int(10)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  4 => {#6975
-    +"Field": "user_type_id"
-    +"Type": "int(11)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  5 => {#6976
-    +"Field": "username"
-    +"Type": "varchar(100)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  6 => {#6977
-    +"Field": "password"
-    +"Type": "varchar(100)"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  7 => {#6978
-    +"Field": "remember_token"
-    +"Type": "varchar(200)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  8 => {#6979
-    +"Field": "password_changed_on"
-    +"Type": "datetime"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  9 => {#6980
-    +"Field": "created_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  10 => {#6982
-    +"Field": "updated_by"
-    +"Type": "int(11)"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  11 => {#6945
-    +"Field": "is_active"
-    +"Type": "enum('0','1')"
-    +"Null": "NO"
-    +"Key": ""
-    +"Default": "0"
-    +"Extra": ""
-  }
-  12 => {#7008
-    +"Field": "created_at"
-    +"Type": "datetime"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  13 => {#7007
-    +"Field": "updated_at"
-    +"Type": "datetime"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
-  14 => {#7006
-    +"Field": "deleted_at"
-    +"Type": "datetime"
-    +"Null": "YES"
-    +"Key": ""
-    +"Default": null
-    +"Extra": ""
-  }
+    "with_primary_assignment" => DB::table("employees as e")
+        ->whereNull("e.deleted_at")
+        ->whereExists(function ($q) {
+            $q->selectRaw("1")
+              ->from("employee_office_assignments as a")
+              ->whereColumn("a.employee_master_id", "e.id")
+              ->where("a.is_primary", 1);
+        })->count(),
+
+    "without_primary_assignment" => DB::table("employees as e")
+        ->whereNull("e.deleted_at")
+        ->whereNotExists(function ($q) {
+            $q->selectRaw("1")
+              ->from("employee_office_assignments as a")
+              ->whereColumn("a.employee_master_id", "e.id")
+              ->where("a.is_primary", 1);
+        })->count()
+]);
+
+echo "===== ASSIGNMENT SOURCE DISTRIBUTION =====";
+
+dump(DB::table("employee_office_assignments")
+    ->select("source_reference", "assignment_type", "is_primary")
+    ->selectRaw("COUNT(*) AS total")
+    ->groupBy("source_reference", "assignment_type", "is_primary")
+    ->orderByDesc("total")->get());
+
+echo "===== DUPLICATE NAME RECORD DETAILS =====";
+
+$duplicateNames = DB::table("employee_details")
+    ->where("language_id", 1)
+    ->selectRaw("TRIM(full_name) AS n")
+    ->groupByRaw("TRIM(full_name)")
+    ->havingRaw("COUNT(*) > 1");
+
+dump(DB::table("employee_details as d")
+    ->join("employees as e", "e.id", "=", "d.employee_master_id")
+    ->leftJoin("employee_office_assignments as a", function ($join) {
+        $join->on("a.employee_master_id", "=", "e.id")
+             ->where("a.is_primary", 1);
+    })
+    ->leftJoin("office_detail as od", function ($join) {
+'   ->limit(80)->get());me")->orderBy("e.id")",e_id")
+===== PRIMARY ASSIGNMENT COVERAGE =====array:3 [
+  "active_employee_master" => 2435
+  "with_primary_assignment" => 2272
+  "without_primary_assignment" => 163
 ] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:2
-===== ROLE 12 OFFICE LIST =====
-   Illuminate\Database\QueryException  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'u.is_deleted' in 'WHERE' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL:
-    SELECT DISTINCT
-        u.office_id,
-        o.office_subdomain,
-        od.office_name,
-        COUNT(DISTINCT u.id) AS role12_users
-    FROM pndc_users u
-    JOIN pndc_user_map um ON um.user_id = u.id
-    JOIN pndc_office o ON o.id = u.office_id
-    LEFT JOIN pndc_office_detail od
-        ON od.office_id = o.id AND od.language_id = 2
-    WHERE um.user_type_id = 12
-      AND u.is_deleted = 0
-      AND o.is_deleted = 0
-    GROUP BY u.office_id, o.office_subdomain, od.office_name
-    ORDER BY u.office_id
-).
-===== ALL CONTACT-RELATED HOME RECORDS =====
-array:622 [
-  0 => {#6971
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 94
-    +"home_url": "general-information"
-    +"show_in": 3
-    +"is_active": "0"
-    +"is_deleted": "0"
-    +"home_id": 94
-    +"language_id": 1
-    +"home_heading": "सडक सूचना"
-    +"officer_name": ""
-    +"data_3": "वैकल्पिक मार्ग"
-    +"data_4": "Alternative Routes"
-  }
-  1 => {#6947
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 94
-    +"home_url": "general-information"
-    +"show_in": 3
-    +"is_active": "0"
-    +"is_deleted": "0"
-    +"home_id": 94
-    +"language_id": 2
-    +"home_heading": "Road Notice"
-    +"officer_name": ""
-    +"data_3": "वैकल्पिक मार्ग"
-    +"data_4": "Alternative Routes"
-  }
-  2 => {#6973
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 101
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 101
-    +"language_id": 1
-    +"home_heading": "ई. शुभराज न्याैपाने"
-    +"officer_name": ""
-    +"data_3": "9851072438"
-    +"data_4": "pmb@dor.gov.np"
-  }
-  3 => {#6974
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 101
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 101
-    +"language_id": 2
-    +"home_heading": "Er. Shuvaraj Neupane"
-    +"officer_name": ""
-    +"data_3": "9851072438"
-    +"data_4": "pmb@dor.gov.np"
-  }
-  4 => {#6975
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 329
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 329
-    +"language_id": 1
-    +"home_heading": "General Info"
-    +"officer_name": null
-    +"data_3": null
-    +"data_4": null
-  }
-  5 => {#6976
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 329
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 329
-    +"language_id": 2
-    +"home_heading": "General Info Nepali"
-    +"officer_name": null
-    +"data_3": null
-    +"data_4": null
-  }
-  6 => {#6977
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 755
-    +"home_url": "information-officer"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 755
-    +"language_id": 1
-    +"home_heading": "ई. शुभाञ्जन दाहाल"
-    +"officer_name": ""
-    +"data_3": "9851412884"
-    +"data_4": "pmeu@dor.gov.np"
-  }
-  7 => {#6978
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 755
-    +"home_url": "information-officer"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 755
-    +"language_id": 2
-    +"home_heading": "Er. Shuvanjan Dahal"
-    +"officer_name": ""
-    +"data_3": "9851412884"
-    +"data_4": "pmeu@dor.gov.np"
-  }
-  8 => {#6979
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 759
-    +"home_url": "general-information-2"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 759
-    +"language_id": 1
-    +"home_heading": "NTCP Updates"
-    +"officer_name": ""
-    +"data_3": "Updates"
-    +"data_4": "Updates"
-  }
-  9 => {#6980
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 759
-    +"home_url": "general-information-2"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 759
-    +"language_id": 2
-    +"home_heading": "NTCP Updates"
-    +"officer_name": ""
-    +"data_3": "Updates"
-    +"data_4": "Updates"
-  }
-  10 => {#6981
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 760
-    +"home_url": "general-information-3"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 760
-    +"language_id": 1
-    +"home_heading": "Toll Free Number"
-    +"officer_name": ""
-    +"data_3": "Call: 9851416893"
-    +"data_4": "Call: 9851416893"
-  }
-  11 => {#6982
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 760
-    +"home_url": "general-information-3"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 760
-    +"language_id": 2
-    +"home_heading": "Toll Free Number"
-    +"officer_name": ""
-    +"data_3": "Call: 9851416893"
-    +"data_4": "Call: 9851416893"
-  }
-  12 => {#6983
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 1738
-    +"home_url": "grievance-hearing-officer"
-    +"show_in": 4
-    +"is_active": "0"
-    +"is_deleted": "0"
-    +"home_id": 1738
-    +"language_id": 1
-    +"home_heading": "गुनासाे सु्न्ने अधिकारी"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": "grs@dor.gov.np"
-  }
-  13 => {#6984
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 1738
-    +"home_url": "grievance-hearing-officer"
-    +"show_in": 4
-    +"is_active": "0"
-    +"is_deleted": "0"
-    +"home_id": 1738
-    +"language_id": 2
-    +"home_heading": "Grievance Hearing Officer"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": "grs@dor.gov.np"
-  }
-  14 => {#6985
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 1739
-    +"home_url": "general-information-4"
-    +"show_in": 4
-    +"is_active": "0"
-    +"is_deleted": "0"
-    +"home_id": 1739
-    +"language_id": 1
-    +"home_heading": "test"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  15 => {#6986
-    +"office_id": 4
-    +"office_subdomain": "home"
-    +"home_record_id": 1739
-    +"home_url": "general-information-4"
-    +"show_in": 4
-    +"is_active": "0"
-    +"is_deleted": "0"
-    +"home_id": 1739
-    +"language_id": 2
-    +"home_heading": "test"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  16 => {#6987
-    +"office_id": 71
-    +"office_subdomain": "frsmo-itahari"
-    +"home_record_id": 188
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 188
-    +"language_id": 1
-    +"home_heading": "कार्यालय प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  17 => {#6988
-    +"office_id": 71
-    +"office_subdomain": "frsmo-itahari"
-    +"home_record_id": 188
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 188
-    +"language_id": 2
-    +"home_heading": "Office Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  18 => {#6989
-    +"office_id": 71
-    +"office_subdomain": "frsmo-itahari"
-    +"home_record_id": 360
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 360
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  19 => {#6990
-    +"office_id": 71
-    +"office_subdomain": "frsmo-itahari"
-    +"home_record_id": 360
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 360
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  20 => {#6991
-    +"office_id": 72
-    +"office_subdomain": "frsmo-surkhet"
-    +"home_record_id": 325
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 325
-    +"language_id": 1
-    +"home_heading": "कार्यालय प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  21 => {#6992
-    +"office_id": 72
-    +"office_subdomain": "frsmo-surkhet"
-    +"home_record_id": 325
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 325
-    +"language_id": 2
-    +"home_heading": "Office Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  22 => {#6993
-    +"office_id": 72
-    +"office_subdomain": "frsmo-surkhet"
-    +"home_record_id": 326
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 326
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  23 => {#6994
-    +"office_id": 72
-    +"office_subdomain": "frsmo-surkhet"
-    +"home_record_id": 326
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 326
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  24 => {#6995
-    +"office_id": 74
-    +"office_subdomain": "ilam"
-    +"home_record_id": 209
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 209
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  25 => {#6996
-    +"office_id": 74
-    +"office_subdomain": "ilam"
-    +"home_record_id": 209
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 209
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  26 => {#6997
-    +"office_id": 74
-    +"office_subdomain": "ilam"
-    +"home_record_id": 210
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 210
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  27 => {#6998
-    +"office_id": 74
-    +"office_subdomain": "ilam"
-    +"home_record_id": 210
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 210
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  28 => {#6999
-    +"office_id": 75
-    +"office_subdomain": "damak"
-    +"home_record_id": 336
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 336
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  29 => {#7000
-    +"office_id": 75
-    +"office_subdomain": "damak"
-    +"home_record_id": 336
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 336
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  30 => {#7001
-    +"office_id": 75
-    +"office_subdomain": "damak"
-    +"home_record_id": 338
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 338
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  31 => {#7002
-    +"office_id": 75
-    +"office_subdomain": "damak"
-    +"home_record_id": 338
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 338
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  32 => {#7003
-    +"office_id": 76
-    +"office_subdomain": "biratnagar"
-    +"home_record_id": 213
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 213
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  33 => {#7004
-    +"office_id": 76
-    +"office_subdomain": "biratnagar"
-    +"home_record_id": 213
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 213
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  34 => {#7005
-    +"office_id": 76
-    +"office_subdomain": "biratnagar"
-    +"home_record_id": 214
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 214
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  35 => {#7006
-    +"office_id": 76
-    +"office_subdomain": "biratnagar"
-    +"home_record_id": 214
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 214
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  36 => {#7007
-    +"office_id": 77
-    +"office_subdomain": "dhankuta"
-    +"home_record_id": 203
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 203
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  37 => {#7008
-    +"office_id": 77
-    +"office_subdomain": "dhankuta"
-    +"home_record_id": 203
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 203
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  38 => {#7009
-    +"office_id": 77
-    +"office_subdomain": "dhankuta"
-    +"home_record_id": 206
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 206
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  39 => {#7010
-    +"office_id": 77
-    +"office_subdomain": "dhankuta"
-    +"home_record_id": 206
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 206
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  40 => {#7011
-    +"office_id": 78
-    +"office_subdomain": "lahan"
-    +"home_record_id": 217
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 217
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  41 => {#7012
-    +"office_id": 78
-    +"office_subdomain": "lahan"
-    +"home_record_id": 217
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 217
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  42 => {#7013
-    +"office_id": 78
-    +"office_subdomain": "lahan"
-    +"home_record_id": 222
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 222
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  43 => {#7014
-    +"office_id": 78
-    +"office_subdomain": "lahan"
-    +"home_record_id": 222
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 222
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  44 => {#7015
-    +"office_id": 79
-    +"office_subdomain": "tumlingtar"
-    +"home_record_id": 220
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 220
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  45 => {#7016
-    +"office_id": 79
-    +"office_subdomain": "tumlingtar"
-    +"home_record_id": 220
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 220
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  46 => {#7017
-    +"office_id": 79
-    +"office_subdomain": "tumlingtar"
-    +"home_record_id": 221
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 221
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  47 => {#7018
-    +"office_id": 79
-    +"office_subdomain": "tumlingtar"
-    +"home_record_id": 221
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 221
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  48 => {#7019
-    +"office_id": 80
-    +"office_subdomain": "Janakpur"
-    +"home_record_id": 225
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 225
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  49 => {#7020
-    +"office_id": 80
-    +"office_subdomain": "Janakpur"
-    +"home_record_id": 225
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 225
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  50 => {#7021
-    +"office_id": 80
-    +"office_subdomain": "Janakpur"
-    +"home_record_id": 226
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 226
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  51 => {#7022
-    +"office_id": 80
-    +"office_subdomain": "Janakpur"
-    +"home_record_id": 226
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 226
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  52 => {#7023
-    +"office_id": 81
-    +"office_subdomain": "chandranigahapur"
-    +"home_record_id": 229
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 229
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  53 => {#7024
-    +"office_id": 81
-    +"office_subdomain": "chandranigahapur"
-    +"home_record_id": 229
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 229
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  54 => {#7025
-    +"office_id": 81
-    +"office_subdomain": "chandranigahapur"
-    +"home_record_id": 230
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 230
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  55 => {#7026
-    +"office_id": 81
-    +"office_subdomain": "chandranigahapur"
-    +"home_record_id": 230
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 230
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  56 => {#7027
-    +"office_id": 83
-    +"office_subdomain": "bharatpur"
-    +"home_record_id": 341
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 341
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  57 => {#7028
-    +"office_id": 83
-    +"office_subdomain": "bharatpur"
-    +"home_record_id": 341
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 341
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  58 => {#7029
-    +"office_id": 83
-    +"office_subdomain": "bharatpur"
-    +"home_record_id": 342
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 342
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  59 => {#7030
-    +"office_id": 83
-    +"office_subdomain": "bharatpur"
-    +"home_record_id": 342
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 342
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  60 => {#7031
-    +"office_id": 84
-    +"office_subdomain": "charikot"
-    +"home_record_id": 233
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 233
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  61 => {#7032
-    +"office_id": 84
-    +"office_subdomain": "charikot"
-    +"home_record_id": 233
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 233
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  62 => {#7033
-    +"office_id": 84
-    +"office_subdomain": "charikot"
-    +"home_record_id": 234
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 234
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  63 => {#7034
-    +"office_id": 84
-    +"office_subdomain": "charikot"
-    +"home_record_id": 234
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 234
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  64 => {#7035
-    +"office_id": 85
-    +"office_subdomain": "khurkot"
-    +"home_record_id": 237
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 237
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  65 => {#7036
-    +"office_id": 85
-    +"office_subdomain": "khurkot"
-    +"home_record_id": 237
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 237
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  66 => {#7037
-    +"office_id": 85
-    +"office_subdomain": "khurkot"
-    +"home_record_id": 239
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 239
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  67 => {#7038
-    +"office_id": 85
-    +"office_subdomain": "khurkot"
-    +"home_record_id": 239
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 239
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  68 => {#7039
-    +"office_id": 86
-    +"office_subdomain": "kathmandu"
-    +"home_record_id": 241
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 241
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  69 => {#7040
-    +"office_id": 86
-    +"office_subdomain": "kathmandu"
-    +"home_record_id": 241
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 241
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  70 => {#7041
-    +"office_id": 86
-    +"office_subdomain": "kathmandu"
-    +"home_record_id": 242
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 242
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  71 => {#7042
-    +"office_id": 86
-    +"office_subdomain": "kathmandu"
-    +"home_record_id": 242
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 242
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  72 => {#7043
-    +"office_id": 88
-    +"office_subdomain": "lalitpur"
-    +"home_record_id": 201
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 201
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  73 => {#7044
-    +"office_id": 88
-    +"office_subdomain": "lalitpur"
-    +"home_record_id": 201
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 201
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  74 => {#7045
-    +"office_id": 88
-    +"office_subdomain": "lalitpur"
-    +"home_record_id": 202
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 202
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  75 => {#7046
-    +"office_id": 88
-    +"office_subdomain": "lalitpur"
-    +"home_record_id": 202
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 202
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  76 => {#7047
-    +"office_id": 89
-    +"office_subdomain": "bhaktapur"
-    +"home_record_id": 293
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 293
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  77 => {#7048
-    +"office_id": 89
-    +"office_subdomain": "bhaktapur"
-    +"home_record_id": 293
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 293
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  78 => {#7049
-    +"office_id": 89
-    +"office_subdomain": "bhaktapur"
-    +"home_record_id": 294
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 294
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी / गुनासो सुन्\u{200D}ने अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  79 => {#7050
-    +"office_id": 89
-    +"office_subdomain": "bhaktapur"
-    +"home_record_id": 294
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 294
-    +"language_id": 2
-    +"home_heading": "Information Officer / Grievance Hearing Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  80 => {#7051
-    +"office_id": 90
-    +"office_subdomain": "nuwakot"
-    +"home_record_id": 183
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 183
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  81 => {#7052
-    +"office_id": 90
-    +"office_subdomain": "nuwakot"
-    +"home_record_id": 183
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 183
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  82 => {#7053
-    +"office_id": 90
-    +"office_subdomain": "nuwakot"
-    +"home_record_id": 184
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 184
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  83 => {#7054
-    +"office_id": 90
-    +"office_subdomain": "nuwakot"
-    +"home_record_id": 184
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 184
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  84 => {#7055
-    +"office_id": 91
-    +"office_subdomain": "damauli"
-    +"home_record_id": 328
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 328
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": "सि.डि.ई. सतिश सुबेदी"
-    +"data_3": ""
-    +"data_4": ""
-  }
-  85 => {#7056
-    +"office_id": 91
-    +"office_subdomain": "damauli"
-    +"home_record_id": 328
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 328
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": "S.D.E. Satish Subedi"
-    +"data_3": ""
-    +"data_4": ""
-  }
-  86 => {#7057
-    +"office_id": 91
-    +"office_subdomain": "damauli"
-    +"home_record_id": 343
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 343
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  87 => {#7058
-    +"office_id": 91
-    +"office_subdomain": "damauli"
-    +"home_record_id": 343
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 343
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  88 => {#7059
-    +"office_id": 92
-    +"office_subdomain": "pokhara"
-    +"home_record_id": 346
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 346
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  89 => {#7060
-    +"office_id": 92
-    +"office_subdomain": "pokhara"
-    +"home_record_id": 346
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 346
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  90 => {#7061
-    +"office_id": 92
-    +"office_subdomain": "pokhara"
-    +"home_record_id": 347
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 347
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  91 => {#7062
-    +"office_id": 92
-    +"office_subdomain": "pokhara"
-    +"home_record_id": 347
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 347
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  92 => {#7063
-    +"office_id": 93
-    +"office_subdomain": "baglung"
-    +"home_record_id": 245
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 245
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  93 => {#7064
-    +"office_id": 93
-    +"office_subdomain": "baglung"
-    +"home_record_id": 245
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 245
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  94 => {#7065
-    +"office_id": 93
-    +"office_subdomain": "baglung"
-    +"home_record_id": 246
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 246
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  95 => {#7066
-    +"office_id": 93
-    +"office_subdomain": "baglung"
-    +"home_record_id": 246
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 246
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  96 => {#7067
-    +"office_id": 94
-    +"office_subdomain": "palpa"
-    +"home_record_id": 102
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 102
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  97 => {#7068
-    +"office_id": 94
-    +"office_subdomain": "palpa"
-    +"home_record_id": 102
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 102
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  98 => {#7069
-    +"office_id": 94
-    +"office_subdomain": "palpa"
-    +"home_record_id": 190
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 190
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  99 => {#7070
-    +"office_id": 94
-    +"office_subdomain": "palpa"
-    +"home_record_id": 190
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 190
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  100 => {#7071
-    +"office_id": 95
-    +"office_subdomain": "butwal"
-    +"home_record_id": 350
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 350
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": "शशांक मिश्र"
-    +"data_3": ""
-    +"data_4": ""
-  }
-  101 => {#7072
-    +"office_id": 95
-    +"office_subdomain": "butwal"
-    +"home_record_id": 350
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 350
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": "Shashank Mishra"
-    +"data_3": ""
-    +"data_4": ""
-  }
-  102 => {#7073
-    +"office_id": 95
-    +"office_subdomain": "butwal"
-    +"home_record_id": 351
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 351
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी / गुनासो सुन्ने अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  103 => {#7074
-    +"office_id": 95
-    +"office_subdomain": "butwal"
-    +"home_record_id": 351
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 351
-    +"language_id": 2
-    +"home_heading": "Information Officer / Grievance Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  104 => {#7075
-    +"office_id": 96
-    +"office_subdomain": "shivapur"
-    +"home_record_id": 253
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 253
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  105 => {#7076
-    +"office_id": 96
-    +"office_subdomain": "shivapur"
-    +"home_record_id": 253
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 253
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  106 => {#7077
-    +"office_id": 96
-    +"office_subdomain": "shivapur"
-    +"home_record_id": 255
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 255
-    +"language_id": 1
-    +"home_heading": "सामान्य जानकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  107 => {#7078
-    +"office_id": 96
-    +"office_subdomain": "shivapur"
-    +"home_record_id": 255
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 255
-    +"language_id": 2
-    +"home_heading": "General Information"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  108 => {#7079
-    +"office_id": 97
-    +"office_subdomain": "pyuthan"
-    +"home_record_id": 257
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 257
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  109 => {#7080
-    +"office_id": 97
-    +"office_subdomain": "pyuthan"
-    +"home_record_id": 257
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 257
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  110 => {#7081
-    +"office_id": 97
-    +"office_subdomain": "pyuthan"
-    +"home_record_id": 258
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 258
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  111 => {#7082
-    +"office_id": 97
-    +"office_subdomain": "pyuthan"
-    +"home_record_id": 258
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 258
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  112 => {#7083
-    +"office_id": 98
-    +"office_subdomain": "dang"
-    +"home_record_id": 281
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 281
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  113 => {#7084
-    +"office_id": 98
-    +"office_subdomain": "dang"
-    +"home_record_id": 281
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 281
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  114 => {#7085
-    +"office_id": 98
-    +"office_subdomain": "dang"
-    +"home_record_id": 282
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 282
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  115 => {#7086
-    +"office_id": 98
-    +"office_subdomain": "dang"
-    +"home_record_id": 282
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 282
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  116 => {#7087
-    +"office_id": 99
-    +"office_subdomain": "nepalgunj"
-    +"home_record_id": 261
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 261
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  117 => {#7088
-    +"office_id": 99
-    +"office_subdomain": "nepalgunj"
-    +"home_record_id": 261
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 261
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  118 => {#7089
-    +"office_id": 99
-    +"office_subdomain": "nepalgunj"
-    +"home_record_id": 262
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 262
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  119 => {#7090
-    +"office_id": 99
-    +"office_subdomain": "nepalgunj"
-    +"home_record_id": 262
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 262
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  120 => {#7091
-    +"office_id": 100
-    +"office_subdomain": "surkhet"
-    +"home_record_id": 265
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 265
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  121 => {#7092
-    +"office_id": 100
-    +"office_subdomain": "surkhet"
-    +"home_record_id": 265
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 265
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  122 => {#7093
-    +"office_id": 100
-    +"office_subdomain": "surkhet"
-    +"home_record_id": 266
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 266
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": "ई. रेशम बहादुर वली"
-    +"data_3": "9858047349"
-    +"data_4": "resham.woli1985@gmail.com"
-  }
-  123 => {#7094
-    +"office_id": 100
-    +"office_subdomain": "surkhet"
-    +"home_record_id": 266
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 266
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": "Er. Resham Bahadur Oli"
-    +"data_3": "9858047349"
-    +"data_4": "resham.woli1985@gmail.com"
-  }
-  124 => {#7095
-    +"office_id": 100
-    +"office_subdomain": "surkhet"
-    +"home_record_id": 1743
-    +"home_url": "grievance-hearing-officer"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 1743
-    +"language_id": 1
-    +"home_heading": "गुनासो सुन्\u{200D}ने अधिकारी"
-    +"officer_name": "ई. आशिष खड्का"
-    +"data_3": "9848040420"
-    +"data_4": "doraashishkhadka@gmail.com"
-  }
-  125 => {#7096
-    +"office_id": 100
-    +"office_subdomain": "surkhet"
-    +"home_record_id": 1743
-    +"home_url": "grievance-hearing-officer"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 1743
-    +"language_id": 2
-    +"home_heading": "Grievance Hearing Officer"
-    +"officer_name": "Er. Aashish Khadka"
-    +"data_3": "9848040420"
-    +"data_4": "doraashishkhadka@gmail.com"
-  }
-  126 => {#7097
-    +"office_id": 101
-    +"office_subdomain": "jumla"
-    +"home_record_id": 354
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 354
-    +"language_id": 1
-    +"home_heading": "नि.डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  127 => {#7098
-    +"office_id": 101
-    +"office_subdomain": "jumla"
-    +"home_record_id": 354
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 354
-    +"language_id": 2
-    +"home_heading": "Act.Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  128 => {#7099
-    +"office_id": 101
-    +"office_subdomain": "jumla"
-    +"home_record_id": 355
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 355
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  129 => {#7100
-    +"office_id": 101
-    +"office_subdomain": "jumla"
-    +"home_record_id": 355
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 355
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  130 => {#7101
-    +"office_id": 102
-    +"office_subdomain": "chaurjahari"
-    +"home_record_id": 277
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 277
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  131 => {#7102
-    +"office_id": 102
-    +"office_subdomain": "chaurjahari"
-    +"home_record_id": 277
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 277
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  132 => {#7103
-    +"office_id": 102
-    +"office_subdomain": "chaurjahari"
-    +"home_record_id": 278
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 278
-    +"language_id": 1
-    +"home_heading": "सूचना तथा गुनासो सुन्ने अधिकारी"
-    +"officer_name": "बिरेन्द्र बहादुर चन्द"
-    +"data_3": "9851133247"
-    +"data_4": "drocjirukum@gmail.com"
-  }
-  133 => {#7104
-    +"office_id": 102
-    +"office_subdomain": "chaurjahari"
-    +"home_record_id": 278
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 278
-    +"language_id": 2
-    +"home_heading": "ईन्जिनियर"
-    +"officer_name": "Birendra Bdr. Chand"
-    +"data_3": "9851133247"
-    +"data_4": "drocjirukum@gmail.com"
-  }
-  134 => {#7105
-    +"office_id": 103
-    +"office_subdomain": "mahendranagar"
-    +"home_record_id": 273
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 273
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": "दिपक कुमार झा"
-    +"data_3": "9868812044"
-    +"data_4": ""
-  }
-  135 => {#7106
-    +"office_id": 103
-    +"office_subdomain": "mahendranagar"
-    +"home_record_id": 273
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 273
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": "Dipak Kumar Jha"
-    +"data_3": "9868812044"
-    +"data_4": ""
-  }
-  136 => {#7107
-    +"office_id": 103
-    +"office_subdomain": "mahendranagar"
-    +"home_record_id": 274
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 274
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  137 => {#7108
-    +"office_id": 103
-    +"office_subdomain": "mahendranagar"
-    +"home_record_id": 274
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 274
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  138 => {#7109
-    +"office_id": 104
-    +"office_subdomain": "doti"
-    +"home_record_id": 195
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 195
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  139 => {#7110
-    +"office_id": 104
-    +"office_subdomain": "doti"
-    +"home_record_id": 195
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 195
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  140 => {#7111
-    +"office_id": 104
-    +"office_subdomain": "doti"
-    +"home_record_id": 197
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 197
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी/ईन्जिनियर"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  141 => {#7112
-    +"office_id": 104
-    +"office_subdomain": "doti"
-    +"home_record_id": 197
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 197
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  142 => {#7113
-    +"office_id": 105
-    +"office_subdomain": "sanphebagar"
-    +"home_record_id": 269
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 269
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": "इ.नेत्र प्रसाद देवकोटा"
-    +"data_3": "9858483802"
-    +"data_4": "drosanfe@gmail.com"
-  }
-  143 => {#7114
-    +"office_id": 105
-    +"office_subdomain": "sanphebagar"
-    +"home_record_id": 269
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 269
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": "Er. Netra Prasad Devkota"
-    +"data_3": "9858483802"
-    +"data_4": "drosanfe@gmail.com"
-  }
-  144 => {#7115
-    +"office_id": 105
-    +"office_subdomain": "sanphebagar"
-    +"home_record_id": 270
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 270
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": "इ.देवेन्द्र स्वाँर"
-    +"data_3": "9858068798"
-    +"data_4": "acdeswar82@gmail.com"
-  }
-  145 => {#7116
-    +"office_id": 105
-    +"office_subdomain": "sanphebagar"
-    +"home_record_id": 270
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 270
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": "Er.Debendra Swar"
-    +"data_3": "9858068798"
-    +"data_4": "acdeswar82@gmail.com"
-  }
-  146 => {#7117
-    +"office_id": 106
-    +"office_subdomain": "baitadi"
-    +"home_record_id": 207
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 207
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  147 => {#7118
-    +"office_id": 106
-    +"office_subdomain": "baitadi"
-    +"home_record_id": 207
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 207
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  148 => {#7119
-    +"office_id": 106
-    +"office_subdomain": "baitadi"
-    +"home_record_id": 208
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 208
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  149 => {#7120
-    +"office_id": 106
-    +"office_subdomain": "baitadi"
-    +"home_record_id": 208
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 208
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  150 => {#7121
-    +"office_id": 113
-    +"office_subdomain": "hed-itahari"
-    +"home_record_id": 115
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 115
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  151 => {#7122
-    +"office_id": 113
-    +"office_subdomain": "hed-itahari"
-    +"home_record_id": 115
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 115
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  152 => {#7123
-    +"office_id": 113
-    +"office_subdomain": "hed-itahari"
-    +"home_record_id": 375
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 375
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  153 => {#7124
-    +"office_id": 113
-    +"office_subdomain": "hed-itahari"
-    +"home_record_id": 375
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 375
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  154 => {#7125
-    +"office_id": 114
-    +"office_subdomain": "hed-hetauda"
-    +"home_record_id": 285
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 285
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  155 => {#7126
-    +"office_id": 114
-    +"office_subdomain": "hed-hetauda"
-    +"home_record_id": 285
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 285
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  156 => {#7127
-    +"office_id": 114
-    +"office_subdomain": "hed-hetauda"
-    +"home_record_id": 286
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 286
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  157 => {#7128
-    +"office_id": 114
-    +"office_subdomain": "hed-hetauda"
-    +"home_record_id": 286
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 286
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  158 => {#7129
-    +"office_id": 115
-    +"office_subdomain": "hed-kathmandu"
-    +"home_record_id": 378
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 378
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  159 => {#7130
-    +"office_id": 115
-    +"office_subdomain": "hed-kathmandu"
-    +"home_record_id": 378
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 378
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  160 => {#7131
-    +"office_id": 115
-    +"office_subdomain": "hed-kathmandu"
-    +"home_record_id": 379
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 379
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  161 => {#7132
-    +"office_id": 115
-    +"office_subdomain": "hed-kathmandu"
-    +"home_record_id": 379
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 379
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  162 => {#7133
-    +"office_id": 115
-    +"office_subdomain": "hed-kathmandu"
-    +"home_record_id": 1740
-    +"home_url": "grievance-hearing-officer"
-    +"show_in": 4
-    +"is_active": "0"
-    +"is_deleted": "0"
-    +"home_id": 1740
-    +"language_id": 1
-    +"home_heading": "test"
-    +"officer_name": "test"
-    +"data_3": "000"
-    +"data_4": "test@gmail.com"
-  }
-  163 => {#7134
-    +"office_id": 115
-    +"office_subdomain": "hed-kathmandu"
-    +"home_record_id": 1740
-    +"home_url": "grievance-hearing-officer"
-    +"show_in": 4
-    +"is_active": "0"
-    +"is_deleted": "0"
-    +"home_id": 1740
-    +"language_id": 2
-    +"home_heading": "test"
-    +"officer_name": "test"
-    +"data_3": "000"
-    +"data_4": "test@gmail.com"
-  }
-  164 => {#7135
-    +"office_id": 115
-    +"office_subdomain": "hed-kathmandu"
-    +"home_record_id": 1741
-    +"home_url": "additional-officer"
-    +"show_in": 4
-    +"is_active": "0"
-    +"is_deleted": "0"
-    +"home_id": 1741
-    +"language_id": 1
-    +"home_heading": "test2"
-    +"officer_name": "test2"
-    +"data_3": "000"
-    +"data_4": "test2@gmail.com"
-  }
-  165 => {#7136
-    +"office_id": 115
-    +"office_subdomain": "hed-kathmandu"
-    +"home_record_id": 1741
-    +"home_url": "additional-officer"
-    +"show_in": 4
-    +"is_active": "0"
-    +"is_deleted": "0"
-    +"home_id": 1741
-    +"language_id": 2
-    +"home_heading": "test2"
-    +"officer_name": "test2"
-    +"data_3": "000"
-    +"data_4": "test2@gmail.com"
-  }
-  166 => {#7137
-    +"office_id": 116
-    +"office_subdomain": "hed-pokhara"
-    +"home_record_id": 289
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 289
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  167 => {#7138
-    +"office_id": 116
-    +"office_subdomain": "hed-pokhara"
-    +"home_record_id": 289
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 289
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  168 => {#7139
-    +"office_id": 116
-    +"office_subdomain": "hed-pokhara"
-    +"home_record_id": 290
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 290
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी/गुनासो सुन्\u{200D}ने अधिकारी"
-    +"officer_name": "ई. रुपेश यादव"
-    +"data_3": "९७६८००४१३४"
-    +"data_4": "hedpokhara@gmail.com"
-  }
-  169 => {#7140
-    +"office_id": 116
-    +"office_subdomain": "hed-pokhara"
-    +"home_record_id": 290
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 290
-    +"language_id": 2
-    +"home_heading": "Information Officer/Grievance Hearing Officer"
-    +"officer_name": "Er. Rupesh Yadav"
-    +"data_3": "९७६८००४१३४"
-    +"data_4": "hedpokhara@gmail.com"
-  }
-  170 => {#7141
-    +"office_id": 116
-    +"office_subdomain": "hed-pokhara"
-    +"home_record_id": 1744
-    +"home_url": "grievance-hearing-officer"
-    +"show_in": 4
-    +"is_active": "0"
-    +"is_deleted": "0"
-    +"home_id": 1744
-    +"language_id": 1
-    +"home_heading": "गुनासो सुन्\u{200D}ने अधिकारी"
-    +"officer_name": "ई. रुपेश यादव"
-    +"data_3": "9768004134"
-    +"data_4": "hedpokhara@gmail.com"
-  }
-  171 => {#7142
-    +"office_id": 116
-    +"office_subdomain": "hed-pokhara"
-    +"home_record_id": 1744
-    +"home_url": "grievance-hearing-officer"
-    +"show_in": 4
-    +"is_active": "0"
-    +"is_deleted": "0"
-    +"home_id": 1744
-    +"language_id": 2
-    +"home_heading": "Grievance Hearing Officer"
-    +"officer_name": "Er. Rupesh Yadav"
-    +"data_3": "9768004134"
-    +"data_4": "hedpokhara@gmail.com"
-  }
-  172 => {#7143
-    +"office_id": 117
-    +"office_subdomain": "hed-butwal"
-    +"home_record_id": 297
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 297
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  173 => {#7144
-    +"office_id": 117
-    +"office_subdomain": "hed-butwal"
-    +"home_record_id": 297
-    +"home_url": "dor-spoke-person"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 297
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": ""
-    +"data_3": ""
-    +"data_4": ""
-  }
-  174 => {#7145
-    +"office_id": 117
-    +"office_subdomain": "hed-butwal"
-    +"home_record_id": 298
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 298
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  175 => {#7146
-    +"office_id": 117
-    +"office_subdomain": "hed-butwal"
-    +"home_record_id": 298
-    +"home_url": "general-info"
-    +"show_in": 4
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 298
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  176 => {#7147
-    +"office_id": 118
-    +"office_subdomain": "hed-nepalgunj"
-    +"home_record_id": 382
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 382
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  177 => {#7148
-    +"office_id": 118
-    +"office_subdomain": "hed-nepalgunj"
-    +"home_record_id": 382
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 382
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  178 => {#7149
-    +"office_id": 118
-    +"office_subdomain": "hed-nepalgunj"
-    +"home_record_id": 383
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 383
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  179 => {#7150
-    +"office_id": 118
-    +"office_subdomain": "hed-nepalgunj"
-    +"home_record_id": 383
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 383
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  180 => {#7151
-    +"office_id": 119
-    +"office_subdomain": "hed-godawari"
-    +"home_record_id": 386
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 386
-    +"language_id": 1
-    +"home_heading": "डिभिजन प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  181 => {#7152
-    +"office_id": 119
-    +"office_subdomain": "hed-godawari"
-    +"home_record_id": 386
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 386
-    +"language_id": 2
-    +"home_heading": "Division Chief"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  182 => {#7153
-    +"office_id": 119
-    +"office_subdomain": "hed-godawari"
-    +"home_record_id": 387
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 387
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  183 => {#7154
-    +"office_id": 119
-    +"office_subdomain": "hed-godawari"
-    +"home_record_id": 387
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 387
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  184 => {#7155
-    +"office_id": 120
-    +"office_subdomain": "mo-phidim"
-    +"home_record_id": 390
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 390
-    +"language_id": 1
-    +"home_heading": "कार्यालय प्रमुख"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  185 => {#7156
-    +"office_id": 120
-    +"office_subdomain": "mo-phidim"
-    +"home_record_id": 390
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 390
-    +"language_id": 2
-    +"home_heading": "Office Head"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  186 => {#7157
-    +"office_id": 120
-    +"office_subdomain": "mo-phidim"
-    +"home_record_id": 391
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 391
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  187 => {#7158
-    +"office_id": 120
-    +"office_subdomain": "mo-phidim"
-    +"home_record_id": 391
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 391
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": ""
-    +"data_4": ""
-  }
-  188 => {#7159
-    +"office_id": 121
-    +"office_subdomain": "mo-Birtamod"
-    +"home_record_id": 394
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 394
-    +"language_id": 1
-    +"home_heading": "सूचना अधिकारी"
-    +"officer_name": null
-    +"data_3": null
-    +"data_4": null
-  }
-  189 => {#7160
-    +"office_id": 121
-    +"office_subdomain": "mo-Birtamod"
-    +"home_record_id": 394
-    +"home_url": "dor-spoke-person"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 394
-    +"language_id": 2
-    +"home_heading": "Information Officer"
-    +"officer_name": null
-    +"data_3": null
-    +"data_4": null
-  }
-  190 => {#7161
-    +"office_id": 121
-    +"office_subdomain": "mo-Birtamod"
-    +"home_record_id": 395
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 395
-    +"language_id": 1
-    +"home_heading": "सामान्य जानकारी"
-    +"officer_name": null
-    +"data_3": null
-    +"data_4": null
-  }
-  191 => {#7162
-    +"office_id": 121
-    +"office_subdomain": "mo-Birtamod"
-    +"home_record_id": 395
-    +"home_url": "general-info"
-    +"show_in": 0
-    +"is_active": "1"
-    +"is_deleted": "0"
-    +"home_id": 395
-    +"language_id": 2
-    +"home_heading": "General Information"
-    +"officer_name": null
-    +"data_3": null
-    +"data_4": null
-  }
-  192 => {#7163
-    +"office_id": 122
-    +"office_subdomain": "mo-lahan"
-    +"home_record_id": 301
-    +"home_url": "dor-spoke-person"
-     …9
-  }
-  193 => {#7164 …13}
-  194 => {#7165 …13}
-  195 => {#7166 …13}
-  196 => {#7167 …13}
-  197 => {#7168 …13}
-  198 => {#7169 …13}
-  199 => {#7170 …13}
-  200 => {#7171 …13}
-  201 => {#7172 …13}
-  202 => {#7173 …13}
-  203 => {#7174 …13}
-  204 => {#7175 …13}
-  205 => {#7176 …13}
-  206 => {#7177 …13}
-  207 => {#7178 …13}
-  208 => {#7179 …13}
-  209 => {#7180 …13}
-  210 => {#7181 …13}
-  211 => {#7182 …13}
-  212 => {#7183 …13}
-  213 => {#7184 …13}
-  214 => {#7185 …13}
-  215 => {#7186 …13}
-  216 => {#7187 …13}
-  217 => {#7188 …13}
-  218 => {#7189 …13}
-  219 => {#7190 …13}
-  220 => {#7191 …13}
-  221 => {#7192 …13}
-  222 => {#7193 …13}
-  223 => {#7194 …13}
-  224 => {#7195 …13}
-  225 => {#7196 …13}
-  226 => {#7197 …13}
-  227 => {#7198 …13}
-  228 => {#7199 …13}
-  229 => {#7200 …13}
-  230 => {#7201 …13}
-  231 => {#7202 …13}
-  232 => {#7203 …13}
-  233 => {#7204 …13}
-  234 => {#7205 …13}
-  235 => {#7206 …13}
-  236 => {#7207 …13}
-  237 => {#7208 …13}
-  238 => {#7209 …13}
-  239 => {#7210 …13}
-  240 => {#7211 …13}
-  241 => {#7212 …13}
-  242 => {#7213 …13}
-  243 => {#7214 …13}
-  244 => {#7215 …13}
-  245 => {#7216 …13}
-  246 => {#7217 …13}
-  247 => {#7218 …13}
-  248 => {#7219 …13}
-  249 => {#7220 …13}
-  250 => {#7221 …13}
-  251 => {#7222 …13}
-  252 => {#7223 …13}
-  253 => {#7224 …13}
-  254 => {#7225 …13}
-  255 => {#7226 …13}
-  256 => {#7227 …13}
-  257 => {#7228 …13}
-  258 => {#7229 …13}
-  259 => {#7230 …13}
-  260 => {#7231 …13}
-  261 => {#7232 …13}
-  262 => {#7233 …13}
-  263 => {#7234 …13}
-  264 => {#7235 …13}
-  265 => {#7236 …13}
-  266 => {#7237 …13}
-  267 => {#7238 …13}
-  268 => {#7239 …13}
-  269 => {#7240 …13}
-  270 => {#7241 …13}
-  271 => {#7242 …13}
-  272 => {#7243 …13}
-  273 => {#7244 …13}
-  274 => {#7245 …13}
-  275 => {#7246 …13}
-  276 => {#7247 …13}
-  277 => {#7248 …13}
-  278 => {#7249 …13}
-  279 => {#7250 …13}
-  280 => {#7251 …13}
-  281 => {#7252 …13}
-  282 => {#7253 …13}
-  283 => {#7254 …13}
-  284 => {#7255 …13}
-  285 => {#7256 …13}
-  286 => {#7257 …13}
-  287 => {#7258 …13}
-  288 => {#7259 …13}
-  289 => {#7260 …13}
-  290 => {#7261 …13}
-  291 => {#7262 …13}
-  292 => {#7263 …13}
-  293 => {#7264 …13}
-  294 => {#7265 …13}
-  295 => {#7266 …13}
-  296 => {#7267 …13}
-  297 => {#7268 …13}
-  298 => {#7269 …13}
-  299 => {#7270 …13}
-  300 => {#7271 …13}
-  301 => {#7272 …13}
-  302 => {#7273 …13}
-  303 => {#7274 …13}
-  304 => {#7275 …13}
-  305 => {#7276 …13}
-  306 => {#7277 …13}
-  307 => {#7278 …13}
-  308 => {#7279 …13}
-  309 => {#7280 …13}
-  310 => {#7281 …13}
-  311 => {#7282 …13}
-  312 => {#7283 …13}
-  313 => {#7284 …13}
-  314 => {#7285 …13}
-  315 => {#7286 …13}
-  316 => {#7287 …13}
-  317 => {#7288 …13}
-  318 => {#7289 …13}
-  319 => {#7290 …13}
-  320 => {#7291 …13}
-  321 => {#7292 …13}
-  322 => {#7293 …13}
-  323 => {#7294 …13}
-  324 => {#7295 …13}
-  325 => {#7296 …13}
-  326 => {#7297 …13}
-  327 => {#7298 …13}
-  328 => {#7299 …13}
-  329 => {#7300 …13}
-  330 => {#7301 …13}
-  331 => {#7302 …13}
-  332 => {#7303 …13}
-  333 => {#7304 …13}
-  334 => {#7305 …13}
-  335 => {#7306 …13}
-  336 => {#7307 …13}
-  337 => {#7308 …13}
-  338 => {#7309 …13}
-  339 => {#7310 …13}
-  340 => {#7311 …13}
-  341 => {#7312 …13}
-  342 => {#7313 …13}
-  343 => {#7314 …13}
-  344 => {#7315 …13}
-  345 => {#7316 …13}
-  346 => {#7317 …13}
-  347 => {#7318 …13}
-  348 => {#7319 …13}
-  349 => {#7320 …13}
-  350 => {#7321 …13}
-  351 => {#7322 …13}
-  352 => {#7323 …13}
-  353 => {#7324 …13}
-  354 => {#7325 …13}
-  355 => {#7326 …13}
-  356 => {#7327 …13}
-  357 => {#7328 …13}
-  358 => {#7329 …13}
-  359 => {#7330 …13}
-  360 => {#7331 …13}
-  361 => {#7332 …13}
-  362 => {#7333 …13}
-  363 => {#7334 …13}
-  364 => {#7335 …13}
-  365 => {#7336 …13}
-  366 => {#7337 …13}
-  367 => {#7338 …13}
-  368 => {#7339 …13}
-  369 => {#7340 …13}
-  370 => {#7341 …13}
-  371 => {#7342 …13}
-  372 => {#7343 …13}
-  373 => {#7344 …13}
-  374 => {#7345 …13}
-  375 => {#7346 …13}
-  376 => {#7347 …13}
-  377 => {#7348 …13}
-  378 => {#7349 …13}
-  379 => {#7350 …13}
-  380 => {#7351 …13}
-  381 => {#7352 …13}
-  382 => {#7353 …13}
-  383 => {#7354 …13}
-  384 => {#7355 …13}
-  385 => {#7356 …13}
-  386 => {#7357 …13}
-  387 => {#7358 …13}
-  388 => {#7359 …13}
-  389 => {#7360 …13}
-  390 => {#7361 …13}
-  391 => {#7362 …13}
-  392 => {#7363 …13}
-  393 => {#7364 …13}
-  394 => {#7365 …13}
-  395 => {#7366 …13}
-  396 => {#7367 …13}
-  397 => {#7368 …13}
-  398 => {#7369 …13}
-  399 => {#7370 …13}
-  400 => {#7371 …13}
-  401 => {#7372 …13}
-  402 => {#7373 …13}
-  403 => {#7374 …13}
-  404 => {#7375 …13}
-  405 => {#7376 …13}
-  406 => {#7377 …13}
-  407 => {#7378 …13}
-  408 => {#7379 …13}
-  409 => {#7380 …13}
-  410 => {#7381 …13}
-  411 => {#7382 …13}
-  412 => {#7383 …13}
-  413 => {#7384 …13}
-  414 => {#7385 …13}
-  415 => {#7386 …13}
-  416 => {#7387 …13}
-  417 => {#7388 …13}
-  418 => {#7389 …13}
-  419 => {#7390 …13}
-  420 => {#7391 …13}
-  421 => {#7392 …13}
-  422 => {#7393 …13}
-  423 => {#7394 …13}
-  424 => {#7395 …13}
-  425 => {#7396 …13}
-  426 => {#7397 …13}
-  427 => {#7398 …13}
-  428 => {#7399 …13}
-  429 => {#7400 …13}
-  430 => {#7401 …13}
-  431 => {#7402 …13}
-  432 => {#7403 …13}
-  433 => {#7404 …13}
-  434 => {#7405 …13}
-  435 => {#7406 …13}
-  436 => {#7407 …13}
-  437 => {#7408 …13}
-  438 => {#7409 …13}
-  439 => {#7410 …13}
-  440 => {#7411 …13}
-  441 => {#7412 …13}
-  442 => {#7413 …13}
-  443 => {#7414 …13}
-  444 => {#7415 …13}
-  445 => {#7416 …13}
-  446 => {#7417 …13}
-  447 => {#7418 …13}
-  448 => {#7419 …13}
-  449 => {#7420 …13}
-  450 => {#7421 …13}
-  451 => {#7422 …13}
-  452 => {#7423 …13}
-  453 => {#7424 …13}
-  454 => {#7425 …13}
-  455 => {#7426 …13}
-  456 => {#7427 …13}
-  457 => {#7428 …13}
-  458 => {#7429 …13}
-  459 => {#7430 …13}
-  460 => {#7431 …13}
-  461 => {#7432 …13}
-  462 => {#7433 …13}
-  463 => {#7434 …13}
-  464 => {#7435 …13}
-  465 => {#7436 …13}
-  466 => {#7437 …13}
-  467 => {#7438 …13}
-  468 => {#7439 …13}
-  469 => {#7440 …13}
-  470 => {#7441 …13}
-  471 => {#7442 …13}
-  472 => {#7443 …13}
-  473 => {#7444 …13}
-  474 => {#7445 …13}
-  475 => {#7446 …13}
-  476 => {#7447 …13}
-  477 => {#7448 …13}
-  478 => {#7449 …13}
-  479 => {#7450 …13}
-  480 => {#7451 …13}
-  481 => {#7452 …13}
-  482 => {#7453 …13}
-  483 => {#7454 …13}
-  484 => {#7455 …13}
-  485 => {#7456 …13}
-  486 => {#7457 …13}
-  487 => {#7458 …13}
-  488 => {#7459 …13}
-  489 => {#7460 …13}
-  490 => {#7461 …13}
-  491 => {#7462 …13}
-  492 => {#7463 …13}
-  493 => {#7464 …13}
-  494 => {#7465 …13}
-  495 => {#7466 …13}
-  496 => {#7467 …13}
-  497 => {#7468 …13}
-  498 => {#7469 …13}
-  499 => {#7470 …13}
-  500 => {#7471 …13}
-  501 => {#7472 …13}
-  502 => {#7473 …13}
-  503 => {#7474 …13}
-  504 => {#7475 …13}
-  505 => {#7476 …13}
-  506 => {#7477 …13}
-  507 => {#7478 …13}
-  508 => {#7479 …13}
-  509 => {#7480 …13}
-  510 => {#7481 …13}
-  511 => {#7482 …13}
-  512 => {#7483 …13}
-  513 => {#7484 …13}
-  514 => {#7485 …13}
-  515 => {#7486 …13}
-  516 => {#7487 …13}
-  517 => {#7488 …13}
-  518 => {#7489 …13}
-  519 => {#7490 …13}
-  520 => {#7491 …13}
-  521 => {#7492 …13}
-  522 => {#7493 …13}
-  523 => {#7494 …13}
-  524 => {#7495 …13}
-  525 => {#7496 …13}
-  526 => {#7497 …13}
-  527 => {#7498 …13}
-  528 => {#7499 …13}
-  529 => {#7500 …13}
-  530 => {#7501 …13}
-  531 => {#7502 …13}
-  532 => {#7503 …13}
-  533 => {#7504 …13}
-  534 => {#7505 …13}
-  535 => {#7506 …13}
-  536 => {#7507 …13}
-  537 => {#7508 …13}
-  538 => {#7509 …13}
-  539 => {#7510 …13}
-  540 => {#7511 …13}
-  541 => {#7512 …13}
-  542 => {#7513 …13}
-  543 => {#7514 …13}
-  544 => {#7515 …13}
-  545 => {#7516 …13}
-  546 => {#7517 …13}
-  547 => {#7518 …13}
-  548 => {#7519 …13}
-  549 => {#7520 …13}
-  550 => {#7521 …13}
-  551 => {#7522 …13}
-  552 => {#7523 …13}
-  553 => {#7524 …13}
-  554 => {#7525 …13}
-  555 => {#7526 …13}
-  556 => {#7527 …13}
-  557 => {#7528 …13}
-  558 => {#7529 …13}
-  559 => {#7530 …13}
-  560 => {#7531 …13}
-  561 => {#7532 …13}
-  562 => {#7533 …13}
-  563 => {#7534 …13}
-  564 => {#7535 …13}
-  565 => {#7536 …13}
-  566 => {#7537 …13}
-  567 => {#7538 …13}
-  568 => {#7539 …13}
-  569 => {#7540 …13}
-  570 => {#7541 …13}
-  571 => {#7542 …13}
-  572 => {#7543 …13}
-  573 => {#7544 …13}
-  574 => {#7545 …13}
-  575 => {#7546 …13}
-  576 => {#7547 …13}
-  577 => {#7548 …13}
-  578 => {#7549 …13}
-  579 => {#7550 …13}
-  580 => {#7551 …13}
-  581 => {#7552 …13}
-  582 => {#7553 …13}
-  583 => {#7554 …13}
-  584 => {#7555 …13}
-  585 => {#7556 …13}
-  586 => {#7557 …13}
-  587 => {#7558 …13}
-  588 => {#7559 …13}
-  589 => {#7560 …13}
-  590 => {#7561 …13}
-  591 => {#7562 …13}
-  592 => {#7563 …13}
-  593 => {#7564 …13}
-  594 => {#7565 …13}
-  595 => {#7566 …13}
-  596 => {#7567 …13}
-  597 => {#7568 …13}
-  598 => {#7569 …13}
-  599 => {#7570 …13}
-  600 => {#7571 …13}
-  601 => {#7572 …13}
-  602 => {#7573 …13}
-  603 => {#7574 …13}
-  604 => {#7575 …13}
-  605 => {#7576 …13}
-  606 => {#7577 …13}
-  607 => {#7578 …13}
-  608 => {#7579 …13}
-  609 => {#7580 …13}
-  610 => {#7581 …13}
-  611 => {#7582 …13}
-  612 => {#7583 …13}
-  613 => {#7584 …13}
-  614 => {#7585 …13}
-  615 => {#7586 …13}
-  616 => {#7587 …13}
-  617 => {#7588 …13}
-  618 => {#7589 …13}
-  619 => {#7590 …13}
-  620 => {#7591 …13}
-  621 => {#7592 …13}
-] // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:1
-===== REMAINING VIEW LOGIC =====
-                );
-
-                // खाली अनुच्छेद र अनुच्छेदको सुरुको अनावश्यक खाली ठाउँ हटाउने
-                $cleanOfficerDescription = preg_replace(
-                    '/<p\b[^>]*>(?:\s|&nbsp;|&#160;|&#xA0;|<br\s*\/?\s*>)*<\/p>/i',
-                    '',
-                    $cleanOfficerDescription
-                );
-
-                $cleanOfficerDescription = preg_replace_callback(
-                    '/(<p\b[^>]*>)(.*?)(<\/p>)/is',
-                    function ($match) {
-                        $text = preg_replace('/^(?:\s|&nbsp;|&#160;|&#xA0;)+/i', '', $match[2]);
-                        return $match[1] . $text . $match[3];
-                    },
-                    $cleanOfficerDescription
-                );
-
-                // HTML संरचना सुरक्षित राखेर विवरणको पाठ सामान्य बनाउने
-                $cleanOfficerDescription = preg_replace_callback(
-                    '/>([^<]+)</u',
-                    function ($match) {
-                        $text = html_entity_decode(
-                            $match[1],
-                            ENT_QUOTES | ENT_HTML5,
-                            'UTF-8'
-                        );
-
-                        // सबै कार्यालयमा विवरणका अंक English मा देखाउने
-                        $text = strtr($text, [
-                            '०' => '0', '१' => '1', '२' => '2',
-                            '३' => '3', '४' => '4', '५' => '5',
-                            '६' => '6', '७' => '7', '८' => '8',
-                            '९' => '9',
-                        ]);
-
-                        // इमेल भए त्यसअघिको Email / इमेल ठेगाना जस्ता लेबल हटाउने
-                        if (preg_match('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', $text, $emailMatch, PREG_OFFSET_CAPTURE)) {
-                            $text = substr($text, $emailMatch[0][1]);
-                        }
-
-                        // फोन नम्बर भएको विवरणबाट अगाडिका Contact / सम्पर्क / Mobile लेबल हटाउने
-                        elseif (preg_match('/\d{7,}/u', $text, $numberMatch, PREG_OFFSET_CAPTURE)) {
-                            $prefix = substr($text, 0, $numberMatch[0][1]);
-
-                            if (preg_match('/(?:सम्पर्क|फोन|मोबाइल|मोबाईल|दूरभाष|contact|phone|mobile|tel|telephone)/iu', $prefix)) {
-                                $text = substr($text, $numberMatch[0][1]);
-                            }
-                        }
-
-                        // इमेल ठेगानालाई विरामचिह्न सफाइबाट सुरक्षित राख्ने
-                        $emails = [];
-                        $text = preg_replace_callback(
-                            '/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i',
-                            function ($email) use (&$emails) {
-                                $key = 'EMAILTOKEN' . count($emails) . 'TOKEN';
-                                $emails[$key] = $email[0];
-                                return $key;
-                            },
-                            $text
-                        );
-
-                        // लगातार खाली ठाउँलाई एउटै बनाउने
-                        $text = preg_replace('/[\s\x{00A0}\x{2000}-\x{200B}\x{202F}\x{205F}\x{3000}]+/u', ' ', $text);
-
-                        // comma, full stop लगायतका चिह्नअघि खाली ठाउँ हटाउने
-                        $text = preg_replace('/\s+([,;:!?।])/u', '$1', $text);
-
-                        // विरामचिह्नपछि खाली ठाउँ नभए थप्ने
-                        $text = preg_replace('/([,;:!?।])(?=\S)/u', '$1 ', $text);
-
-                        // नेपाली/अंग्रेजी अक्षरपछि आएको full stop पछि खाली ठाउँ
-                        $text = preg_replace('/(?<=[\p{L}])\.(?=[\p{L}])/u', '. ', $text);
-
-                        // इमेल ठेगाना जस्ताको तस्तै फर्काउने
-                        foreach ($emails as $key => $email) {
-                            $text = str_replace($key, $email, $text);
-                        }
-
-                        return '>' . htmlspecialchars(
-                            $text,
-                            ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5,
-                            'UTF-8'
-                        ) . '<';
-                    },
-                    $cleanOfficerDescription
-                );
-
-                $cleanOfficerDescription = trim($cleanOfficerDescription);
-                $descriptionText = trim(strip_tags($cleanOfficerDescription));
-                $hasLongDescription = mb_strlen($descriptionText) > 250;
-            @endphp
-
-            <div class="media-block">
-                <div class="rounded-fig-wrap">
-                    <a href="{{ '/' . $subdomain . '/home/' . $officer->home_url }}">
-                        @if ($officer->home_attachment)
-                            <img
-                                src="{{ asset('uploads/pages/' . $officer->home_attachment) }}"
-                                alt="{{ $officerName }}"
-                            />
-                        @else
-                            <span class="other-officer-no-photo">
-                                <i class="fa fa-user" aria-hidden="true"></i>
-                            </span>
-                        @endif
-                    </a>
-                </div>
-
-                <div class="media-desc">
-                    <a href="{{ '/' . $subdomain . '/home/' . $officer->home_url }}">
-                        @if ($officerPosition)
-                            <p class="fw-bold other-officer-position">{{ $officerPosition }}</p>
-                        @endif
-
-                        <h5 class="other-officer-name">{{ $officerName }}</h5>
-
-                        @if ($officerDesignation)
-                            <p class="other-officer-designation">{{ $officerDesignation }}</p>
-                        @endif
-
-                        @if ($officerPhone)
-                            @php
-                                $englishPhone = strtr((string) $officerPhone, [
-                                    '०' => '0', '१' => '1', '२' => '2',
-                                    '३' => '3', '४' => '4', '५' => '5',
-                                    '६' => '6', '७' => '7', '८' => '8',
-                                    '९' => '9',
-                                ]);
-                            @endphp
-                            <p class="other-officer-contact other-officer-phone"> {{ $englishPhone }}</p>
-                        @endif
-
-                        @if ($officerEmail)
-                            <p class="other-officer-contact other-officer-email"> {{ $officerEmail }}</p>
-                        @endif
-                    </a>
-
-                </div>
-            </div>
-        @endforeach
-    </div>
-@endif
+===== ASSIGNMENT SOURCE DISTRIBUTION =====Illuminate\Support\Collection^ {#7712
+  #items: array:2264 [
+    0 => {#7706
+      +"source_reference": null
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 36
+    }
+    1 => {#7707
+      +"source_reference": "Legacy Staff ID: 4070"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    2 => {#7704
+      +"source_reference": "Legacy Staff ID: 705"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    3 => {#7703
+      +"source_reference": "Legacy Staff ID: 1297"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    4 => {#7702
+      +"source_reference": "Legacy Staff ID: 1701"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    5 => {#7701
+      +"source_reference": "Legacy Staff ID: 2182"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    6 => {#7700
+      +"source_reference": "Legacy Staff ID: 3771"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    7 => {#7699
+      +"source_reference": "Legacy Staff ID: 448"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    8 => {#7698
+      +"source_reference": "Legacy Staff ID: 1117"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    9 => {#7697
+      +"source_reference": "Legacy Staff ID: 1563"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    10 => {#7696
+      +"source_reference": "Legacy Staff ID: 2049"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    11 => {#7695
+      +"source_reference": "Legacy Staff ID: 3400"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    12 => {#7694
+      +"source_reference": "Legacy Staff ID: 183"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    13 => {#7693
+      +"source_reference": "Legacy Staff ID: 892"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    14 => {#7692
+      +"source_reference": "Legacy Staff ID: 1468"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    15 => {#7691
+      +"source_reference": "Legacy Staff ID: 1914"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    16 => {#7690
+      +"source_reference": "Legacy Staff ID: 2387"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    17 => {#7689
+      +"source_reference": "Legacy Staff ID: 4200"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    18 => {#7688
+      +"source_reference": "Legacy Staff ID: 718"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    19 => {#7687
+      +"source_reference": "Legacy Staff ID: 1324"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    20 => {#7686
+      +"source_reference": "Legacy Staff ID: 1729"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    21 => {#7685
+      +"source_reference": "Legacy Staff ID: 2204"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    22 => {#7684
+      +"source_reference": "Legacy Staff ID: 3838"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    23 => {#7683
+      +"source_reference": "Legacy Staff ID: 465"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    24 => {#7682
+      +"source_reference": "Legacy Staff ID: 1159"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    25 => {#7681
+      +"source_reference": "Legacy Staff ID: 1571"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    26 => {#7680
+      +"source_reference": "Legacy Staff ID: 2058"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    27 => {#7679
+      +"source_reference": "Legacy Staff ID: 3446"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    28 => {#7678
+      +"source_reference": "Legacy Staff ID: 227"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    29 => {#7677
+      +"source_reference": "Legacy Staff ID: 902"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    30 => {#7676
+      +"source_reference": "Legacy Staff ID: 1483"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    31 => {#7675
+      +"source_reference": "Legacy Staff ID: 1923"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    32 => {#7674
+      +"source_reference": "Legacy Staff ID: 2673"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    33 => {#7673
+      +"source_reference": "Legacy Staff ID: 4360"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    34 => {#7672
+      +"source_reference": "Legacy Staff ID: 739"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    35 => {#7671
+      +"source_reference": "Legacy Staff ID: 1354"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    36 => {#7670
+      +"source_reference": "Legacy Staff ID: 1751"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    37 => {#7669
+      +"source_reference": "Legacy Staff ID: 312"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    38 => {#7668
+      +"source_reference": "Legacy Staff ID: 3850"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    39 => {#7667
+      +"source_reference": "Legacy Staff ID: 473"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    40 => {#7666
+      +"source_reference": "Legacy Staff ID: 1170"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    41 => {#7665
+      +"source_reference": "Legacy Staff ID: 1579"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    42 => {#7664
+      +"source_reference": "Legacy Staff ID: 2081"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    43 => {#7663
+      +"source_reference": "Legacy Staff ID: 3504"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    44 => {#7662
+      +"source_reference": "Legacy Staff ID: 302"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    45 => {#7661
+      +"source_reference": "Legacy Staff ID: 972"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    46 => {#7660
+      +"source_reference": "Legacy Staff ID: 1497"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    47 => {#7659
+      +"source_reference": "Legacy Staff ID: 1940"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    48 => {#7658
+      +"source_reference": "Legacy Staff ID: 2961"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    49 => {#7657
+      +"source_reference": "Legacy Staff ID: 797"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    50 => {#7656
+      +"source_reference": "Legacy Staff ID: 1365"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    51 => {#7655
+      +"source_reference": "Legacy Staff ID: 1772"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    52 => {#7654
+      +"source_reference": "Legacy Staff ID: 537"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    53 => {#7653
+      +"source_reference": "Legacy Staff ID: 3899"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    54 => {#7652
+      +"source_reference": "Legacy Staff ID: 592"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    55 => {#7651
+      +"source_reference": "Legacy Staff ID: 1182"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    56 => {#7650
+      +"source_reference": "Legacy Staff ID: 1587"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    57 => {#7649
+      +"source_reference": "Legacy Staff ID: 2090"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    58 => {#7648
+      +"source_reference": "Legacy Staff ID: 3514"
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"total": 1
+    }
+    59 => {#7647 …4}
+    60 => {#7646 …4}
+    61 => {#7645 …4}
+    62 => {#7644 …4}
+    63 => {#7643 …4}
+    64 => {#7642 …4}
+    65 => {#7641 …4}
+    66 => {#7640 …4}
+    67 => {#7639 …4}
+    68 => {#7638 …4}
+    69 => {#7637 …4}
+    70 => {#7636 …4}
+    71 => {#7635 …4}
+    72 => {#7634 …4}
+    73 => {#7633 …4}
+    74 => {#7632 …4}
+    75 => {#7631 …4}
+    76 => {#7630 …4}
+    77 => {#7629 …4}
+    78 => {#7628 …4}
+    79 => {#7627 …4}
+    80 => {#7626 …4}
+    81 => {#7625 …4}
+    82 => {#7624 …4}
+    83 => {#7623 …4}
+    84 => {#7622 …4}
+    85 => {#7621 …4}
+    86 => {#7620 …4}
+    87 => {#7619 …4}
+    88 => {#7618 …4}
+    89 => {#7617 …4}
+    90 => {#7616 …4}
+    91 => {#7615 …4}
+    92 => {#7614 …4}
+    93 => {#7613 …4}
+    94 => {#7612 …4}
+    95 => {#7611 …4}
+    96 => {#7610 …4}
+    97 => {#7609 …4}
+    98 => {#7608 …4}
+    99 => {#7607 …4}
+    100 => {#7606 …4}
+    101 => {#7605 …4}
+    102 => {#7604 …4}
+    103 => {#7603 …4}
+    104 => {#7602 …4}
+    105 => {#7601 …4}
+    106 => {#7600 …4}
+    107 => {#7599 …4}
+    108 => {#7598 …4}
+    109 => {#7597 …4}
+    110 => {#7596 …4}
+    111 => {#7595 …4}
+    112 => {#7594 …4}
+    113 => {#7593 …4}
+    114 => {#7592 …4}
+    115 => {#7591 …4}
+    116 => {#7590 …4}
+    117 => {#7589 …4}
+    118 => {#7588 …4}
+    119 => {#7587 …4}
+    120 => {#7586 …4}
+    121 => {#7585 …4}
+    122 => {#7584 …4}
+    123 => {#7583 …4}
+    124 => {#7582 …4}
+    125 => {#7581 …4}
+    126 => {#7580 …4}
+    127 => {#7579 …4}
+    128 => {#7578 …4}
+    129 => {#7577 …4}
+    130 => {#7576 …4}
+    131 => {#7575 …4}
+    132 => {#7574 …4}
+    133 => {#7573 …4}
+    134 => {#7572 …4}
+    135 => {#7571 …4}
+    136 => {#7570 …4}
+    137 => {#7569 …4}
+    138 => {#7568 …4}
+    139 => {#7567 …4}
+    140 => {#7566 …4}
+    141 => {#7565 …4}
+    142 => {#7564 …4}
+    143 => {#7563 …4}
+    144 => {#7562 …4}
+    145 => {#7561 …4}
+    146 => {#7560 …4}
+    147 => {#7559 …4}
+    148 => {#7558 …4}
+    149 => {#7557 …4}
+    150 => {#7556 …4}
+    151 => {#7555 …4}
+    152 => {#7554 …4}
+    153 => {#7553 …4}
+    154 => {#7552 …4}
+    155 => {#7551 …4}
+    156 => {#7550 …4}
+    157 => {#7549 …4}
+    158 => {#7548 …4}
+    159 => {#7547 …4}
+    160 => {#7546 …4}
+    161 => {#7545 …4}
+    162 => {#7544 …4}
+    163 => {#7543 …4}
+    164 => {#7542 …4}
+    165 => {#7541 …4}
+    166 => {#7540 …4}
+    167 => {#7539 …4}
+    168 => {#7538 …4}
+    169 => {#7537 …4}
+    170 => {#7536 …4}
+    171 => {#7535 …4}
+    172 => {#7534 …4}
+    173 => {#7533 …4}
+    174 => {#7532 …4}
+    175 => {#7531 …4}
+    176 => {#7530 …4}
+    177 => {#7529 …4}
+    178 => {#7528 …4}
+    179 => {#7527 …4}
+    180 => {#7526 …4}
+    181 => {#7525 …4}
+    182 => {#7524 …4}
+    183 => {#7523 …4}
+    184 => {#7522 …4}
+    185 => {#7521 …4}
+    186 => {#7520 …4}
+    187 => {#7519 …4}
+    188 => {#7518 …4}
+    189 => {#7517 …4}
+    190 => {#7516 …4}
+    191 => {#7515 …4}
+    192 => {#7514 …4}
+    193 => {#7513 …4}
+    194 => {#7512 …4}
+    195 => {#7511 …4}
+    196 => {#7510 …4}
+    197 => {#7509 …4}
+    198 => {#7508 …4}
+    199 => {#7507 …4}
+    200 => {#7506 …4}
+    201 => {#7505 …4}
+    202 => {#7504 …4}
+    203 => {#7503 …4}
+    204 => {#7502 …4}
+    205 => {#7501 …4}
+    206 => {#7500 …4}
+    207 => {#7499 …4}
+    208 => {#7498 …4}
+    209 => {#7497 …4}
+    210 => {#7496 …4}
+    211 => {#7495 …4}
+    212 => {#7494 …4}
+    213 => {#7493 …4}
+    214 => {#7492 …4}
+    215 => {#7491 …4}
+    216 => {#7490 …4}
+    217 => {#7489 …4}
+    218 => {#7488 …4}
+    219 => {#7487 …4}
+    220 => {#7486 …4}
+    221 => {#7485 …4}
+    222 => {#7484 …4}
+    223 => {#7483 …4}
+    224 => {#7482 …4}
+    225 => {#7481 …4}
+    226 => {#7480 …4}
+    227 => {#7479 …4}
+    228 => {#7478 …4}
+    229 => {#7477 …4}
+    230 => {#7476 …4}
+    231 => {#7475 …4}
+    232 => {#7474 …4}
+    233 => {#7473 …4}
+    234 => {#7472 …4}
+    235 => {#7471 …4}
+    236 => {#7470 …4}
+    237 => {#7469 …4}
+    238 => {#7468 …4}
+    239 => {#7467 …4}
+    240 => {#7466 …4}
+    241 => {#7465 …4}
+    242 => {#7464 …4}
+    243 => {#7463 …4}
+    244 => {#7462 …4}
+    245 => {#7461 …4}
+    246 => {#7460 …4}
+    247 => {#7459 …4}
+    248 => {#7458 …4}
+    249 => {#7457 …4}
+    250 => {#7456 …4}
+    251 => {#7455 …4}
+    252 => {#7454 …4}
+    253 => {#7453 …4}
+    254 => {#7452 …4}
+    255 => {#7451 …4}
+    256 => {#7450 …4}
+    257 => {#7449 …4}
+    258 => {#7448 …4}
+    259 => {#7447 …4}
+    260 => {#7446 …4}
+    261 => {#7445 …4}
+    262 => {#7444 …4}
+    263 => {#7443 …4}
+    264 => {#7442 …4}
+    265 => {#7441 …4}
+    266 => {#7440 …4}
+    267 => {#7439 …4}
+    268 => {#7438 …4}
+    269 => {#7437 …4}
+    270 => {#7436 …4}
+    271 => {#7435 …4}
+    272 => {#7434 …4}
+    273 => {#7433 …4}
+    274 => {#7432 …4}
+    275 => {#7431 …4}
+    276 => {#7430 …4}
+    277 => {#7429 …4}
+    278 => {#7428 …4}
+    279 => {#7427 …4}
+    280 => {#7426 …4}
+    281 => {#7425 …4}
+    282 => {#7424 …4}
+    283 => {#7721 …4}
+    284 => {#7722 …4}
+    285 => {#6947 …4}
+    286 => {#7723 …4}
+    287 => {#7724 …4}
+    288 => {#7725 …4}
+    289 => {#7726 …4}
+    290 => {#7727 …4}
+    291 => {#7728 …4}
+    292 => {#7729 …4}
+    293 => {#7730 …4}
+    294 => {#7731 …4}
+    295 => {#7732 …4}
+    296 => {#7733 …4}
+    297 => {#7734 …4}
+    298 => {#7735 …4}
+    299 => {#7736 …4}
+    300 => {#7737 …4}
+    301 => {#7738 …4}
+    302 => {#7739 …4}
+    303 => {#7740 …4}
+    304 => {#7741 …4}
+    305 => {#7742 …4}
+    306 => {#7743 …4}
+    307 => {#7744 …4}
+    308 => {#7745 …4}
+    309 => {#7746 …4}
+    310 => {#7747 …4}
+    311 => {#7748 …4}
+    312 => {#7749 …4}
+    313 => {#7750 …4}
+    314 => {#7751 …4}
+    315 => {#7752 …4}
+    316 => {#7753 …4}
+    317 => {#7754 …4}
+    318 => {#7755 …4}
+    319 => {#7756 …4}
+    320 => {#7757 …4}
+    321 => {#7758 …4}
+    322 => {#7759 …4}
+    323 => {#7760 …4}
+    324 => {#7761 …4}
+    325 => {#7762 …4}
+    326 => {#7763 …4}
+    327 => {#7764 …4}
+    328 => {#7765 …4}
+    329 => {#7766 …4}
+    330 => {#7767 …4}
+    331 => {#7768 …4}
+    332 => {#7769 …4}
+    333 => {#7770 …4}
+    334 => {#7771 …4}
+    335 => {#7772 …4}
+    336 => {#7773 …4}
+    337 => {#7774 …4}
+    338 => {#7775 …4}
+    339 => {#7776 …4}
+    340 => {#7777 …4}
+    341 => {#7778 …4}
+    342 => {#7779 …4}
+    343 => {#7780 …4}
+    344 => {#7781 …4}
+    345 => {#7782 …4}
+    346 => {#7783 …4}
+    347 => {#7784 …4}
+    348 => {#7785 …4}
+    349 => {#7786 …4}
+    350 => {#7787 …4}
+    351 => {#7788 …4}
+    352 => {#7789 …4}
+    353 => {#7790 …4}
+    354 => {#7791 …4}
+    355 => {#7792 …4}
+    356 => {#7793 …4}
+    357 => {#7794 …4}
+    358 => {#7795 …4}
+    359 => {#7796 …4}
+    360 => {#7797 …4}
+    361 => {#7798 …4}
+    362 => {#7799 …4}
+    363 => {#7800 …4}
+    364 => {#7801 …4}
+    365 => {#7802 …4}
+    366 => {#7803 …4}
+    367 => {#7804 …4}
+    368 => {#7805 …4}
+    369 => {#7806 …4}
+    370 => {#7807 …4}
+    371 => {#7808 …4}
+    372 => {#7809 …4}
+    373 => {#7810 …4}
+    374 => {#7811 …4}
+    375 => {#7812 …4}
+    376 => {#7813 …4}
+    377 => {#7814 …4}
+    378 => {#7815 …4}
+    379 => {#7816 …4}
+    380 => {#7817 …4}
+    381 => {#7818 …4}
+    382 => {#7819 …4}
+    383 => {#7820 …4}
+    384 => {#7821 …4}
+    385 => {#7822 …4}
+    386 => {#7823 …4}
+    387 => {#7824 …4}
+    388 => {#7825 …4}
+    389 => {#7826 …4}
+    390 => {#7827 …4}
+    391 => {#7828 …4}
+    392 => {#7829 …4}
+    393 => {#7830 …4}
+    394 => {#7831 …4}
+    395 => {#7832 …4}
+    396 => {#7833 …4}
+    397 => {#7834 …4}
+    398 => {#7835 …4}
+    399 => {#7836 …4}
+    400 => {#7837 …4}
+    401 => {#7838 …4}
+    402 => {#7839 …4}
+    403 => {#7840 …4}
+    404 => {#7841 …4}
+    405 => {#7842 …4}
+    406 => {#7843 …4}
+    407 => {#7844 …4}
+    408 => {#7845 …4}
+    409 => {#7846 …4}
+    410 => {#7847 …4}
+    411 => {#7848 …4}
+    412 => {#7849 …4}
+    413 => {#7850 …4}
+    414 => {#7851 …4}
+    415 => {#7852 …4}
+    416 => {#7853 …4}
+    417 => {#7854 …4}
+    418 => {#7855 …4}
+    419 => {#7856 …4}
+    420 => {#7857 …4}
+    421 => {#7858 …4}
+    422 => {#7859 …4}
+    423 => {#7860 …4}
+    424 => {#7861 …4}
+    425 => {#7862 …4}
+    426 => {#7863 …4}
+    427 => {#7864 …4}
+    428 => {#7865 …4}
+    429 => {#7866 …4}
+    430 => {#7867 …4}
+    431 => {#7868 …4}
+    432 => {#7869 …4}
+    433 => {#7870 …4}
+    434 => {#7871 …4}
+    435 => {#7872 …4}
+    436 => {#7873 …4}
+    437 => {#7874 …4}
+    438 => {#7875 …4}
+    439 => {#7876 …4}
+    440 => {#7877 …4}
+    441 => {#7878 …4}
+    442 => {#7879 …4}
+    443 => {#7880 …4}
+    444 => {#7881 …4}
+    445 => {#7882 …4}
+    446 => {#7883 …4}
+    447 => {#7884 …4}
+    448 => {#7885 …4}
+    449 => {#7886 …4}
+    450 => {#7887 …4}
+    451 => {#7888 …4}
+    452 => {#7889 …4}
+    453 => {#7890 …4}
+    454 => {#7891 …4}
+    455 => {#7892 …4}
+    456 => {#7893 …4}
+    457 => {#7894 …4}
+    458 => {#7895 …4}
+    459 => {#7896 …4}
+    460 => {#7897 …4}
+    461 => {#7898 …4}
+    462 => {#7899 …4}
+    463 => {#7900 …4}
+    464 => {#7901 …4}
+    465 => {#7902 …4}
+    466 => {#7903 …4}
+    467 => {#7904 …4}
+    468 => {#7905 …4}
+    469 => {#7906 …4}
+    470 => {#7907 …4}
+    471 => {#7908 …4}
+    472 => {#7909 …4}
+    473 => {#7910 …4}
+    474 => {#7911 …4}
+    475 => {#7912 …4}
+    476 => {#7913 …4}
+    477 => {#7914 …4}
+    478 => {#7915 …4}
+    479 => {#7916 …4}
+    480 => {#7917 …4}
+    481 => {#7918 …4}
+    482 => {#7919 …4}
+    483 => {#7920 …4}
+    484 => {#7921 …4}
+    485 => {#7922 …4}
+    486 => {#7923 …4}
+    487 => {#7924 …4}
+    488 => {#7925 …4}
+    489 => {#7926 …4}
+    490 => {#7927 …4}
+    491 => {#7928 …4}
+    492 => {#7929 …4}
+    493 => {#7930 …4}
+    494 => {#7931 …4}
+    495 => {#7932 …4}
+    496 => {#7933 …4}
+    497 => {#7934 …4}
+    498 => {#7935 …4}
+    499 => {#7936 …4}
+    500 => {#7937 …4}
+    501 => {#7938 …4}
+    502 => {#7939 …4}
+    503 => {#7940 …4}
+    504 => {#7941 …4}
+    505 => {#7942 …4}
+    506 => {#7943 …4}
+    507 => {#7944 …4}
+    508 => {#7945 …4}
+    509 => {#7946 …4}
+    510 => {#7947 …4}
+    511 => {#7948 …4}
+    512 => {#7949 …4}
+    513 => {#7950 …4}
+    514 => {#7951 …4}
+    515 => {#7952 …4}
+    516 => {#7953 …4}
+    517 => {#7954 …4}
+    518 => {#7955 …4}
+    519 => {#7956 …4}
+    520 => {#7957 …4}
+    521 => {#7958 …4}
+    522 => {#7959 …4}
+    523 => {#7960 …4}
+    524 => {#7961 …4}
+    525 => {#7962 …4}
+    526 => {#7963 …4}
+    527 => {#7964 …4}
+    528 => {#7965 …4}
+    529 => {#7966 …4}
+    530 => {#7967 …4}
+    531 => {#7968 …4}
+    532 => {#7969 …4}
+    533 => {#7970 …4}
+    534 => {#7971 …4}
+    535 => {#7972 …4}
+    536 => {#7973 …4}
+    537 => {#7974 …4}
+    538 => {#7975 …4}
+    539 => {#7976 …4}
+    540 => {#7977 …4}
+    541 => {#7978 …4}
+    542 => {#7979 …4}
+    543 => {#7980 …4}
+    544 => {#7981 …4}
+    545 => {#7982 …4}
+    546 => {#7983 …4}
+    547 => {#7984 …4}
+    548 => {#7985 …4}
+    549 => {#7986 …4}
+    550 => {#7987 …4}
+    551 => {#7988 …4}
+    552 => {#7989 …4}
+    553 => {#7990 …4}
+    554 => {#7991 …4}
+    555 => {#7992 …4}
+    556 => {#7993 …4}
+    557 => {#7994 …4}
+    558 => {#7995 …4}
+    559 => {#7996 …4}
+    560 => {#7997 …4}
+    561 => {#7998 …4}
+    562 => {#7999 …4}
+    563 => {#8000 …4}
+    564 => {#8001 …4}
+    565 => {#8002 …4}
+    566 => {#8003 …4}
+    567 => {#8004 …4}
+    568 => {#8005 …4}
+    569 => {#8006 …4}
+    570 => {#8007 …4}
+    571 => {#8008 …4}
+    572 => {#8009 …4}
+    573 => {#8010 …4}
+    574 => {#8011 …4}
+    575 => {#8012 …4}
+    576 => {#8013 …4}
+    577 => {#8014 …4}
+    578 => {#8015 …4}
+    579 => {#8016 …4}
+    580 => {#8017 …4}
+    581 => {#8018 …4}
+    582 => {#8019 …4}
+    583 => {#8020 …4}
+    584 => {#8021 …4}
+    585 => {#8022 …4}
+    586 => {#8023 …4}
+    587 => {#8024 …4}
+    588 => {#8025 …4}
+    589 => {#8026 …4}
+    590 => {#8027 …4}
+    591 => {#8028 …4}
+    592 => {#8029 …4}
+    593 => {#8030 …4}
+    594 => {#8031 …4}
+    595 => {#8032 …4}
+    596 => {#8033 …4}
+    597 => {#8034 …4}
+    598 => {#8035 …4}
+    599 => {#8036 …4}
+    600 => {#8037 …4}
+    601 => {#8038 …4}
+    602 => {#8039 …4}
+    603 => {#8040 …4}
+    604 => {#8041 …4}
+    605 => {#8042 …4}
+    606 => {#8043 …4}
+    607 => {#8044 …4}
+    608 => {#8045 …4}
+    609 => {#8046 …4}
+    610 => {#8047 …4}
+    611 => {#8048 …4}
+    612 => {#8049 …4}
+    613 => {#8050 …4}
+    614 => {#8051 …4}
+    615 => {#8052 …4}
+    616 => {#8053 …4}
+    617 => {#8054 …4}
+    618 => {#8055 …4}
+    619 => {#8056 …4}
+    620 => {#8057 …4}
+    621 => {#8058 …4}
+    622 => {#8059 …4}
+    623 => {#8060 …4}
+    624 => {#8061 …4}
+    625 => {#8062 …4}
+    626 => {#8063 …4}
+    627 => {#8064 …4}
+    628 => {#8065 …4}
+    629 => {#8066 …4}
+    630 => {#8067 …4}
+    631 => {#8068 …4}
+    632 => {#8069 …4}
+    633 => {#8070 …4}
+    634 => {#8071 …4}
+    635 => {#8072 …4}
+    636 => {#8073 …4}
+    637 => {#8074 …4}
+    638 => {#8075 …4}
+    639 => {#8076 …4}
+    640 => {#8077 …4}
+    641 => {#8078 …4}
+    642 => {#8079 …4}
+    643 => {#8080 …4}
+    644 => {#8081 …4}
+    645 => {#8082 …4}
+    646 => {#8083 …4}
+    647 => {#8084 …4}
+    648 => {#8085 …4}
+    649 => {#8086 …4}
+    650 => {#8087 …4}
+    651 => {#8088 …4}
+    652 => {#8089 …4}
+    653 => {#8090 …4}
+    654 => {#8091 …4}
+    655 => {#8092 …4}
+    656 => {#8093 …4}
+    657 => {#8094 …4}
+    658 => {#8095 …4}
+    659 => {#8096 …4}
+    660 => {#8097 …4}
+    661 => {#8098 …4}
+    662 => {#8099 …4}
+    663 => {#8100 …4}
+    664 => {#8101 …4}
+    665 => {#8102 …4}
+    666 => {#8103 …4}
+    667 => {#8104 …4}
+    668 => {#8105 …4}
+    669 => {#8106 …4}
+    670 => {#8107 …4}
+    671 => {#8108 …4}
+    672 => {#8109 …4}
+    673 => {#8110 …4}
+    674 => {#8111 …4}
+    675 => {#8112 …4}
+    676 => {#8113 …4}
+    677 => {#8114 …4}
+    678 => {#8115 …4}
+    679 => {#8116 …4}
+    680 => {#8117 …4}
+    681 => {#8118 …4}
+    682 => {#8119 …4}
+    683 => {#8120 …4}
+    684 => {#8121 …4}
+    685 => {#8122 …4}
+    686 => {#8123 …4}
+    687 => {#8124 …4}
+    688 => {#8125 …4}
+    689 => {#8126 …4}
+    690 => {#8127 …4}
+    691 => {#8128 …4}
+    692 => {#8129 …4}
+    693 => {#8130 …4}
+    694 => {#8131 …4}
+    695 => {#8132 …4}
+    696 => {#8133 …4}
+    697 => {#8134 …4}
+    698 => {#8135 …4}
+    699 => {#8136 …4}
+    700 => {#8137 …4}
+    701 => {#8138 …4}
+    702 => {#8139 …4}
+    703 => {#8140 …4}
+    704 => {#8141 …4}
+    705 => {#8142 …4}
+    706 => {#8143 …4}
+    707 => {#8144 …4}
+    708 => {#8145 …4}
+    709 => {#8146 …4}
+    710 => {#8147 …4}
+    711 => {#8148 …4}
+    712 => {#8149 …4}
+    713 => {#8150 …4}
+    714 => {#8151 …4}
+    715 => {#8152 …4}
+    716 => {#8153 …4}
+    717 => {#8154 …4}
+    718 => {#8155 …4}
+    719 => {#8156 …4}
+    720 => {#8157 …4}
+    721 => {#8158 …4}
+    722 => {#8159 …4}
+    723 => {#8160 …4}
+    724 => {#8161 …4}
+    725 => {#8162 …4}
+    726 => {#8163 …4}
+    727 => {#8164 …4}
+    728 => {#8165 …4}
+    729 => {#8166 …4}
+    730 => {#8167 …4}
+    731 => {#8168 …4}
+    732 => {#8169 …4}
+    733 => {#8170 …4}
+    734 => {#8171 …4}
+    735 => {#8172 …4}
+    736 => {#8173 …4}
+    737 => {#8174 …4}
+    738 => {#8175 …4}
+    739 => {#8176 …4}
+    740 => {#8177 …4}
+    741 => {#8178 …4}
+    742 => {#8179 …4}
+    743 => {#8180 …4}
+    744 => {#8181 …4}
+    745 => {#8182 …4}
+    746 => {#8183 …4}
+    747 => {#8184 …4}
+    748 => {#8185 …4}
+    749 => {#8186 …4}
+    750 => {#8187 …4}
+    751 => {#8188 …4}
+    752 => {#8189 …4}
+    753 => {#8190 …4}
+    754 => {#8191 …4}
+    755 => {#8192 …4}
+    756 => {#8193 …4}
+    757 => {#8194 …4}
+    758 => {#8195 …4}
+    759 => {#8196 …4}
+    760 => {#8197 …4}
+    761 => {#8198 …4}
+    762 => {#8199 …4}
+    763 => {#8200 …4}
+    764 => {#8201 …4}
+    765 => {#8202 …4}
+    766 => {#8203 …4}
+    767 => {#8204 …4}
+    768 => {#8205 …4}
+    769 => {#8206 …4}
+    770 => {#8207 …4}
+    771 => {#8208 …4}
+    772 => {#8209 …4}
+    773 => {#8210 …4}
+    774 => {#8211 …4}
+    775 => {#8212 …4}
+    776 => {#8213 …4}
+    777 => {#8214 …4}
+    778 => {#8215 …4}
+    779 => {#8216 …4}
+    780 => {#8217 …4}
+    781 => {#8218 …4}
+    782 => {#8219 …4}
+    783 => {#8220 …4}
+    784 => {#8221 …4}
+    785 => {#8222 …4}
+    786 => {#8223 …4}
+    787 => {#8224 …4}
+    788 => {#8225 …4}
+    789 => {#8226 …4}
+    790 => {#8227 …4}
+    791 => {#8228 …4}
+    792 => {#8229 …4}
+    793 => {#8230 …4}
+    794 => {#8231 …4}
+    795 => {#8232 …4}
+    796 => {#8233 …4}
+    797 => {#8234 …4}
+    798 => {#8235 …4}
+    799 => {#8236 …4}
+    800 => {#8237 …4}
+    801 => {#8238 …4}
+    802 => {#8239 …4}
+    803 => {#8240 …4}
+    804 => {#8241 …4}
+    805 => {#8242 …4}
+    806 => {#8243 …4}
+    807 => {#8244 …4}
+    808 => {#8245 …4}
+    809 => {#8246 …4}
+    810 => {#8247 …4}
+    811 => {#8248 …4}
+    812 => {#8249 …4}
+    813 => {#8250 …4}
+    814 => {#8251 …4}
+    815 => {#8252 …4}
+    816 => {#8253 …4}
+    817 => {#8254 …4}
+    818 => {#8255 …4}
+    819 => {#8256 …4}
+    820 => {#8257 …4}
+    821 => {#8258 …4}
+    822 => {#8259 …4}
+    823 => {#8260 …4}
+    824 => {#8261 …4}
+    825 => {#8262 …4}
+    826 => {#8263 …4}
+    827 => {#8264 …4}
+    828 => {#8265 …4}
+    829 => {#8266 …4}
+    830 => {#8267 …4}
+    831 => {#8268 …4}
+    832 => {#8269 …4}
+    833 => {#8270 …4}
+    834 => {#8271 …4}
+    835 => {#8272 …4}
+    836 => {#8273 …4}
+    837 => {#8274 …4}
+    838 => {#8275 …4}
+    839 => {#8276 …4}
+    840 => {#8277 …4}
+    841 => {#8278 …4}
+    842 => {#8279 …4}
+    843 => {#8280 …4}
+    844 => {#8281 …4}
+    845 => {#8282 …4}
+    846 => {#8283 …4}
+    847 => {#8284 …4}
+    848 => {#8285 …4}
+    849 => {#8286 …4}
+    850 => {#8287 …4}
+    851 => {#8288 …4}
+    852 => {#8289 …4}
+    853 => {#8290 …4}
+    854 => {#8291 …4}
+    855 => {#8292 …4}
+    856 => {#8293 …4}
+    857 => {#8294 …4}
+    858 => {#8295 …4}
+    859 => {#8296 …4}
+    860 => {#8297 …4}
+    861 => {#8298 …4}
+    862 => {#8299 …4}
+    863 => {#8300 …4}
+    864 => {#8301 …4}
+    865 => {#8302 …4}
+    866 => {#8303 …4}
+    867 => {#8304 …4}
+    868 => {#8305 …4}
+    869 => {#8306 …4}
+    870 => {#8307 …4}
+    871 => {#8308 …4}
+    872 => {#8309 …4}
+    873 => {#8310 …4}
+    874 => {#8311 …4}
+    875 => {#8312 …4}
+    876 => {#8313 …4}
+    877 => {#8314 …4}
+    878 => {#8315 …4}
+    879 => {#8316 …4}
+    880 => {#8317 …4}
+    881 => {#8318 …4}
+    882 => {#8319 …4}
+    883 => {#8320 …4}
+    884 => {#8321 …4}
+    885 => {#8322 …4}
+    886 => {#8323 …4}
+    887 => {#8324 …4}
+    888 => {#8325 …4}
+    889 => {#8326 …4}
+    890 => {#8327 …4}
+    891 => {#8328 …4}
+    892 => {#8329 …4}
+    893 => {#8330 …4}
+    894 => {#8331 …4}
+    895 => {#8332 …4}
+    896 => {#8333 …4}
+    897 => {#8334 …4}
+    898 => {#8335 …4}
+    899 => {#8336 …4}
+    900 => {#8337 …4}
+    901 => {#8338 …4}
+    902 => {#8339 …4}
+    903 => {#8340 …4}
+    904 => {#8341 …4}
+    905 => {#8342 …4}
+    906 => {#8343 …4}
+    907 => {#8344 …4}
+    908 => {#8345 …4}
+    909 => {#8346 …4}
+    910 => {#8347 …4}
+    911 => {#8348 …4}
+    912 => {#8349 …4}
+    913 => {#8350 …4}
+    914 => {#8351 …4}
+    915 => {#8352 …4}
+    916 => {#8353 …4}
+    917 => {#8354 …4}
+    918 => {#8355 …4}
+    919 => {#8356 …4}
+    920 => {#8357 …4}
+    921 => {#8358 …4}
+    922 => {#8359 …4}
+    923 => {#8360 …4}
+    924 => {#8361 …4}
+    925 => {#8362 …4}
+    926 => {#8363 …4}
+    927 => {#8364 …4}
+    928 => {#8365 …4}
+    929 => {#8366 …4}
+    930 => {#8367 …4}
+    931 => {#8368 …4}
+    932 => {#8369 …4}
+    933 => {#8370 …4}
+    934 => {#8371 …4}
+    935 => {#8372 …4}
+    936 => {#8373 …4}
+    937 => {#8374 …4}
+    938 => {#8375 …4}
+    939 => {#8376 …4}
+    940 => {#8377 …4}
+    941 => {#8378 …4}
+    942 => {#8379 …4}
+    943 => {#8380 …4}
+    944 => {#8381 …4}
+    945 => {#8382 …4}
+    946 => {#8383 …4}
+    947 => {#8384 …4}
+    948 => {#8385 …4}
+    949 => {#8386 …4}
+    950 => {#8387 …4}
+    951 => {#8388 …4}
+    952 => {#8389 …4}
+    953 => {#8390 …4}
+    954 => {#8391 …4}
+    955 => {#8392 …4}
+    956 => {#8393 …4}
+    957 => {#8394 …4}
+    958 => {#8395 …4}
+    959 => {#8396 …4}
+    960 => {#8397 …4}
+    961 => {#8398 …4}
+    962 => {#8399 …4}
+    963 => {#8400 …4}
+    964 => {#8401 …4}
+    965 => {#8402 …4}
+    966 => {#8403 …4}
+    967 => {#8404 …4}
+    968 => {#8405 …4}
+    969 => {#8406 …4}
+    970 => {#8407 …4}
+    971 => {#8408 …4}
+    972 => {#8409 …4}
+    973 => {#8410 …4}
+    974 => {#8411 …4}
+    975 => {#8412 …4}
+    976 => {#8413 …4}
+    977 => {#8414 …4}
+    978 => {#8415 …4}
+    979 => {#8416 …4}
+    980 => {#8417 …4}
+    981 => {#8418 …4}
+    982 => {#8419 …4}
+    983 => {#8420 …4}
+    984 => {#8421 …4}
+    985 => {#8422 …4}
+    986 => {#8423 …4}
+    987 => {#8424 …4}
+    988 => {#8425 …4}
+    989 => {#8426 …4}
+    990 => {#8427 …4}
+    991 => {#8428 …4}
+    992 => {#8429 …4}
+    993 => {#8430 …4}
+    994 => {#8431 …4}
+    995 => {#8432 …4}
+    996 => {#8433 …4}
+    997 => {#8434 …4}
+    998 => {#8435 …4}
+    999 => {#8436 …4}
+    1000 => {#8437 …4}
+    1001 => {#8438 …4}
+    1002 => {#8439 …4}
+    1003 => {#8440 …4}
+    1004 => {#8441 …4}
+    1005 => {#8442 …4}
+    1006 => {#8443 …4}
+    1007 => {#8444 …4}
+    1008 => {#8445 …4}
+    1009 => {#8446 …4}
+    1010 => {#8447 …4}
+    1011 => {#8448 …4}
+    1012 => {#8449 …4}
+    1013 => {#8450 …4}
+    1014 => {#8451 …4}
+    1015 => {#8452 …4}
+    1016 => {#8453 …4}
+    1017 => {#8454 …4}
+    1018 => {#8455 …4}
+    1019 => {#8456 …4}
+    1020 => {#8457 …4}
+    1021 => {#8458 …4}
+    1022 => {#8459 …4}
+    1023 => {#8460 …4}
+    1024 => {#8461 …4}
+    1025 => {#8462 …4}
+    1026 => {#8463 …4}
+    1027 => {#8464 …4}
+    1028 => {#8465 …4}
+    1029 => {#8466 …4}
+    1030 => {#8467 …4}
+    1031 => {#8468 …4}
+    1032 => {#8469 …4}
+    1033 => {#8470 …4}
+    1034 => {#8471 …4}
+    1035 => {#8472 …4}
+    1036 => {#8473 …4}
+    1037 => {#8474 …4}
+    1038 => {#8475 …4}
+    1039 => {#8476 …4}
+    1040 => {#8477 …4}
+    1041 => {#8478 …4}
+    1042 => {#8479 …4}
+    1043 => {#8480 …4}
+    1044 => {#8481 …4}
+    1045 => {#8482 …4}
+    1046 => {#8483 …4}
+    1047 => {#8484 …4}
+    1048 => {#8485 …4}
+    1049 => {#8486 …4}
+    1050 => {#8487 …4}
+    1051 => {#8488 …4}
+    1052 => {#8489 …4}
+    1053 => {#8490 …4}
+    1054 => {#8491 …4}
+    1055 => {#8492 …4}
+    1056 => {#8493 …4}
+    1057 => {#8494 …4}
+    1058 => {#8495 …4}
+    1059 => {#8496 …4}
+    1060 => {#8497 …4}
+    1061 => {#8498 …4}
+    1062 => {#8499 …4}
+    1063 => {#8500 …4}
+    1064 => {#8501 …4}
+    1065 => {#8502 …4}
+    1066 => {#8503 …4}
+    1067 => {#8504 …4}
+    1068 => {#8505 …4}
+    1069 => {#8506 …4}
+    1070 => {#8507 …4}
+    1071 => {#8508 …4}
+    1072 => {#8509 …4}
+    1073 => {#8510 …4}
+    1074 => {#8511 …4}
+    1075 => {#8512 …4}
+    1076 => {#8513 …4}
+    1077 => {#8514 …4}
+    1078 => {#8515 …4}
+    1079 => {#8516 …4}
+    1080 => {#8517 …4}
+    1081 => {#8518 …4}
+    1082 => {#8519 …4}
+    1083 => {#8520 …4}
+    1084 => {#8521 …4}
+    1085 => {#8522 …4}
+    1086 => {#8523 …4}
+    1087 => {#8524 …4}
+    1088 => {#8525 …4}
+    1089 => {#8526 …4}
+    1090 => {#8527 …4}
+    1091 => {#8528 …4}
+    1092 => {#8529 …4}
+    1093 => {#8530 …4}
+    1094 => {#8531 …4}
+    1095 => {#8532 …4}
+    1096 => {#8533 …4}
+    1097 => {#8534 …4}
+    1098 => {#8535 …4}
+    1099 => {#8536 …4}
+    1100 => {#8537 …4}
+    1101 => {#8538 …4}
+    1102 => {#8539 …4}
+    1103 => {#8540 …4}
+    1104 => {#8541 …4}
+    1105 => {#8542 …4}
+    1106 => {#8543 …4}
+    1107 => {#8544 …4}
+    1108 => {#8545 …4}
+    1109 => {#8546 …4}
+    1110 => {#8547 …4}
+    1111 => {#8548 …4}
+    1112 => {#8549 …4}
+    1113 => {#8550 …4}
+    1114 => {#8551 …4}
+    1115 => {#8552 …4}
+    1116 => {#8553 …4}
+    1117 => {#8554 …4}
+    1118 => {#8555 …4}
+    1119 => {#8556 …4}
+    1120 => {#8557 …4}
+    1121 => {#8558 …4}
+    1122 => {#8559 …4}
+    1123 => {#8560 …4}
+    1124 => {#8561 …4}
+    1125 => {#8562 …4}
+    1126 => {#8563 …4}
+    1127 => {#8564 …4}
+    1128 => {#8565 …4}
+    1129 => {#8566 …4}
+    1130 => {#8567 …4}
+    1131 => {#8568 …4}
+    1132 => {#8569 …4}
+    1133 => {#8570 …4}
+    1134 => {#8571 …4}
+    1135 => {#8572 …4}
+    1136 => {#8573 …4}
+    1137 => {#8574 …4}
+    1138 => {#8575 …4}
+    1139 => {#8576 …4}
+    1140 => {#8577 …4}
+    1141 => {#8578 …4}
+    1142 => {#8579 …4}
+    1143 => {#8580 …4}
+    1144 => {#8581 …4}
+    1145 => {#8582 …4}
+    1146 => {#8583 …4}
+    1147 => {#8584 …4}
+    1148 => {#8585 …4}
+    1149 => {#8586 …4}
+    1150 => {#8587 …4}
+    1151 => {#8588 …4}
+    1152 => {#8589 …4}
+    1153 => {#8590 …4}
+    1154 => {#8591 …4}
+    1155 => {#8592 …4}
+    1156 => {#8593 …4}
+    1157 => {#8594 …4}
+    1158 => {#8595 …4}
+    1159 => {#8596 …4}
+    1160 => {#8597 …4}
+    1161 => {#8598 …4}
+    1162 => {#8599 …4}
+    1163 => {#8600 …4}
+    1164 => {#8601 …4}
+    1165 => {#8602 …4}
+    1166 => {#8603 …4}
+    1167 => {#8604 …4}
+    1168 => {#8605 …4}
+    1169 => {#8606 …4}
+    1170 => {#8607 …4}
+    1171 => {#8608 …4}
+    1172 => {#8609 …4}
+    1173 => {#8610 …4}
+    1174 => {#8611 …4}
+    1175 => {#8612 …4}
+    1176 => {#8613 …4}
+    1177 => {#8614 …4}
+    1178 => {#8615 …4}
+    1179 => {#8616 …4}
+    1180 => {#8617 …4}
+    1181 => {#8618 …4}
+    1182 => {#8619 …4}
+    1183 => {#8620 …4}
+    1184 => {#8621 …4}
+    1185 => {#8622 …4}
+    1186 => {#8623 …4}
+    1187 => {#8624 …4}
+    1188 => {#8625 …4}
+    1189 => {#8626 …4}
+    1190 => {#8627 …4}
+    1191 => {#8628 …4}
+    1192 => {#8629 …4}
+    1193 => {#8630 …4}
+    1194 => {#8631 …4}
+    1195 => {#8632 …4}
+    1196 => {#8633 …4}
+    1197 => {#8634 …4}
+    1198 => {#8635 …4}
+    1199 => {#8636 …4}
+    1200 => {#8637 …4}
+    1201 => {#8638 …4}
+    1202 => {#8639 …4}
+    1203 => {#8640 …4}
+    1204 => {#8641 …4}
+    1205 => {#8642 …4}
+    1206 => {#8643 …4}
+    1207 => {#8644 …4}
+    1208 => {#8645 …4}
+    1209 => {#8646 …4}
+    1210 => {#8647 …4}
+    1211 => {#8648 …4}
+    1212 => {#8649 …4}
+    1213 => {#8650 …4}
+    1214 => {#8651 …4}
+    1215 => {#8652 …4}
+    1216 => {#8653 …4}
+    1217 => {#8654 …4}
+    1218 => {#8655 …4}
+    1219 => {#8656 …4}
+    1220 => {#8657 …4}
+    1221 => {#8658 …4}
+    1222 => {#8659 …4}
+    1223 => {#8660 …4}
+    1224 => {#8661 …4}
+    1225 => {#8662 …4}
+    1226 => {#8663 …4}
+    1227 => {#8664 …4}
+    1228 => {#8665 …4}
+    1229 => {#8666 …4}
+    1230 => {#8667 …4}
+    1231 => {#8668 …4}
+    1232 => {#8669 …4}
+    1233 => {#8670 …4}
+    1234 => {#8671 …4}
+    1235 => {#8672 …4}
+    1236 => {#8673 …4}
+    1237 => {#8674 …4}
+    1238 => {#8675 …4}
+    1239 => {#8676 …4}
+    1240 => {#8677 …4}
+    1241 => {#8678 …4}
+    1242 => {#8679 …4}
+    1243 => {#8680 …4}
+    1244 => {#8681 …4}
+    1245 => {#8682 …4}
+    1246 => {#8683 …4}
+    1247 => {#8684 …4}
+    1248 => {#8685 …4}
+    1249 => {#8686 …4}
+    1250 => {#8687 …4}
+    1251 => {#8688 …4}
+    1252 => {#8689 …4}
+    1253 => {#8690 …4}
+    1254 => {#8691 …4}
+    1255 => {#8692 …4}
+    1256 => {#8693 …4}
+    1257 => {#8694 …4}
+    1258 => {#8695 …4}
+    1259 => {#8696 …4}
+    1260 => {#8697 …4}
+    1261 => {#8698 …4}
+    1262 => {#8699 …4}
+    1263 => {#8700 …4}
+    1264 => {#8701 …4}
+    1265 => {#8702 …4}
+    1266 => {#8703 …4}
+    1267 => {#8704 …4}
+    1268 => {#8705 …4}
+    1269 => {#8706 …4}
+    1270 => {#8707 …4}
+    1271 => {#8708 …4}
+    1272 => {#8709 …4}
+    1273 => {#8710 …4}
+    1274 => {#8711 …4}
+    1275 => {#8712 …4}
+    1276 => {#8713 …4}
+    1277 => {#8714 …4}
+    1278 => {#8715 …4}
+    1279 => {#8716 …4}
+    1280 => {#8717 …4}
+    1281 => {#8718 …4}
+    1282 => {#8719 …4}
+    1283 => {#8720 …4}
+    1284 => {#8721 …4}
+    1285 => {#8722 …4}
+    1286 => {#8723 …4}
+    1287 => {#8724 …4}
+    1288 => {#8725 …4}
+    1289 => {#8726 …4}
+    1290 => {#8727 …4}
+    1291 => {#8728 …4}
+    1292 => {#8729 …4}
+    1293 => {#8730 …4}
+    1294 => {#8731 …4}
+    1295 => {#8732 …4}
+    1296 => {#8733 …4}
+    1297 => {#8734 …4}
+    1298 => {#8735 …4}
+    1299 => {#8736 …4}
+    1300 => {#8737 …4}
+    1301 => {#8738 …4}
+    1302 => {#8739 …4}
+    1303 => {#8740 …4}
+    1304 => {#8741 …4}
+    1305 => {#8742 …4}
+    1306 => {#8743 …4}
+    1307 => {#8744 …4}
+    1308 => {#8745 …4}
+    1309 => {#8746 …4}
+    1310 => {#8747 …4}
+    1311 => {#8748 …4}
+    1312 => {#8749 …4}
+    1313 => {#8750 …4}
+    1314 => {#8751 …4}
+    1315 => {#8752 …4}
+    1316 => {#8753 …4}
+    1317 => {#8754 …4}
+    1318 => {#8755 …4}
+    1319 => {#8756 …4}
+    1320 => {#8757 …4}
+    1321 => {#8758 …4}
+    1322 => {#8759 …4}
+    1323 => {#8760 …4}
+    1324 => {#8761 …4}
+    1325 => {#8762 …4}
+    1326 => {#8763 …4}
+    1327 => {#8764 …4}
+    1328 => {#8765 …4}
+    1329 => {#8766 …4}
+    1330 => {#8767 …4}
+    1331 => {#8768 …4}
+    1332 => {#8769 …4}
+    1333 => {#8770 …4}
+    1334 => {#8771 …4}
+    1335 => {#8772 …4}
+    1336 => {#8773 …4}
+    1337 => {#8774 …4}
+    1338 => {#8775 …4}
+    1339 => {#8776 …4}
+    1340 => {#8777 …4}
+    1341 => {#8778 …4}
+    1342 => {#8779 …4}
+    1343 => {#8780 …4}
+    1344 => {#8781 …4}
+    1345 => {#8782 …4}
+    1346 => {#8783 …4}
+    1347 => {#8784 …4}
+    1348 => {#8785 …4}
+    1349 => {#8786 …4}
+    1350 => {#8787 …4}
+    1351 => {#8788 …4}
+    1352 => {#8789 …4}
+    1353 => {#8790 …4}
+    1354 => {#8791 …4}
+    1355 => {#8792 …4}
+    1356 => {#8793 …4}
+    1357 => {#8794 …4}
+    1358 => {#8795 …4}
+    1359 => {#8796 …4}
+    1360 => {#8797 …4}
+    1361 => {#8798 …4}
+    1362 => {#8799 …4}
+    1363 => {#8800 …4}
+    1364 => {#8801 …4}
+    1365 => {#8802 …4}
+    1366 => {#8803 …4}
+    1367 => {#8804 …4}
+    1368 => {#8805 …4}
+    1369 => {#8806 …4}
+    1370 => {#8807 …4}
+    1371 => {#8808 …4}
+    1372 => {#8809 …4}
+    1373 => {#8810 …4}
+    1374 => {#8811 …4}
+    1375 => {#8812 …4}
+    1376 => {#8813 …4}
+    1377 => {#8814 …4}
+    1378 => {#8815 …4}
+    1379 => {#8816 …4}
+    1380 => {#8817 …4}
+    1381 => {#8818 …4}
+    1382 => {#8819 …4}
+    1383 => {#8820 …4}
+    1384 => {#8821 …4}
+    1385 => {#8822 …4}
+    1386 => {#8823 …4}
+    1387 => {#8824 …4}
+    1388 => {#8825 …4}
+    1389 => {#8826 …4}
+    1390 => {#8827 …4}
+    1391 => {#8828 …4}
+    1392 => {#8829 …4}
+    1393 => {#8830 …4}
+    1394 => {#8831 …4}
+    1395 => {#8832 …4}
+    1396 => {#8833 …4}
+    1397 => {#8834 …4}
+    1398 => {#8835 …4}
+    1399 => {#8836 …4}
+    1400 => {#8837 …4}
+    1401 => {#8838 …4}
+    1402 => {#8839 …4}
+    1403 => {#8840 …4}
+    1404 => {#8841 …4}
+    1405 => {#8842 …4}
+    1406 => {#8843 …4}
+    1407 => {#8844 …4}
+    1408 => {#8845 …4}
+    1409 => {#8846 …4}
+    1410 => {#8847 …4}
+    1411 => {#8848 …4}
+    1412 => {#8849 …4}
+    1413 => {#8850 …4}
+    1414 => {#8851 …4}
+    1415 => {#8852 …4}
+    1416 => {#8853 …4}
+    1417 => {#8854 …4}
+    1418 => {#8855 …4}
+    1419 => {#8856 …4}
+    1420 => {#8857 …4}
+    1421 => {#8858 …4}
+    1422 => {#8859 …4}
+    1423 => {#8860 …4}
+    1424 => {#8861 …4}
+    1425 => {#8862 …4}
+    1426 => {#8863 …4}
+    1427 => {#8864 …4}
+    1428 => {#8865 …4}
+    1429 => {#8866 …4}
+    1430 => {#8867 …4}
+    1431 => {#8868 …4}
+    1432 => {#8869 …4}
+    1433 => {#8870 …4}
+    1434 => {#8871 …4}
+    1435 => {#8872 …4}
+    1436 => {#8873 …4}
+    1437 => {#8874 …4}
+    1438 => {#8875 …4}
+    1439 => {#8876 …4}
+    1440 => {#8877 …4}
+    1441 => {#8878 …4}
+    1442 => {#8879 …4}
+    1443 => {#8880 …4}
+    1444 => {#8881 …4}
+    1445 => {#8882 …4}
+    1446 => {#8883 …4}
+    1447 => {#8884 …4}
+    1448 => {#8885 …4}
+    1449 => {#8886 …4}
+    1450 => {#8887 …4}
+    1451 => {#8888 …4}
+    1452 => {#8889 …4}
+    1453 => {#8890 …4}
+    1454 => {#8891 …4}
+    1455 => {#8892 …4}
+    1456 => {#8893 …4}
+    1457 => {#8894 …4}
+    1458 => {#8895 …4}
+    1459 => {#8896 …4}
+    1460 => {#8897 …4}
+    1461 => {#8898 …4}
+    1462 => {#8899 …4}
+    1463 => {#8900 …4}
+    1464 => {#8901 …4}
+    1465 => {#8902 …4}
+    1466 => {#8903 …4}
+    1467 => {#8904 …4}
+    1468 => {#8905 …4}
+    1469 => {#8906 …4}
+    1470 => {#8907 …4}
+    1471 => {#8908 …4}
+    1472 => {#8909 …4}
+    1473 => {#8910 …4}
+    1474 => {#8911 …4}
+    1475 => {#8912 …4}
+    1476 => {#8913 …4}
+    1477 => {#8914 …4}
+    1478 => {#8915 …4}
+    1479 => {#8916 …4}
+    1480 => {#8917 …4}
+    1481 => {#8918 …4}
+    1482 => {#8919 …4}
+    1483 => {#8920 …4}
+    1484 => {#8921 …4}
+    1485 => {#8922 …4}
+    1486 => {#8923 …4}
+    1487 => {#8924 …4}
+    1488 => {#8925 …4}
+    1489 => {#8926 …4}
+    1490 => {#8927 …4}
+    1491 => {#8928 …4}
+    1492 => {#8929 …4}
+    1493 => {#8930 …4}
+    1494 => {#8931 …4}
+    1495 => {#8932 …4}
+    1496 => {#8933 …4}
+    1497 => {#8934 …4}
+    1498 => {#8935 …4}
+    1499 => {#8936 …4}
+    1500 => {#8937 …4}
+    1501 => {#8938 …4}
+    1502 => {#8939 …4}
+    1503 => {#8940 …4}
+    1504 => {#8941 …4}
+    1505 => {#8942 …4}
+    1506 => {#8943 …4}
+    1507 => {#8944 …4}
+    1508 => {#8945 …4}
+    1509 => {#8946 …4}
+    1510 => {#8947 …4}
+    1511 => {#8948 …4}
+    1512 => {#8949 …4}
+    1513 => {#8950 …4}
+    1514 => {#8951 …4}
+    1515 => {#8952 …4}
+    1516 => {#8953 …4}
+    1517 => {#8954 …4}
+    1518 => {#8955 …4}
+    1519 => {#8956 …4}
+    1520 => {#8957 …4}
+    1521 => {#8958 …4}
+    1522 => {#8959 …4}
+    1523 => {#8960 …4}
+    1524 => {#8961 …4}
+    1525 => {#8962 …4}
+    1526 => {#8963 …4}
+    1527 => {#8964 …4}
+    1528 => {#8965 …4}
+    1529 => {#8966 …4}
+    1530 => {#8967 …4}
+    1531 => {#8968 …4}
+    1532 => {#8969 …4}
+    1533 => {#8970 …4}
+    1534 => {#8971 …4}
+    1535 => {#8972 …4}
+    1536 => {#8973 …4}
+    1537 => {#8974 …4}
+    1538 => {#8975 …4}
+    1539 => {#8976 …4}
+    1540 => {#8977 …4}
+    1541 => {#8978 …4}
+    1542 => {#8979 …4}
+    1543 => {#8980 …4}
+    1544 => {#8981 …4}
+    1545 => {#8982 …4}
+    1546 => {#8983 …4}
+    1547 => {#8984 …4}
+    1548 => {#8985 …4}
+    1549 => {#8986 …4}
+    1550 => {#8987 …4}
+    1551 => {#8988 …4}
+    1552 => {#8989 …4}
+    1553 => {#8990 …4}
+    1554 => {#8991 …4}
+    1555 => {#8992 …4}
+    1556 => {#8993 …4}
+    1557 => {#8994 …4}
+    1558 => {#8995 …4}
+    1559 => {#8996 …4}
+    1560 => {#8997 …4}
+    1561 => {#8998 …4}
+    1562 => {#8999 …4}
+    1563 => {#9000 …4}
+    1564 => {#9001 …4}
+    1565 => {#9002 …4}
+    1566 => {#9003 …4}
+    1567 => {#9004 …4}
+    1568 => {#9005 …4}
+    1569 => {#9006 …4}
+    1570 => {#9007 …4}
+    1571 => {#9008 …4}
+    1572 => {#9009 …4}
+    1573 => {#9010 …4}
+    1574 => {#9011 …4}
+    1575 => {#9012 …4}
+    1576 => {#9013 …4}
+    1577 => {#9014 …4}
+    1578 => {#9015 …4}
+    1579 => {#9016 …4}
+    1580 => {#9017 …4}
+    1581 => {#9018 …4}
+    1582 => {#9019 …4}
+    1583 => {#9020 …4}
+    1584 => {#9021 …4}
+    1585 => {#9022 …4}
+    1586 => {#9023 …4}
+    1587 => {#9024 …4}
+    1588 => {#9025 …4}
+    1589 => {#9026 …4}
+    1590 => {#9027 …4}
+    1591 => {#9028 …4}
+    1592 => {#9029 …4}
+    1593 => {#9030 …4}
+    1594 => {#9031 …4}
+    1595 => {#9032 …4}
+    1596 => {#9033 …4}
+    1597 => {#9034 …4}
+    1598 => {#9035 …4}
+    1599 => {#9036 …4}
+    1600 => {#9037 …4}
+    1601 => {#9038 …4}
+    1602 => {#9039 …4}
+    1603 => {#9040 …4}
+    1604 => {#9041 …4}
+    1605 => {#9042 …4}
+    1606 => {#9043 …4}
+    1607 => {#9044 …4}
+    1608 => {#9045 …4}
+    1609 => {#9046 …4}
+    1610 => {#9047 …4}
+    1611 => {#9048 …4}
+    1612 => {#9049 …4}
+    1613 => {#9050 …4}
+    1614 => {#9051 …4}
+    1615 => {#9052 …4}
+    1616 => {#9053 …4}
+    1617 => {#9054 …4}
+    1618 => {#9055 …4}
+    1619 => {#9056 …4}
+    1620 => {#9057 …4}
+    1621 => {#9058 …4}
+    1622 => {#9059 …4}
+    1623 => {#9060 …4}
+    1624 => {#9061 …4}
+    1625 => {#9062 …4}
+    1626 => {#9063 …4}
+    1627 => {#9064 …4}
+    1628 => {#9065 …4}
+    1629 => {#9066 …4}
+    1630 => {#9067 …4}
+    1631 => {#9068 …4}
+    1632 => {#9069 …4}
+    1633 => {#9070 …4}
+    1634 => {#9071 …4}
+    1635 => {#9072 …4}
+    1636 => {#9073 …4}
+    1637 => {#9074 …4}
+    1638 => {#9075 …4}
+    1639 => {#9076 …4}
+    1640 => {#9077 …4}
+    1641 => {#9078 …4}
+    1642 => {#9079 …4}
+    1643 => {#9080 …4}
+    1644 => {#9081 …4}
+    1645 => {#9082 …4}
+    1646 => {#9083 …4}
+    1647 => {#9084 …4}
+    1648 => {#9085 …4}
+    1649 => {#9086 …4}
+    1650 => {#9087 …4}
+    1651 => {#9088 …4}
+    1652 => {#9089 …4}
+    1653 => {#9090 …4}
+    1654 => {#9091 …4}
+    1655 => {#9092 …4}
+    1656 => {#9093 …4}
+    1657 => {#9094 …4}
+    1658 => {#9095 …4}
+    1659 => {#9096 …4}
+    1660 => {#9097 …4}
+    1661 => {#9098 …4}
+    1662 => {#9099 …4}
+    1663 => {#9100 …4}
+    1664 => {#9101 …4}
+    1665 => {#9102 …4}
+    1666 => {#9103 …4}
+    1667 => {#9104 …4}
+    1668 => {#9105 …4}
+    1669 => {#9106 …4}
+    1670 => {#9107 …4}
+    1671 => {#9108 …4}
+    1672 => {#9109 …4}
+    1673 => {#9110 …4}
+    1674 => {#9111 …4}
+    1675 => {#9112 …4}
+    1676 => {#9113 …4}
+    1677 => {#9114 …4}
+    1678 => {#9115 …4}
+    1679 => {#9116 …4}
+    1680 => {#9117 …4}
+    1681 => {#9118 …4}
+    1682 => {#9119 …4}
+    1683 => {#9120 …4}
+    1684 => {#9121 …4}
+    1685 => {#9122 …4}
+    1686 => {#9123 …4}
+    1687 => {#9124 …4}
+    1688 => {#9125 …4}
+    1689 => {#9126 …4}
+    1690 => {#9127 …4}
+    1691 => {#9128 …4}
+    1692 => {#9129 …4}
+    1693 => {#9130 …4}
+    1694 => {#9131 …4}
+    1695 => {#9132 …4}
+    1696 => {#9133 …4}
+    1697 => {#9134 …4}
+    1698 => {#9135 …4}
+    1699 => {#9136 …4}
+    1700 => {#9137 …4}
+    1701 => {#9138 …4}
+    1702 => {#9139 …4}
+    1703 => {#9140 …4}
+    1704 => {#9141 …4}
+    1705 => {#9142 …4}
+    1706 => {#9143 …4}
+    1707 => {#9144 …4}
+    1708 => {#9145 …4}
+    1709 => {#9146 …4}
+    1710 => {#9147 …4}
+    1711 => {#9148 …4}
+    1712 => {#9149 …4}
+    1713 => {#9150 …4}
+    1714 => {#9151 …4}
+    1715 => {#9152 …4}
+    1716 => {#9153 …4}
+    1717 => {#9154 …4}
+    1718 => {#9155 …4}
+    1719 => {#9156 …4}
+    1720 => {#9157 …4}
+    1721 => {#9158 …4}
+    1722 => {#9159 …4}
+    1723 => {#9160 …4}
+    1724 => {#9161 …4}
+    1725 => {#9162 …4}
+    1726 => {#9163 …4}
+    1727 => {#9164 …4}
+    1728 => {#9165 …4}
+    1729 => {#9166 …4}
+    1730 => {#9167 …4}
+    1731 => {#9168 …4}
+    1732 => {#9169 …4}
+    1733 => {#9170 …4}
+    1734 => {#9171 …4}
+    1735 => {#9172 …4}
+    1736 => {#9173 …4}
+    1737 => {#9174 …4}
+    1738 => {#9175 …4}
+    1739 => {#9176 …4}
+    1740 => {#9177 …4}
+    1741 => {#9178 …4}
+    1742 => {#9179 …4}
+    1743 => {#9180 …4}
+    1744 => {#9181 …4}
+    1745 => {#9182 …4}
+    1746 => {#9183 …4}
+    1747 => {#9184 …4}
+    1748 => {#9185 …4}
+    1749 => {#9186 …4}
+    1750 => {#9187 …4}
+    1751 => {#9188 …4}
+    1752 => {#9189 …4}
+    1753 => {#9190 …4}
+    1754 => {#9191 …4}
+    1755 => {#9192 …4}
+    1756 => {#9193 …4}
+    1757 => {#9194 …4}
+    1758 => {#9195 …4}
+    1759 => {#9196 …4}
+    1760 => {#9197 …4}
+    1761 => {#9198 …4}
+    1762 => {#9199 …4}
+    1763 => {#9200 …4}
+    1764 => {#9201 …4}
+    1765 => {#9202 …4}
+    1766 => {#9203 …4}
+    1767 => {#9204 …4}
+    1768 => {#9205 …4}
+    1769 => {#9206 …4}
+    1770 => {#9207 …4}
+    1771 => {#9208 …4}
+    1772 => {#9209 …4}
+    1773 => {#9210 …4}
+    1774 => {#9211 …4}
+    1775 => {#9212 …4}
+    1776 => {#9213 …4}
+    1777 => {#9214 …4}
+    1778 => {#9215 …4}
+    1779 => {#9216 …4}
+    1780 => {#9217 …4}
+    1781 => {#9218 …4}
+    1782 => {#9219 …4}
+    1783 => {#9220 …4}
+    1784 => {#9221 …4}
+    1785 => {#9222 …4}
+    1786 => {#9223 …4}
+    1787 => {#9224 …4}
+    1788 => {#9225 …4}
+    1789 => {#9226 …4}
+    1790 => {#9227 …4}
+    1791 => {#9228 …4}
+    1792 => {#9229 …4}
+    1793 => {#9230 …4}
+    1794 => {#9231 …4}
+    1795 => {#9232 …4}
+    1796 => {#9233 …4}
+    1797 => {#9234 …4}
+    1798 => {#9235 …4}
+    1799 => {#9236 …4}
+    1800 => {#9237 …4}
+    1801 => {#9238 …4}
+    1802 => {#9239 …4}
+    1803 => {#9240 …4}
+    1804 => {#9241 …4}
+    1805 => {#9242 …4}
+    1806 => {#9243 …4}
+    1807 => {#9244 …4}
+    1808 => {#9245 …4}
+    1809 => {#9246 …4}
+    1810 => {#9247 …4}
+    1811 => {#9248 …4}
+    1812 => {#9249 …4}
+    1813 => {#9250 …4}
+    1814 => {#9251 …4}
+    1815 => {#9252 …4}
+    1816 => {#9253 …4}
+    1817 => {#9254 …4}
+    1818 => {#9255 …4}
+    1819 => {#9256 …4}
+    1820 => {#9257 …4}
+    1821 => {#9258 …4}
+    1822 => {#9259 …4}
+    1823 => {#9260 …4}
+    1824 => {#9261 …4}
+    1825 => {#9262 …4}
+    1826 => {#9263 …4}
+    1827 => {#9264 …4}
+    1828 => {#9265 …4}
+    1829 => {#9266 …4}
+    1830 => {#9267 …4}
+    1831 => {#9268 …4}
+    1832 => {#9269 …4}
+    1833 => {#9270 …4}
+    1834 => {#9271 …4}
+    1835 => {#9272 …4}
+    1836 => {#9273 …4}
+    1837 => {#9274 …4}
+    1838 => {#9275 …4}
+    1839 => {#9276 …4}
+    1840 => {#9277 …4}
+    1841 => {#9278 …4}
+    1842 => {#9279 …4}
+    1843 => {#9280 …4}
+    1844 => {#9281 …4}
+    1845 => {#9282 …4}
+    1846 => {#9283 …4}
+    1847 => {#9284 …4}
+    1848 => {#9285 …4}
+    1849 => {#9286 …4}
+    1850 => {#9287 …4}
+    1851 => {#9288 …4}
+    1852 => {#9289 …4}
+    1853 => {#9290 …4}
+    1854 => {#9291 …4}
+    1855 => {#9292 …4}
+    1856 => {#9293 …4}
+    1857 => {#9294 …4}
+    1858 => {#9295 …4}
+    1859 => {#9296 …4}
+    1860 => {#9297 …4}
+    1861 => {#9298 …4}
+    1862 => {#9299 …4}
+    1863 => {#9300 …4}
+    1864 => {#9301 …4}
+    1865 => {#9302 …4}
+    1866 => {#9303 …4}
+    1867 => {#9304 …4}
+    1868 => {#9305 …4}
+    1869 => {#9306 …4}
+    1870 => {#9307 …4}
+    1871 => {#9308 …4}
+    1872 => {#9309 …4}
+    1873 => {#9310 …4}
+    1874 => {#9311 …4}
+    1875 => {#9312 …4}
+    1876 => {#9313 …4}
+    1877 => {#9314 …4}
+    1878 => {#9315 …4}
+    1879 => {#9316 …4}
+    1880 => {#9317 …4}
+    1881 => {#9318 …4}
+    1882 => {#9319 …4}
+    1883 => {#9320 …4}
+    1884 => {#9321 …4}
+    1885 => {#9322 …4}
+    1886 => {#9323 …4}
+    1887 => {#9324 …4}
+    1888 => {#9325 …4}
+    1889 => {#9326 …4}
+    1890 => {#9327 …4}
+    1891 => {#9328 …4}
+    1892 => {#9329 …4}
+    1893 => {#9330 …4}
+    1894 => {#9331 …4}
+    1895 => {#9332 …4}
+    1896 => {#9333 …4}
+    1897 => {#9334 …4}
+    1898 => {#9335 …4}
+    1899 => {#9336 …4}
+    1900 => {#9337 …4}
+    1901 => {#9338 …4}
+    1902 => {#9339 …4}
+    1903 => {#9340 …4}
+    1904 => {#9341 …4}
+    1905 => {#9342 …4}
+    1906 => {#9343 …4}
+    1907 => {#9344 …4}
+    1908 => {#9345 …4}
+    1909 => {#9346 …4}
+    1910 => {#9347 …4}
+    1911 => {#9348 …4}
+    1912 => {#9349 …4}
+    1913 => {#9350 …4}
+    1914 => {#9351 …4}
+    1915 => {#9352 …4}
+    1916 => {#9353 …4}
+    1917 => {#9354 …4}
+    1918 => {#9355 …4}
+    1919 => {#9356 …4}
+    1920 => {#9357 …4}
+    1921 => {#9358 …4}
+    1922 => {#9359 …4}
+    1923 => {#9360 …4}
+    1924 => {#9361 …4}
+    1925 => {#9362 …4}
+    1926 => {#9363 …4}
+    1927 => {#9364 …4}
+    1928 => {#9365 …4}
+    1929 => {#9366 …4}
+    1930 => {#9367 …4}
+    1931 => {#9368 …4}
+    1932 => {#9369 …4}
+    1933 => {#9370 …4}
+    1934 => {#9371 …4}
+    1935 => {#9372 …4}
+    1936 => {#9373 …4}
+    1937 => {#9374 …4}
+    1938 => {#9375 …4}
+    1939 => {#9376 …4}
+    1940 => {#9377 …4}
+    1941 => {#9378 …4}
+    1942 => {#9379 …4}
+    1943 => {#9380 …4}
+    1944 => {#9381 …4}
+    1945 => {#9382 …4}
+    1946 => {#9383 …4}
+    1947 => {#9384 …4}
+    1948 => {#9385 …4}
+    1949 => {#9386 …4}
+    1950 => {#9387 …4}
+    1951 => {#9388 …4}
+    1952 => {#9389 …4}
+    1953 => {#9390 …4}
+    1954 => {#9391 …4}
+    1955 => {#9392 …4}
+    1956 => {#9393 …4}
+    1957 => {#9394 …4}
+    1958 => {#9395 …4}
+    1959 => {#9396 …4}
+    1960 => {#9397 …4}
+    1961 => {#9398 …4}
+    1962 => {#9399 …4}
+    1963 => {#9400 …4}
+    1964 => {#9401 …4}
+    1965 => {#9402 …4}
+    1966 => {#9403 …4}
+    1967 => {#9404 …4}
+    1968 => {#9405 …4}
+    1969 => {#9406 …4}
+    1970 => {#9407 …4}
+    1971 => {#9408 …4}
+    1972 => {#9409 …4}
+    1973 => {#9410 …4}
+    1974 => {#9411 …4}
+    1975 => {#9412 …4}
+    1976 => {#9413 …4}
+    1977 => {#9414 …4}
+    1978 => {#9415 …4}
+    1979 => {#9416 …4}
+    1980 => {#9417 …4}
+    1981 => {#9418 …4}
+    1982 => {#9419 …4}
+    1983 => {#9420 …4}
+    1984 => {#9421 …4}
+    1985 => {#9422 …4}
+    1986 => {#9423 …4}
+    1987 => {#9424 …4}
+    1988 => {#9425 …4}
+    1989 => {#9426 …4}
+    1990 => {#9427 …4}
+    1991 => {#9428 …4}
+    1992 => {#9429 …4}
+    1993 => {#9430 …4}
+    1994 => {#9431 …4}
+    1995 => {#9432 …4}
+    1996 => {#9433 …4}
+    1997 => {#9434 …4}
+    1998 => {#9435 …4}
+    1999 => {#9436 …4}
+    2000 => {#9437 …4}
+    2001 => {#9438 …4}
+    2002 => {#9439 …4}
+    2003 => {#9440 …4}
+    2004 => {#9441 …4}
+    2005 => {#9442 …4}
+    2006 => {#9443 …4}
+    2007 => {#9444 …4}
+    2008 => {#9445 …4}
+    2009 => {#9446 …4}
+    2010 => {#9447 …4}
+    2011 => {#9448 …4}
+    2012 => {#9449 …4}
+    2013 => {#9450 …4}
+    2014 => {#9451 …4}
+    2015 => {#9452 …4}
+    2016 => {#9453 …4}
+    2017 => {#9454 …4}
+    2018 => {#9455 …4}
+    2019 => {#9456 …4}
+    2020 => {#9457 …4}
+    2021 => {#9458 …4}
+    2022 => {#9459 …4}
+    2023 => {#9460 …4}
+    2024 => {#9461 …4}
+    2025 => {#9462 …4}
+    2026 => {#9463 …4}
+    2027 => {#9464 …4}
+    2028 => {#9465 …4}
+    2029 => {#9466 …4}
+    2030 => {#9467 …4}
+    2031 => {#9468 …4}
+    2032 => {#9469 …4}
+    2033 => {#9470 …4}
+    2034 => {#9471 …4}
+    2035 => {#9472 …4}
+    2036 => {#9473 …4}
+    2037 => {#9474 …4}
+    2038 => {#9475 …4}
+    2039 => {#9476 …4}
+    2040 => {#9477 …4}
+    2041 => {#9478 …4}
+    2042 => {#9479 …4}
+    2043 => {#9480 …4}
+    2044 => {#9481 …4}
+    2045 => {#9482 …4}
+    2046 => {#9483 …4}
+    2047 => {#9484 …4}
+    2048 => {#9485 …4}
+    2049 => {#9486 …4}
+    2050 => {#9487 …4}
+    2051 => {#9488 …4}
+    2052 => {#9489 …4}
+    2053 => {#9490 …4}
+    2054 => {#9491 …4}
+    2055 => {#9492 …4}
+    2056 => {#9493 …4}
+    2057 => {#9494 …4}
+    2058 => {#9495 …4}
+    2059 => {#9496 …4}
+    2060 => {#9497 …4}
+    2061 => {#9498 …4}
+    2062 => {#9499 …4}
+    2063 => {#9500 …4}
+    2064 => {#9501 …4}
+    2065 => {#9502 …4}
+    2066 => {#9503 …4}
+    2067 => {#9504 …4}
+    2068 => {#9505 …4}
+    2069 => {#9506 …4}
+    2070 => {#9507 …4}
+    2071 => {#9508 …4}
+    2072 => {#9509 …4}
+    2073 => {#9510 …4}
+    2074 => {#9511 …4}
+    2075 => {#9512 …4}
+    2076 => {#9513 …4}
+    2077 => {#9514 …4}
+    2078 => {#9515 …4}
+    2079 => {#9516 …4}
+    2080 => {#9517 …4}
+    2081 => {#9518 …4}
+    2082 => {#9519 …4}
+    2083 => {#9520 …4}
+    2084 => {#9521 …4}
+    2085 => {#9522 …4}
+    2086 => {#9523 …4}
+    2087 => {#9524 …4}
+    2088 => {#9525 …4}
+    2089 => {#9526 …4}
+    2090 => {#9527 …4}
+    2091 => {#9528 …4}
+    2092 => {#9529 …4}
+    2093 => {#9530 …4}
+    2094 => {#9531 …4}
+    2095 => {#9532 …4}
+    2096 => {#9533 …4}
+    2097 => {#9534 …4}
+    2098 => {#9535 …4}
+    2099 => {#9536 …4}
+    2100 => {#9537 …4}
+    2101 => {#9538 …4}
+    2102 => {#9539 …4}
+    2103 => {#9540 …4}
+    2104 => {#9541 …4}
+    2105 => {#9542 …4}
+    2106 => {#9543 …4}
+    2107 => {#9544 …4}
+    2108 => {#9545 …4}
+    2109 => {#9546 …4}
+    2110 => {#9547 …4}
+    2111 => {#9548 …4}
+    2112 => {#9549 …4}
+    2113 => {#9550 …4}
+    2114 => {#9551 …4}
+    2115 => {#9552 …4}
+    2116 => {#9553 …4}
+    2117 => {#9554 …4}
+    2118 => {#9555 …4}
+    2119 => {#9556 …4}
+    2120 => {#9557 …4}
+    2121 => {#9558 …4}
+    2122 => {#9559 …4}
+    2123 => {#9560 …4}
+    2124 => {#9561 …4}
+    2125 => {#9562 …4}
+    2126 => {#9563 …4}
+    2127 => {#9564 …4}
+    2128 => {#9565 …4}
+    2129 => {#9566 …4}
+    2130 => {#9567 …4}
+    2131 => {#9568 …4}
+    2132 => {#9569 …4}
+    2133 => {#9570 …4}
+    2134 => {#9571 …4}
+    2135 => {#9572 …4}
+    2136 => {#9573 …4}
+    2137 => {#9574 …4}
+    2138 => {#9575 …4}
+    2139 => {#9576 …4}
+    2140 => {#9577 …4}
+    2141 => {#9578 …4}
+    2142 => {#9579 …4}
+    2143 => {#9580 …4}
+    2144 => {#9581 …4}
+    2145 => {#9582 …4}
+    2146 => {#9583 …4}
+    2147 => {#9584 …4}
+    2148 => {#9585 …4}
+    2149 => {#9586 …4}
+    2150 => {#9587 …4}
+    2151 => {#9588 …4}
+    2152 => {#9589 …4}
+    2153 => {#9590 …4}
+    2154 => {#9591 …4}
+    2155 => {#9592 …4}
+    2156 => {#9593 …4}
+    2157 => {#9594 …4}
+    2158 => {#9595 …4}
+    2159 => {#9596 …4}
+    2160 => {#9597 …4}
+    2161 => {#9598 …4}
+    2162 => {#9599 …4}
+    2163 => {#9600 …4}
+    2164 => {#9601 …4}
+    2165 => {#9602 …4}
+    2166 => {#9603 …4}
+    2167 => {#9604 …4}
+    2168 => {#9605 …4}
+    2169 => {#9606 …4}
+    2170 => {#9607 …4}
+    2171 => {#9608 …4}
+    2172 => {#9609 …4}
+    2173 => {#9610 …4}
+    2174 => {#9611 …4}
+    2175 => {#9612 …4}
+    2176 => {#9613 …4}
+    2177 => {#9614 …4}
+    2178 => {#9615 …4}
+    2179 => {#9616 …4}
+    2180 => {#9617 …4}
+    2181 => {#9618 …4}
+    2182 => {#9619 …4}
+    2183 => {#9620 …4}
+    2184 => {#9621 …4}
+    2185 => {#9622 …4}
+    2186 => {#9623 …4}
+    2187 => {#9624 …4}
+    2188 => {#9625 …4}
+    2189 => {#9626 …4}
+    2190 => {#9627 …4}
+    2191 => {#9628 …4}
+    2192 => {#9629 …4}
+    2193 => {#9630 …4}
+    2194 => {#9631 …4}
+    2195 => {#9632 …4}
+    2196 => {#9633 …4}
+    2197 => {#9634 …4}
+    2198 => {#9635 …4}
+    2199 => {#9636 …4}
+    2200 => {#9637 …4}
+    2201 => {#9638 …4}
+    2202 => {#9639 …4}
+    2203 => {#9640 …4}
+    2204 => {#9641 …4}
+    2205 => {#9642 …4}
+    2206 => {#9643 …4}
+    2207 => {#9644 …4}
+    2208 => {#9645 …4}
+    2209 => {#9646 …4}
+    2210 => {#9647 …4}
+    2211 => {#9648 …4}
+    2212 => {#9649 …4}
+    2213 => {#9650 …4}
+    2214 => {#9651 …4}
+    2215 => {#9652 …4}
+    2216 => {#9653 …4}
+    2217 => {#9654 …4}
+    2218 => {#9655 …4}
+    2219 => {#9656 …4}
+    2220 => {#9657 …4}
+    2221 => {#9658 …4}
+    2222 => {#9659 …4}
+    2223 => {#9660 …4}
+    2224 => {#9661 …4}
+    2225 => {#9662 …4}
+    2226 => {#9663 …4}
+    2227 => {#9664 …4}
+    2228 => {#9665 …4}
+    2229 => {#9666 …4}
+    2230 => {#9667 …4}
+    2231 => {#9668 …4}
+    2232 => {#9669 …4}
+    2233 => {#9670 …4}
+    2234 => {#9671 …4}
+    2235 => {#9672 …4}
+    2236 => {#9673 …4}
+    2237 => {#9674 …4}
+    2238 => {#9675 …4}
+    2239 => {#9676 …4}
+    2240 => {#9677 …4}
+    2241 => {#9678 …4}
+    2242 => {#9679 …4}
+    2243 => {#9680 …4}
+    2244 => {#9681 …4}
+    2245 => {#9682 …4}
+    2246 => {#9683 …4}
+    2247 => {#9684 …4}
+    2248 => {#9685 …4}
+    2249 => {#9686 …4}
+    2250 => {#9687 …4}
+    2251 => {#9688 …4}
+    2252 => {#9689 …4}
+    2253 => {#9690 …4}
+    2254 => {#9691 …4}
+    2255 => {#9692 …4}
+    2256 => {#9693 …4}
+    2257 => {#9694 …4}
+    2258 => {#9695 …4}
+    2259 => {#9696 …4}
+    2260 => {#9697 …4}
+    2261 => {#9698 …4}
+    2262 => {#9699 …4}
+    2263 => {#9700 …4}
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+===== DUPLICATE NAME RECORD DETAILS =====
+   Illuminate\Database\QueryException  SQLSTATE[42S22]: Column not found: 1054 Unknown column 'd.full_name' in 'IN/ALL/ANY' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: dor_upgrade, SQL: select `pndc_e`.`id`, `pndc_e`.`employee_id`, `pndc_d`.`full_name`, `pndc_a`.`office_id`, `pndc_od`.`office_name` from `pndc_employee_details` as `pndc_d` inner join `pndc_employees` as `pndc_e` on `pndc_e`.`id` = `pndc_d`.`employee_master_id` left join `pndc_employee_office_assignments` as `pndc_a` on `pndc_a`.`employee_master_id` = `pndc_e`.`id` and `pndc_a`.`is_primary` = 1 left join `pndc_office_detail` as `pndc_od` on `pndc_od`.`office_id` = `pndc_a`.`office_id` and `pndc_od`.`language_id` = 1 where `pndc_d`.`language_id` = 1 and TRIM(d.full_name) in (select TRIM(full_name) from `pndc_employee_details` where `language_id` = 1 group by TRIM(full_name) having COUNT(*) > 1) order by `pndc_d`.`full_name` asc, `pndc_e`.`id` asc limit 80).
 doradmin@dorweb:/var/www/dor$
