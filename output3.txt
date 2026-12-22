@@ -1,2220 +1,3698 @@
 doradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
 php artisan tinker --execute='
-$groups = DB::table("employee_contacts as c")
-    ->join("employees as e", "e.id", "=", "c.employee_master_id")
-    ->whereNull("e.deleted_at")
-    ->select("c.contact_type", "c.contact_value")
-    ->groupBy("c.contact_type", "c.contact_value")
-    ->orderBy("c.contact_type")
-    ->get();
+use Illuminate\Support\Facades\DB;
 
-foreach ($groups as $item) {
-    $records = DB::table("employee_contacts as c")
-        ->join("employees as e", "e.id", "=", "c.employee_master_id")
-        ->leftJoin("employee_details as d", function ($join) {
-            $join->on("d.employee_master_id", "=", "e.id")
-                ->where("d.language_id", 2);
-        })
-        ->leftJoin("employee_office_assignments as a", function ($join) {
-            $join->on("a.employee_master_id", "=", "e.id")
-                ->where("a.is_primary", 1)
-                ->whereNull("a.valid_to");
-        })
-        ->leftJoin("office_detail as od", function ($join) {
-            $join->on("od.office_id", "=", "a.office_id")
-                ->where("od.language_id", 2);
-        })
-        ->whereNull("e.deleted_at")
-        ->where("c.contact_type", $item->contact_type)
-        ->where("c.contact_value", $item->contact_value)
-        ->select(
-            "e.id",
-            "e.employee_id",
-            "d.full_name",
-            "a.office_id",
-            "od.office_name",
-            "a.designation",
-            "c.id as contact_id"
-        )
-        ->get();
+$groups = [
+    "chetan.dor@gmail.com" => [1959,2416],
+    "chy.krishna15@gmail.com" => [982,2128],
+    "dbdurgabaral@gmail.com" => [923,1956],
+    "pdhami797@gmail.com" => [1352,1419],
+    "poras.gnp@gmail.com" => [233,1482],
+    "poweredbymanish@gmail.com" => [481,1141],
+    "ramala99@gmail.com" => [1187,2349],
+    "ramkumardeo2@gmail.com" => [238,1969],
+    "rikesh089@gmail.com" => [594,1805,2435],
+    "rjcivil100@gmail.com" => [1353,2353],
+    "sahdipendra914@gmail.com" => [116,1490],
+    "sarmatularam@gmail.com" => [1351,2351],
+    "shambhuacharya040@gmail.com" => [1014,2211],
+    "subodhrawal1234@gmail.com" => [1354,2354],
+    "tekendrabk721@gmail.com" => [167,597],
+];
 
-    if ($records->pluck("id")->unique()->count() > 1) {
-        echo "\n===== ".$item->contact_type.": ".$item->contact_value." =====\n";
-        dump($records);
-    }
+foreach ($groups as $email => $ids) {
+    echo "\n\n========== {$email} | Employees: ".implode(",", $ids)." ==========\n";
+
+    echo "\n--- EMPLOYEES ---\n";
+    dump(DB::table("employees")->whereIn("id",$ids)->orderBy("id")->get());
+
+    echo "\n--- EMPLOYEE DETAILS ---\n";
+    dump(DB::table("employee_details")->whereIn("employee_master_id",$ids)->orderBy("employee_master_id")->get());
+
+    echo "\n--- CONTACTS ---\n";
+    dump(DB::table("employee_contacts")->whereIn("employee_master_id",$ids)->orderBy("employee_master_id")->get());
+
+    echo "\n--- OFFICE ASSIGNMENTS ---\n";
+    dump(DB::table("employee_office_assignments")->whereIn("employee_master_id",$ids)->orderBy("employee_master_id")->get());
+
+    echo "\n--- LEGACY MAPPINGS ---\n";
+    dump(DB::table("employee_legacy_mappings")->whereIn("employee_master_id",$ids)->orderBy("employee_master_id")->get());
 }
 '
 
-===== email: 11kiloroad@gmail.com =====
-Illuminate\Support\Collection^ {#7995
-  #items: array:3 [
-    0 => {#8002
-      +"id": 2159
-      +"employee_id": null
-      +"full_name": "Binod Pun"
-      +"office_id": 232
-      +"office_name": "Gorkha Road Project, Gorkha"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 681
-    }
-    1 => {#8003
-      +"id": 2160
-      +"employee_id": null
-      +"full_name": "Kalyan Khadka"
-      +"office_id": 232
-      +"office_name": "Gorkha Road Project, Gorkha"
-      +"designation": "Engineer"
-      +"contact_id": 682
-    }
-    2 => {#7999
-      +"id": 2247
-      +"employee_id": null
-      +"full_name": "Ashik Rijal"
-      +"office_id": 232
-      +"office_name": "Gorkha Road Project, Gorkha"
-      +"designation": "Engineer"
-      +"contact_id": 703
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: acc.bkgupta@gmail.com =====
-Illuminate\Support\Collection^ {#8003
+========== chetan.dor@gmail.com | Employees: 1959,2416 ==========
+
+--- EMPLOYEES ---
+Illuminate\Support\Collection^ {#7571
   #items: array:2 [
-    0 => {#8000
-      +"id": 1266
-      +"employee_id": null
-      +"full_name": "Bhagwat Kumar Gupta"
-      +"office_id": 251
-      +"office_name": "Road Division, Hetauda"
-      +"designation": "Sub Engineer"
-      +"contact_id": 371
-    }
-    1 => {#8007
-      +"id": 1534
-      +"employee_id": null
-      +"full_name": "Bhagwat Kumar Gupta"
-      +"office_id": 81
-      +"office_name": "Road Division Chandranigahapur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 455
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: bckrishan38@gmail.com =====
-Illuminate\Support\Collection^ {#7485
-  #items: array:2 [
-    0 => {#7993
-      +"id": 1356
-      +"employee_id": null
-      +"full_name": "Krishna Ram Koli"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 404
-    }
-    1 => {#8002
-      +"id": 2356
-      +"employee_id": null
-      +"full_name": "Shree Krishna Ram Koli"
-      +"office_id": 233
-      +"office_name": "Seti Highway (North Section) Chainpur-Taklakot Road Project"
-      +"designation": "Computer Officer"
-      +"contact_id": 737
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: bhuwanj27@gmail.com =====
-Illuminate\Support\Collection^ {#6945
-  #items: array:2 [
-    0 => {#7993
-      +"id": 1646
-      +"employee_id": null
-      +"full_name": "Bhuwan Chandra Joshi"
-      +"office_id": 105
-      +"office_name": "Road Division, Sanphebagar"
-      +"designation": "Sub Engineer"
-      +"contact_id": 510
-    }
-    1 => {#8004
-      +"id": 2316
-      +"employee_id": null
-      +"full_name": "Bhuwan Chandra Joshi"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 717
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: birendramahato2030@gmail.com =====
-Illuminate\Support\Collection^ {#8003
-  #items: array:2 [
-    0 => {#7993
-      +"id": 928
-      +"employee_id": null
-      +"full_name": "Birendra Prasad Mahato"
-      +"office_id": 81
-      +"office_name": "Road Division Chandranigahapur"
-      +"designation": "Engineer"
-      +"contact_id": 273
-    }
-    1 => {#7998
-      +"id": 1304
-      +"employee_id": null
-      +"full_name": "Birendra prasad mahato"
-      +"office_id": 229
-      +"office_name": "Mirchaiya-Katari-Ghurmi Road Project"
-      +"designation": "Engineer"
-      +"contact_id": 378
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: brightujjwal@yahoo.com =====
-Illuminate\Support\Collection^ {#7999
-  #items: array:3 [
-    0 => {#7993
-      +"id": 250
-      +"employee_id": "191214"
-      +"full_name": "Ujjwal Shrestha"
-      +"office_id": 173
-      +"office_name": "Madan Bhandari Highway Project Office, Damak"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 147
-    }
-    1 => {#8008
-      +"id": 1312
-      +"employee_id": null
-      +"full_name": "ujjwal shrestha"
-      +"office_id": 261
-      +"office_name": "Road Improvement and Development Project Office, Kailali"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 381
-    }
-    2 => {#7995
-      +"id": 1679
-      +"employee_id": null
-      +"full_name": "Ujjwal Shrestha"
-      +"office_id": 265
-      +"office_name": "Kanchanpur-Kamala Road Project (Western Section)"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 523
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: chetan.dor@gmail.com =====
-Illuminate\Support\Collection^ {#7485
-  #items: array:2 [
-    0 => {#6945
+    0 => {#7570
       +"id": 1959
       +"employee_id": null
-      +"full_name": "Er. Chetan Kumar Mandal"
-      +"office_id": 80
-      +"office_name": "Road Division, Janakpur"
-      +"designation": "Engineer"
-      +"contact_id": 612
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+      +"deleted_at": null
     }
-    1 => {#8002
+    1 => {#7567
       +"id": 2416
       +"employee_id": null
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+      +"deleted_at": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
+
+--- EMPLOYEE DETAILS ---
+Illuminate\Support\Collection^ {#7560
+  #items: array:4 [
+    0 => {#7570
+      +"id": 3917
+      +"employee_master_id": 1959
+      +"language_id": 1
+      +"full_name": "श्री चेतन कुमार मण्डल"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+    }
+    1 => {#7565
+      +"id": 3918
+      +"employee_master_id": 1959
+      +"language_id": 2
       +"full_name": "Er. Chetan Kumar Mandal"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+    }
+    2 => {#7566
+      +"id": 4831
+      +"employee_master_id": 2416
+      +"language_id": 1
+      +"full_name": "ई. चेतन कुमार मण्डल"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+    3 => {#6945
+      +"id": 4832
+      +"employee_master_id": 2416
+      +"language_id": 2
+      +"full_name": "Er. Chetan Kumar Mandal"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+
+--- CONTACTS ---
+Illuminate\Support\Collection^ {#7570
+  #items: array:2 [
+    0 => {#7566
+      +"id": 612
+      +"employee_master_id": 1959
+      +"contact_type": "email"
+      +"contact_value": "chetan.dor@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+    }
+    1 => {#7568
+      +"id": 774
+      +"employee_master_id": 2416
+      +"contact_type": "email"
+      +"contact_value": "chetan.dor@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
+
+--- OFFICE ASSIGNMENTS ---
+Illuminate\Support\Collection^ {#7561
+  #items: array:2 [
+    0 => {#7566
+      +"id": 1802
+      +"employee_master_id": 1959
+      +"office_id": 80
+      +"designation": "Engineer"
+      +"designation_id": 8
+      +"designation_master_id": 8
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 3860"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+      +"active_primary_employee_id": 1959
+    }
+    1 => {#7564
+      +"id": 2254
+      +"employee_master_id": 2416
       +"office_id": 197
-      +"office_name": "Seti Highway (South Section) Tikapur-Lode-Chainpur Road Project"
       +"designation": "Engineer"
-      +"contact_id": 774
+      +"designation_id": 8
+      +"designation_master_id": 8
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 4453"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+      +"active_primary_employee_id": 2416
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: chy.krishna15@gmail.com =====
-Illuminate\Support\Collection^ {#8002
+--- LEGACY MAPPINGS ---
+Illuminate\Support\Collection^ {#7567
   #items: array:2 [
-    0 => {#7485
-      +"id": 982
-      +"employee_id": null
-      +"full_name": "Krishna Kumar Chaudhary"
-      +"office_id": 81
-      +"office_name": "Road Division Chandranigahapur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 298
-    }
-    1 => {#8000
-      +"id": 2128
-      +"employee_id": null
-      +"full_name": "Krishna Kumar Chaudhary"
-      +"office_id": 78
-      +"office_name": "Road Division, Lahan"
-      +"designation": "Sub Engineer"
-      +"contact_id": 674
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: damaulidivision@gmail.com =====
-Illuminate\Support\Collection^ {#8003
-  #items: array:7 [
-    0 => {#7997
-      +"id": 7
-      +"employee_id": null
-      +"full_name": "Mr. Rajendra Karki"
-      +"office_id": 91
-      +"office_name": "Road Division, Damauli"
-      +"designation": "Engineer"
-      +"contact_id": 2
-    }
-    1 => {#7996
-      +"id": 115
-      +"employee_id": null
-      +"full_name": "Mrs Manisha Bhattrai"
-      +"office_id": 91
-      +"office_name": "Road Division, Damauli"
-      +"designation": "Engineer"
-      +"contact_id": 70
-    }
-    2 => {#7994
-      +"id": 365
-      +"employee_id": null
-      +"full_name": "Mr. Satish Subedi"
-      +"office_id": 91
-      +"office_name": "Road Division, Damauli"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 191
-    }
-    3 => {#8008
-      +"id": 368
-      +"employee_id": null
-      +"full_name": "Mr. Amit Dhakal"
-      +"office_id": 91
-      +"office_name": "Road Division, Damauli"
-      +"designation": "Engineer"
-      +"contact_id": 192
-    }
-    4 => {#7998
-      +"id": 1496
-      +"employee_id": null
-      +"full_name": "Mr. Raju Prasad Paudel"
-      +"office_id": 91
-      +"office_name": "Road Division, Damauli"
-      +"designation": "Engineer"
-      +"contact_id": 444
-    }
-    5 => {#8001
-      +"id": 1582
-      +"employee_id": null
-      +"full_name": "Mr. Nakul Sapkota"
-      +"office_id": 91
-      +"office_name": "Road Division, Damauli"
-      +"designation": "Account Officer"
-      +"contact_id": 487
-    }
-    6 => {#8009
-      +"id": 1854
-      +"employee_id": null
-      +"full_name": "Mr. Chandra Shekhar Rauniyar"
-      +"office_id": 91
-      +"office_name": "Road Division, Damauli"
-      +"designation": "Engineer"
-      +"contact_id": 599
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: dbc.roadproject@gmail.com =====
-Illuminate\Support\Collection^ {#8009
-  #items: array:3 [
-    0 => {#8003
-      +"id": 1426
-      +"employee_id": null
-      +"full_name": "Hari Prasad Subedi"
-      +"office_id": 283
-      +"office_name": "Dumre-Besishahar-Chame Road Project"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 414
-    }
-    1 => {#8000
-      +"id": 1427
-      +"employee_id": null
-      +"full_name": "Sachendra Mishra"
-      +"office_id": 283
-      +"office_name": "Dumre-Besishahar-Chame Road Project"
-      +"designation": "Engineer"
-      +"contact_id": 415
-    }
-    2 => {#8004
-      +"id": 1428
-      +"employee_id": null
-      +"full_name": "Hari Bahadur Lama"
-      +"office_id": 283
-      +"office_name": "Dumre-Besishahar-Chame Road Project"
-      +"designation": "Engineer"
-      +"contact_id": 416
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: dbdurgabaral@gmail.com =====
-Illuminate\Support\Collection^ {#7994
-  #items: array:2 [
-    0 => {#7485
-      +"id": 923
-      +"employee_id": null
-      +"full_name": "Durga Prasad Baral"
-      +"office_id": 81
-      +"office_name": "Road Division Chandranigahapur"
-      +"designation": "Nayab Subba"
-      +"contact_id": 268
-    }
-    1 => {#8011
-      +"id": 1956
-      +"employee_id": null
-      +"full_name": "Durga Prasad Baral"
-      +"office_id": 238
-      +"office_name": "Kamala-Dhalkebar-Pathalaiya Road Project (Eastern Section)"
-      +"designation": "Nayab Subba"
-      +"contact_id": 609
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: dor@dor.com =====
-Illuminate\Support\Collection^ {#8001
-  #items: array:27 [
-    0 => {#8004
-      +"id": 254
-      +"employee_id": null
-      +"full_name": "Krishna Prasad Archaraya"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 151
+    0 => {#7566
+      +"legacy_staff_id": 3860
+      +"employee_master_id": 1959
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 80
+      +"legacy_designation_id": 8
+      +"legacy_level_id": 3
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Engineer"
+      +"legacy_level_heading": "Third Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "chetan.dor@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 4
+      +"legacy_created_by": 14
+      +"legacy_updated_by": null
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2025-09-24 05:31:30"
+      +"legacy_updated_at": "2026-01-02 05:45:30"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:11"
     }
     1 => {#6945
-      +"id": 255
-      +"employee_id": null
-      +"full_name": "Bhawani Sankar Ghimire"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 152
-    }
-    2 => {#7997
-      +"id": 256
-      +"employee_id": null
-      +"full_name": "Narendra Kumar Shrestha"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 153
-    }
-    3 => {#8007
-      +"id": 257
-      +"employee_id": null
-      +"full_name": "Mean Prasad Bhandari"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 154
-    }
-    4 => {#8008
-      +"id": 258
-      +"employee_id": null
-      +"full_name": "Gitanjali Koirala"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 155
-    }
-    5 => {#7996
-      +"id": 259
-      +"employee_id": null
-      +"full_name": "Laxman Devkota"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 156
-    }
-    6 => {#8002
-      +"id": 260
-      +"employee_id": null
-      +"full_name": "Ghahendra Shrestha"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 157
-    }
-    7 => {#8014
-      +"id": 261
-      +"employee_id": null
-      +"full_name": "Shushil Prasad Bhandari"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 158
-    }
-    8 => {#7999
-      +"id": 262
-      +"employee_id": null
-      +"full_name": "Aanand Kumar Shrestha"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 159
-    }
-    9 => {#7993
-      +"id": 263
-      +"employee_id": null
-      +"full_name": "Aanand Kumar Karna"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 160
-    }
-    10 => {#8013
-      +"id": 264
-      +"employee_id": null
-      +"full_name": "Prakash Paudel"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 161
-    }
-    11 => {#8012
-      +"id": 265
-      +"employee_id": null
-      +"full_name": "Sumitra Adhikari"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 162
-    }
-    12 => {#8015
-      +"id": 266
-      +"employee_id": null
-      +"full_name": "Birendra Kumar Yadav"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 163
-    }
-    13 => {#8016
-      +"id": 267
-      +"employee_id": null
-      +"full_name": "Narayan Prasad Lamichane"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 164
-    }
-    14 => {#8017
-      +"id": 268
-      +"employee_id": null
-      +"full_name": "Ram Bhadur Thapa"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 165
-    }
-    15 => {#8018
-      +"id": 269
-      +"employee_id": null
-      +"full_name": "Gita Pudasaini"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 166
-    }
-    16 => {#8019
-      +"id": 270
-      +"employee_id": null
-      +"full_name": "Daje Tamrakar"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 167
-    }
-    17 => {#8020
-      +"id": 271
-      +"employee_id": null
-      +"full_name": "Laxman Datta Joshi"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 168
-    }
-    18 => {#8021
-      +"id": 272
-      +"employee_id": null
-      +"full_name": "Dipesh Munkarmi"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 169
-    }
-    19 => {#8022
-      +"id": 273
-      +"employee_id": null
-      +"full_name": "Kalpana Tamang"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 170
-    }
-    20 => {#8023
-      +"id": 274
-      +"employee_id": null
-      +"full_name": "Bishnulal Shrestha"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 171
-    }
-    21 => {#8024
-      +"id": 275
-      +"employee_id": null
-      +"full_name": "Aamar Nath Shrestha"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 172
-    }
-    22 => {#8025
-      +"id": 276
-      +"employee_id": null
-      +"full_name": "Majila Shrestha"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 173
-    }
-    23 => {#8026
-      +"id": 277
-      +"employee_id": null
-      +"full_name": "Rajesh Kumar Yadav"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 174
-    }
-    24 => {#8027
-      +"id": 278
-      +"employee_id": null
-      +"full_name": "Satya Raj Sapkota"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 175
-    }
-    25 => {#8028
-      +"id": 279
-      +"employee_id": null
-      +"full_name": "Prakash paudel"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 176
-    }
-    26 => {#8029
-      +"id": 288
-      +"employee_id": null
-      +"full_name": "Dharma"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 182
+      +"legacy_staff_id": 4453
+      +"employee_master_id": 2416
+      +"mapping_status": "pending"
+      +"mapping_remarks": "Imported from Legacy Staff. Review pending."
+      +"legacy_office_id": 197
+      +"legacy_designation_id": 8
+      +"legacy_level_id": null
+      +"legacy_service_id": null
+      +"legacy_group_id": null
+      +"legacy_subgroup_id": null
+      +"legacy_designation_heading": "Engineer"
+      +"legacy_level_heading": null
+      +"legacy_service_heading": null
+      +"legacy_group_heading": null
+      +"legacy_subgroup_heading": null
+      +"legacy_attachment": null
+      +"legacy_gender": null
+      +"legacy_email_address": "chetan.dor@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 1
+      +"legacy_created_by": 358
+      +"legacy_updated_by": 358
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2026-12-15 12:02:11"
+      +"legacy_updated_at": "2026-12-15 12:02:11"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
 
-===== email: dorshahidmarga@gmail.com =====
-Illuminate\Support\Collection^ {#8029
-  #items: array:9 [
-    0 => {#8001
-      +"id": 2025
+
+========== chy.krishna15@gmail.com | Employees: 982,2128 ==========
+
+--- EMPLOYEES ---
+Illuminate\Support\Collection^ {#7573
+  #items: array:2 [
+    0 => {#7566
+      +"id": 982
       +"employee_id": null
-      +"full_name": "Er. Kiran Ghimire"
-      +"office_id": 279
-      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
-      +"designation": "Engineer"
-      +"contact_id": 649
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+      +"deleted_at": null
     }
-    1 => {#8022
-      +"id": 2258
+    1 => {#7568
+      +"id": 2128
       +"employee_id": null
-      +"full_name": "Hikmat Kumar Roka Magar"
-      +"office_id": 279
-      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
-      +"designation": "Computer Operator"
-      +"contact_id": 704
-    }
-    2 => {#8019
-      +"id": 2259
-      +"employee_id": null
-      +"full_name": "Rajendra Pokhrel"
-      +"office_id": 279
-      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
-      +"designation": "Nayab Subba"
-      +"contact_id": 705
-    }
-    3 => {#8021
-      +"id": 2260
-      +"employee_id": null
-      +"full_name": "Pitamber Banjade"
-      +"office_id": 279
-      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
-      +"designation": "Chief Account Officer"
-      +"contact_id": 706
-    }
-    4 => {#8018
-      +"id": 2270
-      +"employee_id": null
-      +"full_name": "Nabin Pun Magar"
-      +"office_id": 279
-      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
-      +"designation": "Office Assistant"
-      +"contact_id": 712
-    }
-    5 => {#8017
-      +"id": 2272
-      +"employee_id": null
-      +"full_name": "Sub. Er. Ratish Kumar Shah"
-      +"office_id": 279
-      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
-      +"designation": "Sub Engineer"
-      +"contact_id": 713
-    }
-    6 => {#8016
-      +"id": 2275
-      +"employee_id": null
-      +"full_name": "Sub.Er. Aman Mandal"
-      +"office_id": 279
-      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
-      +"designation": "Sub Engineer"
-      +"contact_id": 714
-    }
-    7 => {#8015
-      +"id": 2276
-      +"employee_id": null
-      +"full_name": "Sub.Er. Kashiram Chaudhari"
-      +"office_id": 279
-      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
-      +"designation": "Sub Engineer"
-      +"contact_id": 715
-    }
-    8 => {#8012
-      +"id": 2430
-      +"employee_id": "1"
-      +"full_name": "Mukunda Prasad Lamichhane"
-      +"office_id": 279
-      +"office_name": "Shahid Marg (Ghorahi-Nuwagaun-Tila-Ghartigaun-Thawang-Maikot) Road Project"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 790
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+      +"deleted_at": null
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
 
-===== email: drochandranigahpur@gmail.com =====
-Illuminate\Support\Collection^ {#8015
+--- EMPLOYEE DETAILS ---
+Illuminate\Support\Collection^ {#7560
   #items: array:4 [
-    0 => {#8021
-      +"id": 383
-      +"employee_id": null
-      +"full_name": "arbinda kumar gupta"
-      +"office_id": 81
-      +"office_name": "Road Division Chandranigahapur"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 195
+    0 => {#7566
+      +"id": 1963
+      +"employee_master_id": 982
+      +"language_id": 1
+      +"full_name": "कृष्ण कुमार चौधरी"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
     }
-    1 => {#8022
-      +"id": 385
-      +"employee_id": null
-      +"full_name": "Rameshwor Prasad shah"
-      +"office_id": 81
-      +"office_name": "Road Division Chandranigahapur"
-      +"designation": "Engineer"
-      +"contact_id": 197
-    }
-    2 => {#8023
-      +"id": 921
-      +"employee_id": null
-      +"full_name": "Daroga Prasad"
-      +"office_id": 81
-      +"office_name": "Road Division Chandranigahapur"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 266
-    }
-    3 => {#8001
-      +"id": 929
-      +"employee_id": null
-      +"full_name": "Suman Yogesh"
-      +"office_id": 81
-      +"office_name": "Road Division Chandranigahapur"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 274
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: drocjirukum@gmail.com =====
-Illuminate\Support\Collection^ {#8029
-  #items: array:3 [
-    0 => {#8012
-      +"id": 2404
-      +"employee_id": null
-      +"full_name": "Braham Kumar Khadka"
-      +"office_id": 102
-      +"office_name": "Road Division Chaurjahari"
-      +"designation": "Nayab Subba"
-      +"contact_id": 762
-    }
-    1 => {#8019
-      +"id": 2405
-      +"employee_id": null
-      +"full_name": "Naresh Prasad Devkota"
-      +"office_id": 102
-      +"office_name": "Road Division Chaurjahari"
-      +"designation": "Sub Engineer"
-      +"contact_id": 763
-    }
-    2 => {#8020
-      +"id": 2406
-      +"employee_id": null
-      +"full_name": "Sagar Kumar Singh"
-      +"office_id": 102
-      +"office_name": "Road Division Chaurjahari"
-      +"designation": "Sub Engineer"
-      +"contact_id": 764
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: drodng@gmail.com =====
-Illuminate\Support\Collection^ {#7999
-  #items: array:2 [
-    0 => {#8028
-      +"id": 96
-      +"employee_id": null
-      +"full_name": "Hum Bahadur Saru Magar"
-      +"office_id": 98
-      +"office_name": "Road Division, Dang"
-      +"designation": "Account Officer"
-      +"contact_id": 58
-    }
-    1 => {#8013
-      +"id": 108
-      +"employee_id": null
-      +"full_name": "Khadga Lal Shrestha"
-      +"office_id": 98
-      +"office_name": "Road Division, Dang"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 66
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: drolahan@gmail.com =====
-Illuminate\Support\Collection^ {#8028
-  #items: array:2 [
-    0 => {#8012
-      +"id": 2109
-      +"employee_id": null
-      +"full_name": "DE. Dhrub kumar Jha"
-      +"office_id": 78
-      +"office_name": "Road Division, Lahan"
-      +"designation": "Chief Adminstrative Officer"
-      +"contact_id": 666
-    }
-    1 => {#8014
-      +"id": 2114
-      +"employee_id": null
-      +"full_name": "Er. Shiv Narayan Prasad Sah"
-      +"office_id": 78
-      +"office_name": "Road Division, Lahan"
-      +"designation": "Engineer"
-      +"contact_id": 667
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: drolalitpur075@gmail.com =====
-Illuminate\Support\Collection^ {#8018
-  #items: array:4 [
-    0 => {#8020
-      +"id": 1331
-      +"employee_id": null
-      +"full_name": "Mr. Rakesh Maharjan"
-      +"office_id": 88
-      +"office_name": "Road Division, Lalitpur"
-      +"designation": "Light Vechicle Driver"
-      +"contact_id": 396
-    }
-    1 => {#8023
-      +"id": 1336
-      +"employee_id": null
-      +"full_name": "Mr. Prem Thokar"
-      +"office_id": 88
-      +"office_name": "Road Division, Lalitpur"
-      +"designation": "Light Vechicle Driver"
-      +"contact_id": 397
-    }
-    2 => {#7999
-      +"id": 2399
-      +"employee_id": null
-      +"full_name": "Mr. Yograj Upreti"
-      +"office_id": 88
-      +"office_name": "Road Division, Lalitpur"
-      +"designation": "Office Assistant"
-      +"contact_id": 757
-    }
-    3 => {#8016
-      +"id": 2400
-      +"employee_id": null
-      +"full_name": "Mr. Krishna Bhujel"
-      +"office_id": 88
-      +"office_name": "Road Division, Lalitpur"
-      +"designation": "Second Mechanic"
-      +"contact_id": 758
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: dronepalgunj@gmail.com =====
-Illuminate\Support\Collection^ {#8019
-  #items: array:2 [
-    0 => {#8012
-      +"id": 452
-      +"employee_id": null
-      +"full_name": "Dipendra Bahadur Bista"
-      +"office_id": 99
-      +"office_name": "Road Division, Nepalgunj"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 206
-    }
-    1 => {#8017
-      +"id": 1233
-      +"employee_id": null
-      +"full_name": "Basant Bahadur Shahi"
-      +"office_id": 99
-      +"office_name": "Road Division, Nepalgunj"
-      +"designation": "Account Officer"
-      +"contact_id": 356
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: dropalpa@gmail.com =====
-Illuminate\Support\Collection^ {#8020
-  #items: array:11 [
-    0 => {#8016
-      +"id": 68
-      +"employee_id": null
-      +"full_name": "Pabitra Mani Acharya"
-      +"office_id": 94
-      +"office_name": "Road Division, Palpa"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 33
-    }
-    1 => {#8021
-      +"id": 76
-      +"employee_id": null
-      +"full_name": "Maheshwor Lamsal"
-      +"office_id": 94
-      +"office_name": "Road Division, Palpa"
-      +"designation": "Engineer"
-      +"contact_id": 40
-    }
-    2 => {#8015
-      +"id": 1245
-      +"employee_id": null
-      +"full_name": "Pabitramani Acharya"
-      +"office_id": 94
-      +"office_name": "Road Division, Palpa"
-      +"designation": "Engineer"
-      +"contact_id": 366
-    }
-    3 => {#8022
-      +"id": 1246
-      +"employee_id": null
-      +"full_name": "Himansu Kunwar"
-      +"office_id": 94
-      +"office_name": "Road Division, Palpa"
-      +"designation": "Engineer"
-      +"contact_id": 367
-    }
-    4 => {#8014
-      +"id": 1697
-      +"employee_id": null
-      +"full_name": "Deepak B.K."
-      +"office_id": 94
-      +"office_name": "Road Division, Palpa"
-      +"designation": "Engineer"
-      +"contact_id": 536
-    }
-    5 => {#8001
+    1 => {#7564
       +"id": 1964
-      +"employee_id": null
-      +"full_name": "Mukti Ram Bashyal"
-      +"office_id": 94
-      +"office_name": "Road Division, Palpa"
-      +"designation": "Computer Operator"
-      +"contact_id": 615
+      +"employee_master_id": 982
+      +"language_id": 2
+      +"full_name": "Krishna Kumar Chaudhary"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
     }
-    6 => {#8026
-      +"id": 2263
-      +"employee_id": null
-      +"full_name": "Pawan Subedi"
-      +"office_id": 94
-      +"office_name": "Road Division, Palpa"
-      +"designation": "Engineer"
-      +"contact_id": 707
+    2 => {#7565
+      +"id": 4255
+      +"employee_master_id": 2128
+      +"language_id": 1
+      +"full_name": "श्री कृष्ण कुमार चौधरी"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
     }
-    7 => {#8046
-      +"id": 2264
-      +"employee_id": null
-      +"full_name": "Nisha Sharma"
-      +"office_id": 94
-      +"office_name": "Road Division, Palpa"
-      +"designation": "Sub Engineer"
-      +"contact_id": 708
-    }
-    8 => {#8027
-      +"id": 2265
-      +"employee_id": null
-      +"full_name": "Tika Bahadur Thapa Magar"
-      +"office_id": 94
-      +"office_name": "Road Division, Palpa"
-      +"designation": "Sub Engineer"
-      +"contact_id": 709
-    }
-    9 => {#8025
-      +"id": 2266
-      +"employee_id": null
-      +"full_name": "Sangam Bhusal"
-      +"office_id": 94
-      +"office_name": "Road Division, Palpa"
-      +"designation": "Sub Engineer"
-      +"contact_id": 710
-    }
-    10 => {#8050
-      +"id": 2267
-      +"employee_id": null
-      +"full_name": "Rasul Rain"
-      +"office_id": 94
-      +"office_name": "Road Division, Palpa"
-      +"designation": "Sub Engineer"
-      +"contact_id": 711
+    3 => {#6945
+      +"id": 4256
+      +"employee_master_id": 2128
+      +"language_id": 2
+      +"full_name": "Krishna Kumar Chaudhary"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
 
-===== email: dropkr@gmail.com =====
-Illuminate\Support\Collection^ {#8002
+--- CONTACTS ---
+Illuminate\Support\Collection^ {#7566
   #items: array:2 [
-    0 => {#7993
-      +"id": 1060
-      +"employee_id": null
-      +"full_name": "Narayan datta Bhandari"
-      +"office_id": 92
-      +"office_name": "Road Division, Pokhara"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 321
+    0 => {#7565
+      +"id": 298
+      +"employee_master_id": 982
+      +"contact_type": "email"
+      +"contact_value": "chy.krishna15@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
     }
-    1 => {#7999
-      +"id": 2174
-      +"employee_id": null
-      +"full_name": "Raju Pandey"
-      +"office_id": 92
-      +"office_name": "Road Division, Pokhara"
-      +"designation": "Account Officer"
-      +"contact_id": 686
+    1 => {#7563
+      +"id": 674
+      +"employee_master_id": 2128
+      +"contact_type": "email"
+      +"contact_value": "chy.krishna15@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
 
-===== email: eryadavrajesh@gmail.com =====
-Illuminate\Support\Collection^ {#8027
+--- OFFICE ASSIGNMENTS ---
+Illuminate\Support\Collection^ {#7562
   #items: array:2 [
-    0 => {#7993
-      +"id": 89
-      +"employee_id": null
-      +"full_name": "Rajesh Kumar Yadav"
-      +"office_id": 185
-      +"office_name": "Mahakali Bridge Project"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 52
-    }
-    1 => {#8015
-      +"id": 993
-      +"employee_id": null
-      +"full_name": "Rajesh Kumar Yadav"
-      +"office_id": 183
-      +"office_name": "Postal Highway Directorate, Project Office, Kapilvastu"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 302
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: girianup47@yahoo.com =====
-Illuminate\Support\Collection^ {#8022
-  #items: array:2 [
-    0 => {#8046
-      +"id": 251
-      +"employee_id": null
-      +"full_name": "sharmila deshar"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 148
-    }
-    1 => {#8001
-      +"id": 252
-      +"employee_id": null
-      +"full_name": "Veshraj Joshi"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 149
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: giriraj1154@gmail.com =====
-Illuminate\Support\Collection^ {#8046
-  #items: array:2 [
-    0 => {#8050
-      +"id": 131
-      +"employee_id": null
-      +"full_name": "Nawaraj Giri"
-      +"office_id": 268
-      +"office_name": "Madan Bhandari Highway Project Office, Surkhet"
-      +"designation": "Sub Engineer"
-      +"contact_id": 83
-    }
-    1 => {#8014
-      +"id": 1602
-      +"employee_id": null
-      +"full_name": "Nabaraj Giri"
-      +"office_id": 98
-      +"office_name": "Road Division, Dang"
-      +"designation": "Sub Engineer"
-      +"contact_id": 500
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: hedpokhara@dor.gov.np =====
-Illuminate\Support\Collection^ {#8014
-  #items: array:2 [
-    0 => {#8046
-      +"id": 2401
-      +"employee_id": null
-      +"full_name": "Rajan Man Shrestha"
-      +"office_id": 116
-      +"office_name": "Heavy Equipment Division, Pokhara"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 759
-    }
-    1 => {#8027
-      +"id": 2402
-      +"employee_id": null
-      +"full_name": "Rupesh Yadav"
-      +"office_id": 116
-      +"office_name": "Heavy Equipment Division, Pokhara"
-      +"designation": "Engineer"
-      +"contact_id": 760
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: hedpokhara@gmail.com =====
-Illuminate\Support\Collection^ {#8020
-  #items: array:3 [
-    0 => {#7993
-      +"id": 1464
-      +"employee_id": null
-      +"full_name": "Tekraj Bohara"
-      +"office_id": 116
-      +"office_name": "Heavy Equipment Division, Pokhara"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 427
-    }
-    1 => {#7999
-      +"id": 1491
-      +"employee_id": null
-      +"full_name": "Ramkrishna Shrestha"
-      +"office_id": 116
-      +"office_name": "Heavy Equipment Division, Pokhara"
-      +"designation": "Engineer"
-      +"contact_id": 440
-    }
-    2 => {#8025
-      +"id": 2026
-      +"employee_id": null
-      +"full_name": "Shankar Thapa"
-      +"office_id": 116
-      +"office_name": "Heavy Equipment Division, Pokhara"
-      +"designation": "Computer Operator"
-      +"contact_id": 650
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: hombaral54@gmail.com =====
-Illuminate\Support\Collection^ {#8025
-  #items: array:2 [
-    0 => {#8020
-      +"id": 220
-      +"employee_id": null
-      +"full_name": "HoM Nath  Baral"
-      +"office_id": 271
-      +"office_name": "Tamor Corridor (Subhangkhola-Dobhan-Olangchunggola) Road Project"
-      +"designation": "Nayab Subba"
-      +"contact_id": 128
-    }
-    1 => {#8026
-      +"id": 2438
-      +"employee_id": "202834"
-      +"full_name": "Homnath Baral"
-      +"office_id": 75
-      +"office_name": "Road Division, Damak"
-      +"designation": "Nayab Subba"
-      +"contact_id": 837
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: kckhima11@gmail.com =====
-Illuminate\Support\Collection^ {#8020
-  #items: array:2 [
-    0 => {#7993
-      +"id": 1322
-      +"employee_id": null
-      +"full_name": "Mrs. Khima K.C."
-      +"office_id": 88
-      +"office_name": "Road Division, Lalitpur"
-      +"designation": "Nayab Subba"
-      +"contact_id": 388
-    }
-    1 => {#8022
-      +"id": 1729
-      +"employee_id": null
-      +"full_name": "Khima K.C."
-      +"office_id": 152
-      +"office_name": "Kathmandu Ring Road Improvement Project"
-      +"designation": "Nayab Subba"
-      +"contact_id": 555
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: koharomprakash9@gmail.com =====
-Illuminate\Support\Collection^ {#8050
-  #items: array:2 [
-    0 => {#8002
-      +"id": 122
-      +"employee_id": null
-      +"full_name": "OM PRAKASH KOHAR"
-      +"office_id": 276
-      +"office_name": "Karnali Corridor North Section (Hilsa-Simikot Road Project)"
-      +"designation": "Engineer"
-      +"contact_id": 74
-    }
-    1 => {#8016
-      +"id": 2036
-      +"employee_id": null
-      +"full_name": "Om prakash Kohar"
-      +"office_id": 95
-      +"office_name": "Road Division, Butwal"
-      +"designation": "Engineer"
-      +"contact_id": 652
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: ltamang827@gmail.com =====
-Illuminate\Support\Collection^ {#8026
-  #items: array:2 [
-    0 => {#8002
-      +"id": 1804
-      +"employee_id": null
-      +"full_name": "Laxmi Tamang"
-      +"office_id": 195
-      +"office_name": "Sagarmatha Lokmarg (Gaighat Diktel) Road Project"
-      +"designation": "Nayab Subba"
-      +"contact_id": 592
-    }
-    1 => {#8015
-      +"id": 2150
-      +"employee_id": null
-      +"full_name": "Laxmi Tamang"
-      +"office_id": 264
-      +"office_name": "Kanchanpur-Kamala Road Project (Eastern Section)"
-      +"designation": "Nayab Subba"
-      +"contact_id": 680
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: madansingh2070@gmail.com =====
-Illuminate\Support\Collection^ {#8015
-  #items: array:2 [
-    0 => {#8026
-      +"id": 926
-      +"employee_id": null
-      +"full_name": "Madan Mohan Kumar Singh"
+    0 => {#7565
+      +"id": 856
+      +"employee_master_id": 982
       +"office_id": 81
-      +"office_name": "Road Division Chandranigahapur"
-      +"designation": "Engineer"
-      +"contact_id": 271
+      +"designation": "Sub Engineer"
+      +"designation_id": 23
+      +"designation_master_id": 23
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 2017"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+      +"active_primary_employee_id": 982
     }
-    1 => {#7993
-      +"id": 1263
-      +"employee_id": null
-      +"full_name": "Madan Mohan Kumar Singh"
-      +"office_id": 251
-      +"office_name": "Road Division, Hetauda"
-      +"designation": "Engineer"
-      +"contact_id": 369
+    1 => {#7561
+      +"id": 1969
+      +"employee_master_id": 2128
+      +"office_id": 78
+      +"designation": "Sub Engineer"
+      +"designation_id": 23
+      +"designation_master_id": 23
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 4102"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+      +"active_primary_employee_id": 2128
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: me_shiv@hotmail.com =====
-Illuminate\Support\Collection^ {#8022
+--- LEGACY MAPPINGS ---
+Illuminate\Support\Collection^ {#7568
   #items: array:2 [
-    0 => {#8014
-      +"id": 392
+    0 => {#7565
+      +"legacy_staff_id": 2017
+      +"employee_master_id": 982
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 81
+      +"legacy_designation_id": 23
+      +"legacy_level_id": 4
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Sub Engineer"
+      +"legacy_level_heading": "Non Gazatted First Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "chy.krishna15@gmail.com"
+      +"legacy_office_join_date": "0000-00-00"
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 69
+      +"legacy_created_by": 15
+      +"legacy_updated_by": 15
+      +"legacy_is_active": "0"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2020-11-29 07:41:22"
+      +"legacy_updated_at": "2026-11-30 14:17:34"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:08"
+    }
+    1 => {#6945
+      +"legacy_staff_id": 4102
+      +"employee_master_id": 2128
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 78
+      +"legacy_designation_id": 23
+      +"legacy_level_id": 4
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Sub Engineer"
+      +"legacy_level_heading": "Non Gazatted First Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "chy.krishna15@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 19
+      +"legacy_created_by": 12
+      +"legacy_updated_by": 12
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2026-04-10 05:48:50"
+      +"legacy_updated_at": "2026-04-10 09:30:52"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:11"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
+
+
+========== dbdurgabaral@gmail.com | Employees: 923,1956 ==========
+
+--- EMPLOYEES ---
+Illuminate\Support\Collection^ {#7567
+  #items: array:2 [
+    0 => {#7565
+      +"id": 923
       +"employee_id": null
-      +"full_name": "Shiva Nath Misra"
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+      +"deleted_at": null
+    }
+    1 => {#7563
+      +"id": 1956
+      +"employee_id": null
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+      +"deleted_at": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
+
+--- EMPLOYEE DETAILS ---
+Illuminate\Support\Collection^ {#7560
+  #items: array:4 [
+    0 => {#7565
+      +"id": 1845
+      +"employee_master_id": 923
+      +"language_id": 1
+      +"full_name": "दुर्गा प्रसाद बराल"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+    }
+    1 => {#7561
+      +"id": 1846
+      +"employee_master_id": 923
+      +"language_id": 2
+      +"full_name": "Durga Prasad Baral"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+    }
+    2 => {#7564
+      +"id": 3911
+      +"employee_master_id": 1956
+      +"language_id": 1
+      +"full_name": "दुर्गा प्रसाद बराल"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+    }
+    3 => {#6945
+      +"id": 3912
+      +"employee_master_id": 1956
+      +"language_id": 2
+      +"full_name": "Durga Prasad Baral"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+
+--- CONTACTS ---
+Illuminate\Support\Collection^ {#7565
+  #items: array:2 [
+    0 => {#7564
+      +"id": 268
+      +"employee_master_id": 923
+      +"contact_type": "email"
+      +"contact_value": "dbdurgabaral@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+    }
+    1 => {#7555
+      +"id": 609
+      +"employee_master_id": 1956
+      +"contact_type": "email"
+      +"contact_value": "dbdurgabaral@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
+
+--- OFFICE ASSIGNMENTS ---
+Illuminate\Support\Collection^ {#7570
+  #items: array:2 [
+    0 => {#7564
+      +"id": 799
+      +"employee_master_id": 923
       +"office_id": 81
-      +"office_name": "Road Division Chandranigahapur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 198
-    }
-    1 => {#7999
-      +"id": 1324
-      +"employee_id": null
-      +"full_name": "Mr. Shiv Nath Mishra"
-      +"office_id": 88
-      +"office_name": "Road Division, Lalitpur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 390
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: mishrakeshab2856@gmail.com =====
-Illuminate\Support\Collection^ {#7999
-  #items: array:2 [
-    0 => {#8022
-      +"id": 239
-      +"employee_id": null
-      +"full_name": "Er. Keshab Dutt Mishra"
-      +"office_id": 197
-      +"office_name": "Seti Highway (South Section) Tikapur-Lode-Chainpur Road Project"
-      +"designation": "Engineer"
-      +"contact_id": 138
-    }
-    1 => {#8026
-      +"id": 1186
-      +"employee_id": null
-      +"full_name": "Keshab Datt Mishra"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 343
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: mprpwestern@dor.gov.np =====
-Illuminate\Support\Collection^ {#8026
-  #items: array:5 [
-    0 => {#7999
-      +"id": 1190
-      +"employee_id": null
-      +"full_name": "Anant Baral"
-      +"office_id": 177
-      +"office_name": "Muglin-Pokhara Road Project (Western Section)"
-      +"designation": "Engineer"
-      +"contact_id": 346
-    }
-    1 => {#8002
-      +"id": 1191
-      +"employee_id": null
-      +"full_name": "Mahesh Dhakal"
-      +"office_id": 177
-      +"office_name": "Muglin-Pokhara Road Project (Western Section)"
-      +"designation": "Account Officer"
-      +"contact_id": 347
-    }
-    2 => {#8021
-      +"id": 1192
-      +"employee_id": null
-      +"full_name": "Narayan Prasad Poudel"
-      +"office_id": 177
-      +"office_name": "Muglin-Pokhara Road Project (Western Section)"
       +"designation": "Nayab Subba"
-      +"contact_id": 348
+      +"designation_id": 21
+      +"designation_master_id": 21
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 1896"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+      +"active_primary_employee_id": 923
     }
-    3 => {#8050
-      +"id": 1193
-      +"employee_id": null
-      +"full_name": "Sudip Koirala"
-      +"office_id": 177
-      +"office_name": "Muglin-Pokhara Road Project (Western Section)"
-      +"designation": "Computer Operator"
-      +"contact_id": 349
-    }
-    4 => {#8019
-      +"id": 1194
-      +"employee_id": null
-      +"full_name": "Man Kumari Paudel"
-      +"office_id": 177
-      +"office_name": "Muglin-Pokhara Road Project (Western Section)"
-      +"designation": "Office Assistant"
-      +"contact_id": 350
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: nandaraj508@gmail.com =====
-Illuminate\Support\Collection^ {#8050
-  #items: array:2 [
-    0 => {#8022
-      +"id": 438
-      +"employee_id": null
-      +"full_name": "Nandaraj Giri"
-      +"office_id": 101
-      +"office_name": "Road Division Jumla"
+    1 => {#7562
+      +"id": 1799
+      +"employee_master_id": 1956
+      +"office_id": 238
       +"designation": "Nayab Subba"
-      +"contact_id": 203
-    }
-    1 => {#8015
-      +"id": 1911
-      +"employee_id": null
-      +"full_name": "Nanda Raj Giri"
-      +"office_id": 282
-      +"office_name": "Nagma-Gamgadhi-Nakchalagna Road Project"
-      +"designation": "Nayab Subba"
-      +"contact_id": 603
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: nirajshakya16@gmail.com =====
-Illuminate\Support\Collection^ {#8022
-  #items: array:2 [
-    0 => {#7999
-      +"id": 381
-      +"employee_id": null
-      +"full_name": "Er. Niraj Sakya"
-      +"office_id": 98
-      +"office_name": "Road Division, Dang"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 193
-    }
-    1 => {#8026
-      +"id": 1699
-      +"employee_id": null
-      +"full_name": "Niraj Shakya"
-      +"office_id": 264
-      +"office_name": "Kanchanpur-Kamala Road Project (Eastern Section)"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 537
+      +"designation_id": 21
+      +"designation_master_id": 21
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 3856"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+      +"active_primary_employee_id": 1956
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: ojhapawan061@gmail.com =====
-Illuminate\Support\Collection^ {#8022
+--- LEGACY MAPPINGS ---
+Illuminate\Support\Collection^ {#7563
   #items: array:2 [
-    0 => {#8026
-      +"id": 1538
-      +"employee_id": null
-      +"full_name": "Pawan Kumar Ojha"
-      +"office_id": 81
-      +"office_name": "Road Division Chandranigahapur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 459
+    0 => {#7564
+      +"legacy_staff_id": 1896
+      +"employee_master_id": 923
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 81
+      +"legacy_designation_id": 21
+      +"legacy_level_id": 4
+      +"legacy_service_id": 2
+      +"legacy_group_id": 3
+      +"legacy_subgroup_id": 0
+      +"legacy_designation_heading": "Nayab Subba"
+      +"legacy_level_heading": "Non Gazatted First Class"
+      +"legacy_service_heading": "Administration"
+      +"legacy_group_heading": "General Administration"
+      +"legacy_subgroup_heading": null
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "dbdurgabaral@gmail.com"
+      +"legacy_office_join_date": "0000-00-00"
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 44
+      +"legacy_created_by": 15
+      +"legacy_updated_by": null
+      +"legacy_is_active": "0"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2020-03-30 03:21:13"
+      +"legacy_updated_at": "2026-11-30 14:17:34"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:08"
     }
-    1 => {#8020
-      +"id": 2019
-      +"employee_id": null
-      +"full_name": "Pawan Ojha"
-      +"office_id": 251
-      +"office_name": "Road Division, Hetauda"
-      +"designation": "Sub Engineer"
-      +"contact_id": 646
+    1 => {#6945
+      +"legacy_staff_id": 3856
+      +"employee_master_id": 1956
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 238
+      +"legacy_designation_id": 21
+      +"legacy_level_id": 4
+      +"legacy_service_id": 2
+      +"legacy_group_id": 3
+      +"legacy_subgroup_id": null
+      +"legacy_designation_heading": "Nayab Subba"
+      +"legacy_level_heading": "Non Gazatted First Class"
+      +"legacy_service_heading": "Administration"
+      +"legacy_group_heading": "General Administration"
+      +"legacy_subgroup_heading": null
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "dbdurgabaral@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 0
+      +"legacy_created_by": 340
+      +"legacy_updated_by": 340
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2025-09-18 06:20:13"
+      +"legacy_updated_at": "2025-09-18 06:20:13"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:11"
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
 
-===== email: pcb.dor@gmail.com =====
-Illuminate\Support\Collection^ {#8020
-  #items: array:2 [
-    0 => {#8022
-      +"id": 2328
-      +"employee_id": null
-      +"full_name": "Prakash Chandra Bhandari"
-      +"office_id": 267
-      +"office_name": "Muglin-Pokhara Road Project (Eastern Section)"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 723
-    }
-    1 => {#7993
-      +"id": 2396
-      +"employee_id": null
-      +"full_name": "Mr. Prakash Chandra Bhandari"
-      +"office_id": 88
-      +"office_name": "Road Division, Lalitpur"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 754
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: pdhami797@gmail.com =====
-Illuminate\Support\Collection^ {#8021
+========== pdhami797@gmail.com | Employees: 1352,1419 ==========
+
+--- EMPLOYEES ---
+Illuminate\Support\Collection^ {#7568
   #items: array:2 [
-    0 => {#8015
+    0 => {#7564
       +"id": 1352
       +"employee_id": null
-      +"full_name": "Pankaj Singh Dhami"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 401
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+      +"deleted_at": null
     }
-    1 => {#8014
+    1 => {#7555
       +"id": 1419
       +"employee_id": null
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+      +"deleted_at": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
+
+--- EMPLOYEE DETAILS ---
+Illuminate\Support\Collection^ {#7560
+  #items: array:4 [
+    0 => {#7564
+      +"id": 2703
+      +"employee_master_id": 1352
+      +"language_id": 1
+      +"full_name": "पंकज सिह धामी"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    1 => {#7562
+      +"id": 2704
+      +"employee_master_id": 1352
+      +"language_id": 2
+      +"full_name": "Pankaj Singh Dhami"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    2 => {#7561
+      +"id": 2837
+      +"employee_master_id": 1419
+      +"language_id": 1
+      +"full_name": "ई. पंकज सिंह धामी"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    3 => {#6945
+      +"id": 2838
+      +"employee_master_id": 1419
+      +"language_id": 2
       +"full_name": "Er. Pankaj Singh Dhami"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+
+--- CONTACTS ---
+Illuminate\Support\Collection^ {#7564
+  #items: array:2 [
+    0 => {#7561
+      +"id": 401
+      +"employee_master_id": 1352
+      +"contact_type": "email"
+      +"contact_value": "pdhami797@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    1 => {#7557
+      +"id": 413
+      +"employee_master_id": 1419
+      +"contact_type": "email"
+      +"contact_value": "pdhami797@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
+
+--- OFFICE ASSIGNMENTS ---
+Illuminate\Support\Collection^ {#7566
+  #items: array:1 [
+    0 => {#7561
+      +"id": 1266
+      +"employee_master_id": 1419
       +"office_id": 103
-      +"office_name": "Road Division, Mahendranagar"
       +"designation": "Engineer"
-      +"contact_id": 413
+      +"designation_id": 8
+      +"designation_master_id": 8
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 2906"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+      +"active_primary_employee_id": 1419
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: poras.gnp@gmail.com =====
-Illuminate\Support\Collection^ {#8015
+--- LEGACY MAPPINGS ---
+Illuminate\Support\Collection^ {#7570
   #items: array:2 [
-    0 => {#8026
+    0 => {#7562
+      +"legacy_staff_id": 2727
+      +"employee_master_id": 1352
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 231
+      +"legacy_designation_id": 8
+      +"legacy_level_id": 3
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Engineer"
+      +"legacy_level_heading": "Third Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "pdhami797@gmail.com"
+      +"legacy_office_join_date": "2022-09-25"
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 0
+      +"legacy_created_by": 272
+      +"legacy_updated_by": null
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2023-02-20 06:23:15"
+      +"legacy_updated_at": "2026-09-18 06:39:35"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    1 => {#7557
+      +"legacy_staff_id": 2906
+      +"employee_master_id": 1419
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 103
+      +"legacy_designation_id": 8
+      +"legacy_level_id": 3
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Engineer"
+      +"legacy_level_heading": "Third Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "pdhami797@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 5
+      +"legacy_created_by": 37
+      +"legacy_updated_by": null
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2023-07-18 15:18:54"
+      +"legacy_updated_at": "2026-04-29 11:17:54"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
+
+
+========== poras.gnp@gmail.com | Employees: 233,1482 ==========
+
+--- EMPLOYEES ---
+Illuminate\Support\Collection^ {#7555
+  #items: array:2 [
+    0 => {#7562
       +"id": 233
       +"employee_id": null
-      +"full_name": "Girish Nandan Prasad Poras"
-      +"office_id": 275
-      +"office_name": "Bheri Corridor (Jajarkot-Dunai-Marim-Tinje Dho) Road Project"
-      +"designation": "Engineer"
-      +"contact_id": 134
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+      +"deleted_at": null
     }
-    1 => {#8019
+    1 => {#7564
       +"id": 1482
       +"employee_id": null
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:10"
+      +"updated_at": "2026-12-16 17:10:10"
+      +"deleted_at": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
+
+--- EMPLOYEE DETAILS ---
+Illuminate\Support\Collection^ {#7563
+  #items: array:4 [
+    0 => {#7562
+      +"id": 465
+      +"employee_master_id": 233
+      +"language_id": 1
+      +"full_name": "गिरीश नन्दन प्रसाद पोरस"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+    }
+    1 => {#7561
+      +"id": 466
+      +"employee_master_id": 233
+      +"language_id": 2
       +"full_name": "Girish Nandan Prasad Poras"
-      +"office_id": 81
-      +"office_name": "Road Division Chandranigahapur"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+    }
+    2 => {#7571
+      +"id": 2963
+      +"employee_master_id": 1482
+      +"language_id": 1
+      +"full_name": "गिरीश नन्दन प्रसाद पोरस"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:10"
+      +"updated_at": "2026-12-16 17:10:10"
+    }
+    3 => {#7557
+      +"id": 2964
+      +"employee_master_id": 1482
+      +"language_id": 2
+      +"full_name": "Girish Nandan Prasad Poras"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:10"
+      +"updated_at": "2026-12-16 17:10:10"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+
+--- CONTACTS ---
+Illuminate\Support\Collection^ {#7562
+  #items: array:2 [
+    0 => {#7571
+      +"id": 134
+      +"employee_master_id": 233
+      +"contact_type": "email"
+      +"contact_value": "poras.gnp@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": "2026-01-29"
+      +"valid_to": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+    }
+    1 => {#7560
+      +"id": 436
+      +"employee_master_id": 1482
+      +"contact_type": "email"
+      +"contact_value": "poras.gnp@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:10"
+      +"updated_at": "2026-12-16 17:10:10"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
+
+--- OFFICE ASSIGNMENTS ---
+Illuminate\Support\Collection^ {#7565
+  #items: array:2 [
+    0 => {#7571
+      +"id": 233
+      +"employee_master_id": 233
+      +"office_id": 275
       +"designation": "Engineer"
-      +"contact_id": 436
+      +"designation_id": 8
+      +"designation_master_id": 8
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": "2026-01-29"
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 4231"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+      +"active_primary_employee_id": 233
+    }
+    1 => {#7566
+      +"id": 1329
+      +"employee_master_id": 1482
+      +"office_id": 81
+      +"designation": "Engineer"
+      +"designation_id": 8
+      +"designation_master_id": 8
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 3028"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:10"
+      +"updated_at": "2026-12-16 17:10:10"
+      +"active_primary_employee_id": 1482
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: poweredbymanish@gmail.com =====
-Illuminate\Support\Collection^ {#8019
+--- LEGACY MAPPINGS ---
+Illuminate\Support\Collection^ {#7564
   #items: array:2 [
-    0 => {#8015
+    0 => {#7571
+      +"legacy_staff_id": 4231
+      +"employee_master_id": 233
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 275
+      +"legacy_designation_id": 8
+      +"legacy_level_id": 3
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Engineer"
+      +"legacy_level_heading": "Third Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "poras.gnp@gmail.com"
+      +"legacy_office_join_date": "2026-01-29"
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 2
+      +"legacy_created_by": 311
+      +"legacy_updated_by": 311
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2026-05-08 05:09:31"
+      +"legacy_updated_at": "2026-05-08 05:14:32"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-09 20:18:09"
+    }
+    1 => {#7557
+      +"legacy_staff_id": 3028
+      +"employee_master_id": 1482
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 81
+      +"legacy_designation_id": 8
+      +"legacy_level_id": 3
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Engineer"
+      +"legacy_level_heading": "Third Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "poras.gnp@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 21
+      +"legacy_created_by": 15
+      +"legacy_updated_by": 15
+      +"legacy_is_active": "0"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2023-11-24 04:59:21"
+      +"legacy_updated_at": "2026-11-30 14:17:34"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:10"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
+
+
+========== poweredbymanish@gmail.com | Employees: 481,1141 ==========
+
+--- EMPLOYEES ---
+Illuminate\Support\Collection^ {#7570
+  #items: array:2 [
+    0 => {#7571
       +"id": 481
       +"employee_id": null
-      +"full_name": "Manish Mahato"
-      +"office_id": 131
-      +"office_name": "Road Division Harkapur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 219
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:07"
+      +"updated_at": "2026-12-16 17:10:07"
+      +"deleted_at": null
     }
-    1 => {#7999
+    1 => {#7560
       +"id": 1141
       +"employee_id": null
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+      +"deleted_at": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
+
+--- EMPLOYEE DETAILS ---
+Illuminate\Support\Collection^ {#7563
+  #items: array:4 [
+    0 => {#7571
+      +"id": 961
+      +"employee_master_id": 481
+      +"language_id": 1
+      +"full_name": "मनिष  महतो"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:07"
+      +"updated_at": "2026-12-16 17:10:07"
+    }
+    1 => {#7566
+      +"id": 962
+      +"employee_master_id": 481
+      +"language_id": 2
       +"full_name": "Manish Mahato"
-      +"office_id": 81
-      +"office_name": "Road Division Chandranigahapur"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:07"
+      +"updated_at": "2026-12-16 17:10:07"
+    }
+    2 => {#7561
+      +"id": 2281
+      +"employee_master_id": 1141
+      +"language_id": 1
+      +"full_name": "मनिष महतो"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    3 => {#7557
+      +"id": 2282
+      +"employee_master_id": 1141
+      +"language_id": 2
+      +"full_name": "Manish Mahato"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+
+--- CONTACTS ---
+Illuminate\Support\Collection^ {#7571
+  #items: array:2 [
+    0 => {#7561
+      +"id": 219
+      +"employee_master_id": 481
+      +"contact_type": "email"
+      +"contact_value": "poweredbymanish@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:07"
+      +"updated_at": "2026-12-16 17:10:07"
+    }
+    1 => {#7573
+      +"id": 338
+      +"employee_master_id": 1141
+      +"contact_type": "email"
+      +"contact_value": "poweredbymanish@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
+
+--- OFFICE ASSIGNMENTS ---
+Illuminate\Support\Collection^ {#6945
+  #items: array:2 [
+    0 => {#7561
+      +"id": 425
+      +"employee_master_id": 481
+      +"office_id": 131
       +"designation": "Sub Engineer"
-      +"contact_id": 338
+      +"designation_id": 23
+      +"designation_master_id": 23
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 807"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:07"
+      +"updated_at": "2026-12-16 17:10:07"
+      +"active_primary_employee_id": 481
+    }
+    1 => {#7565
+      +"id": 1000
+      +"employee_master_id": 1141
+      +"office_id": 81
+      +"designation": "Sub Engineer"
+      +"designation_id": 23
+      +"designation_master_id": 23
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 2411"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+      +"active_primary_employee_id": 1141
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: ramala99@gmail.com =====
-Illuminate\Support\Collection^ {#7999
+--- LEGACY MAPPINGS ---
+Illuminate\Support\Collection^ {#7560
   #items: array:2 [
-    0 => {#8019
+    0 => {#7561
+      +"legacy_staff_id": 807
+      +"employee_master_id": 481
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 131
+      +"legacy_designation_id": 23
+      +"legacy_level_id": 4
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Sub Engineer"
+      +"legacy_level_heading": "Non Gazatted First Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "poweredbymanish@gmail.com"
+      +"legacy_office_join_date": "0000-00-00"
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 10
+      +"legacy_created_by": 59
+      +"legacy_updated_by": null
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2016-10-16 04:39:42"
+      +"legacy_updated_at": "2026-08-25 11:11:05"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:07"
+    }
+    1 => {#7557
+      +"legacy_staff_id": 2411
+      +"employee_master_id": 1141
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 81
+      +"legacy_designation_id": 23
+      +"legacy_level_id": 4
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Sub Engineer"
+      +"legacy_level_heading": "Non Gazatted First Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "poweredbymanish@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 72
+      +"legacy_created_by": 15
+      +"legacy_updated_by": null
+      +"legacy_is_active": "0"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2022-07-19 06:52:51"
+      +"legacy_updated_at": "2026-11-30 14:17:34"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
+
+
+========== ramala99@gmail.com | Employees: 1187,2349 ==========
+
+--- EMPLOYEES ---
+Illuminate\Support\Collection^ {#7564
+  #items: array:2 [
+    0 => {#7561
       +"id": 1187
       +"employee_id": null
-      +"full_name": "Ram Bahadur Majhi"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 344
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+      +"deleted_at": null
     }
-    1 => {#8050
+    1 => {#7573
       +"id": 2349
       +"employee_id": null
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+      +"deleted_at": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
+
+--- EMPLOYEE DETAILS ---
+Illuminate\Support\Collection^ {#7563
+  #items: array:4 [
+    0 => {#7561
+      +"id": 2373
+      +"employee_master_id": 1187
+      +"language_id": 1
+      +"full_name": "रामबहादुर माझी"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    1 => {#7565
+      +"id": 2374
+      +"employee_master_id": 1187
+      +"language_id": 2
       +"full_name": "Ram Bahadur Majhi"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    2 => {#7566
+      +"id": 4697
+      +"employee_master_id": 2349
+      +"language_id": 1
+      +"full_name": "रामबहादुर माझी"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+    3 => {#7557
+      +"id": 4698
+      +"employee_master_id": 2349
+      +"language_id": 2
+      +"full_name": "Ram Bahadur Majhi"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+
+--- CONTACTS ---
+Illuminate\Support\Collection^ {#7561
+  #items: array:2 [
+    0 => {#7566
+      +"id": 344
+      +"employee_master_id": 1187
+      +"contact_type": "email"
+      +"contact_value": "ramala99@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    1 => {#7567
+      +"id": 731
+      +"employee_master_id": 2349
+      +"contact_type": "email"
+      +"contact_value": "ramala99@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
+
+--- OFFICE ASSIGNMENTS ---
+Illuminate\Support\Collection^ {#7562
+  #items: array:1 [
+    0 => {#7566
+      +"id": 2187
+      +"employee_master_id": 2349
       +"office_id": 197
-      +"office_name": "Seti Highway (South Section) Tikapur-Lode-Chainpur Road Project"
       +"designation": "Accountant"
-      +"contact_id": 731
+      +"designation_id": 22
+      +"designation_master_id": 22
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 4377"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+      +"active_primary_employee_id": 2349
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: ramkumardeo2@gmail.com =====
-Illuminate\Support\Collection^ {#8020
+--- LEGACY MAPPINGS ---
+Illuminate\Support\Collection^ {#6945
   #items: array:2 [
-    0 => {#8016
+    0 => {#7565
+      +"legacy_staff_id": 2484
+      +"employee_master_id": 1187
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 230
+      +"legacy_designation_id": 22
+      +"legacy_level_id": 4
+      +"legacy_service_id": 3
+      +"legacy_group_id": 4
+      +"legacy_subgroup_id": null
+      +"legacy_designation_heading": "Accountant"
+      +"legacy_level_heading": "Non Gazatted First Class"
+      +"legacy_service_heading": "Account"
+      +"legacy_group_heading": "Account"
+      +"legacy_subgroup_heading": null
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "ramala99@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 3
+      +"legacy_created_by": 271
+      +"legacy_updated_by": null
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2022-08-15 07:39:48"
+      +"legacy_updated_at": "2026-07-10 08:04:11"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    1 => {#7567
+      +"legacy_staff_id": 4377
+      +"employee_master_id": 2349
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 197
+      +"legacy_designation_id": 22
+      +"legacy_level_id": 4
+      +"legacy_service_id": 3
+      +"legacy_group_id": 3
+      +"legacy_subgroup_id": null
+      +"legacy_designation_heading": "Accountant"
+      +"legacy_level_heading": "Non Gazatted First Class"
+      +"legacy_service_heading": "Account"
+      +"legacy_group_heading": "General Administration"
+      +"legacy_subgroup_heading": null
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "ramala99@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 0
+      +"legacy_created_by": 358
+      +"legacy_updated_by": null
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2026-09-18 08:07:01"
+      +"legacy_updated_at": "2026-09-18 08:07:45"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
+
+
+========== ramkumardeo2@gmail.com | Employees: 238,1969 ==========
+
+--- EMPLOYEES ---
+Illuminate\Support\Collection^ {#7573
+  #items: array:2 [
+    0 => {#7565
       +"id": 238
       +"employee_id": null
-      +"full_name": "Er. Ram Kumar Deo"
-      +"office_id": 197
-      +"office_name": "Seti Highway (South Section) Tikapur-Lode-Chainpur Road Project"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 137
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+      +"deleted_at": null
     }
-    1 => {#8001
+    1 => {#7561
       +"id": 1969
       +"employee_id": null
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+      +"deleted_at": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
+
+--- EMPLOYEE DETAILS ---
+Illuminate\Support\Collection^ {#7560
+  #items: array:4 [
+    0 => {#7565
+      +"id": 475
+      +"employee_master_id": 238
+      +"language_id": 1
+      +"full_name": "ई. राम कुमार देव"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+    }
+    1 => {#7566
+      +"id": 476
+      +"employee_master_id": 238
+      +"language_id": 2
+      +"full_name": "Er. Ram Kumar Deo"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+    }
+    2 => {#7568
+      +"id": 3937
+      +"employee_master_id": 1969
+      +"language_id": 1
+      +"full_name": "राम कुमार देव"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+    }
+    3 => {#7567
+      +"id": 3938
+      +"employee_master_id": 1969
+      +"language_id": 2
       +"full_name": "Ram Kumar Deo"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 616
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
 
-===== email: rd_bharatpur@dor.gov.np =====
-Illuminate\Support\Collection^ {#8016
-  #items: array:8 [
-    0 => {#8015
-      +"id": 14
-      +"employee_id": null
-      +"full_name": "Er. Krishna Prasad Acharya"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Engineer"
-      +"contact_id": 5
+--- CONTACTS ---
+Illuminate\Support\Collection^ {#7565
+  #items: array:2 [
+    0 => {#7568
+      +"id": 137
+      +"employee_master_id": 238
+      +"contact_type": "email"
+      +"contact_value": "ramkumardeo2@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": "2025-12-02"
+      +"valid_to": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
     }
-    1 => {#8022
-      +"id": 30
-      +"employee_id": null
-      +"full_name": "S.D.Er. Narayan Prasad Lamichhane"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
+    1 => {#7563
+      +"id": 616
+      +"employee_master_id": 1969
+      +"contact_type": "email"
+      +"contact_value": "ramkumardeo2@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
+
+--- OFFICE ASSIGNMENTS ---
+Illuminate\Support\Collection^ {#7571
+  #items: array:1 [
+    0 => {#7568
+      +"id": 238
+      +"employee_master_id": 238
+      +"office_id": 197
       +"designation": "Senior Division Engineer"
-      +"contact_id": 13
-    }
-    2 => {#8021
-      +"id": 31
-      +"employee_id": null
-      +"full_name": "Er. Ashish Nepal"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Engineer"
-      +"contact_id": 14
-    }
-    3 => {#8014
-      +"id": 557
-      +"employee_id": null
-      +"full_name": "Padam Bahadur Gurau"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 222
-    }
-    4 => {#8027
-      +"id": 562
-      +"employee_id": null
-      +"full_name": "Hari Kumar Shrestha"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 227
-    }
-    5 => {#8008
-      +"id": 919
-      +"employee_id": null
-      +"full_name": "Mukunda Hari Dhakal"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 264
-    }
-    6 => {#8024
-      +"id": 1628
-      +"employee_id": null
-      +"full_name": "Ganes man Shrestha"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 505
-    }
-    7 => {#8046
-      +"id": 1629
-      +"employee_id": null
-      +"full_name": "Ram Swarth Mahato"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Accountant"
-      +"contact_id": 506
+      +"designation_id": 5
+      +"designation_master_id": 5
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": "2025-12-02"
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 4374"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+      +"active_primary_employee_id": 238
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: rdbharatpur7@gmail.com =====
-Illuminate\Support\Collection^ {#8024
-  #items: array:11 [
-    0 => {#8021
-      +"id": 17
-      +"employee_id": null
-      +"full_name": "Hari Prasad Lamsal"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Chief Account Officer"
-      +"contact_id": 8
+--- LEGACY MAPPINGS ---
+Illuminate\Support\Collection^ {#7562
+  #items: array:2 [
+    0 => {#7566
+      +"legacy_staff_id": 4374
+      +"employee_master_id": 238
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 197
+      +"legacy_designation_id": 5
+      +"legacy_level_id": 2
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Senior Division Engineer"
+      +"legacy_level_heading": "Second Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "ramkumardeo2@gmail.com"
+      +"legacy_office_join_date": "2025-12-02"
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 0
+      +"legacy_created_by": 358
+      +"legacy_updated_by": 358
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2026-09-18 08:01:33"
+      +"legacy_updated_at": "2026-09-18 08:01:33"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-09 20:18:09"
     }
-    1 => {#8026
-      +"id": 558
-      +"employee_id": null
-      +"full_name": "Deepak Raj Poudel"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 223
-    }
-    2 => {#8015
-      +"id": 561
-      +"employee_id": null
-      +"full_name": "Uma Devi Bartaula"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 226
-    }
-    3 => {#8022
-      +"id": 563
-      +"employee_id": null
-      +"full_name": "Prashant Pradeep Khatiwada"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 228
-    }
-    4 => {#7996
-      +"id": 567
-      +"employee_id": null
-      +"full_name": "Binod Tiwari"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 229
-    }
-    5 => {#8023
-      +"id": 920
-      +"employee_id": null
-      +"full_name": "Sanjib Shrestha"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 265
-    }
-    6 => {#8019
-      +"id": 937
-      +"employee_id": null
-      +"full_name": "Rakesh Kumar Ray"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 277
-    }
-    7 => {#8029
-      +"id": 938
-      +"employee_id": null
-      +"full_name": "Rajendra Giri"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 278
-    }
-    8 => {#8001
-      +"id": 965
-      +"employee_id": null
-      +"full_name": "Munna Tamang"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 289
-    }
-    9 => {#8002
-      +"id": 1005
-      +"employee_id": null
-      +"full_name": "Pradeep Shrestha"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 304
-    }
-    10 => {#7999
-      +"id": 1630
-      +"employee_id": null
-      +"full_name": "Harihar Dawadi"
-      +"office_id": 83
-      +"office_name": "Road Division, Bharatpur"
-      +"designation": "Nayab Subba"
-      +"contact_id": 507
+    1 => {#7563
+      +"legacy_staff_id": 3884
+      +"employee_master_id": 1969
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 230
+      +"legacy_designation_id": 5
+      +"legacy_level_id": 2
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Senior Division Engineer"
+      +"legacy_level_heading": "Second Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "ramkumardeo2@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 1
+      +"legacy_created_by": 271
+      +"legacy_updated_by": null
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2025-11-11 07:14:38"
+      +"legacy_updated_at": "2026-07-10 08:03:05"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:11"
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
 
-===== email: rikesh089@gmail.com =====
-Illuminate\Support\Collection^ {#8050
+
+========== rikesh089@gmail.com | Employees: 594,1805,2435 ==========
+
+--- EMPLOYEES ---
+Illuminate\Support\Collection^ {#7561
   #items: array:3 [
-    0 => {#8012
+    0 => {#7566
       +"id": 594
       +"employee_id": null
-      +"full_name": "Er. Rikesh Maharjan"
-      +"office_id": 98
-      +"office_name": "Road Division, Dang"
-      +"designation": "Engineer"
-      +"contact_id": 238
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+      +"deleted_at": null
     }
-    1 => {#8021
+    1 => {#7565
       +"id": 1805
       +"employee_id": null
-      +"full_name": "Er. Rikesh Maharjan"
-      +"office_id": 195
-      +"office_name": "Sagarmatha Lokmarg (Gaighat Diktel) Road Project"
-      +"designation": "Engineer"
-      +"contact_id": 593
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:10"
+      +"updated_at": "2026-12-16 17:10:10"
+      +"deleted_at": null
     }
-    2 => {#7996
+    2 => {#7560
       +"id": 2435
       +"employee_id": "207879"
+      +"photo_path": "employee_photos/employee_56e4710078497e3b43f50740faedd3fe.jpg"
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": 1
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-22 11:19:42"
+      +"updated_at": "2026-12-22 11:20:40"
+      +"deleted_at": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
+
+--- EMPLOYEE DETAILS ---
+Illuminate\Support\Collection^ {#7555
+  #items: array:6 [
+    0 => {#7565
+      +"id": 1187
+      +"employee_master_id": 594
+      +"language_id": 1
+      +"full_name": "ई. रिकेश महर्जन"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+    }
+    1 => {#7557
+      +"id": 1188
+      +"employee_master_id": 594
+      +"language_id": 2
       +"full_name": "Er. Rikesh Maharjan"
-      +"office_id": 78
-      +"office_name": "Road Division, Lahan"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+    }
+    2 => {#7566
+      +"id": 3609
+      +"employee_master_id": 1805
+      +"language_id": 1
+      +"full_name": "इ. रिकेश महर्जन"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:10"
+      +"updated_at": "2026-12-16 17:10:10"
+    }
+    3 => {#6945
+      +"id": 3610
+      +"employee_master_id": 1805
+      +"language_id": 2
+      +"full_name": "Er. Rikesh Maharjan"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:10"
+      +"updated_at": "2026-12-16 17:10:10"
+    }
+    4 => {#7568
+      +"id": 4869
+      +"employee_master_id": 2435
+      +"language_id": 1
+      +"full_name": "श्री रिकेश महर्जन"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-22 11:20:40"
+      +"updated_at": "2026-12-22 11:20:40"
+    }
+    5 => {#7563
+      +"id": 4870
+      +"employee_master_id": 2435
+      +"language_id": 2
+      +"full_name": "Er. Rikesh Maharjan"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-22 11:20:40"
+      +"updated_at": "2026-12-22 11:20:40"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+
+--- CONTACTS ---
+Illuminate\Support\Collection^ {#7566
+  #items: array:4 [
+    0 => {#7568
+      +"id": 238
+      +"employee_master_id": 594
+      +"contact_type": "email"
+      +"contact_value": "rikesh089@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+    }
+    1 => {#7557
+      +"id": 593
+      +"employee_master_id": 1805
+      +"contact_type": "email"
+      +"contact_value": "rikesh089@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:10"
+      +"updated_at": "2026-12-16 17:10:10"
+    }
+    2 => {#6945
+      +"id": 827
+      +"employee_master_id": 2435
+      +"contact_type": "email"
+      +"contact_value": "rikesh089@gmail.com"
+      +"is_primary": 0
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": "2026-12-15"
+      +"valid_to": null
+      +"created_at": "2026-12-22 11:19:42"
+      +"updated_at": "2026-12-22 11:19:42"
+    }
+    3 => {#7571
+      +"id": 826
+      +"employee_master_id": 2435
+      +"contact_type": "mobile"
+      +"contact_value": "9849422326"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": "2026-12-15"
+      +"valid_to": null
+      +"created_at": "2026-12-22 11:19:42"
+      +"updated_at": "2026-12-22 11:19:42"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
+
+--- OFFICE ASSIGNMENTS ---
+Illuminate\Support\Collection^ {#7568
+  #items: array:3 [
+    0 => {#6945
+      +"id": 508
+      +"employee_master_id": 594
+      +"office_id": 98
       +"designation": "Engineer"
-      +"contact_id": 827
+      +"designation_id": 8
+      +"designation_master_id": 8
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": "2020-01-23"
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 1090"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+      +"active_primary_employee_id": 594
+    }
+    1 => {#7565
+      +"id": 1651
+      +"employee_master_id": 1805
+      +"office_id": 195
+      +"designation": "Engineer"
+      +"designation_id": 8
+      +"designation_master_id": 8
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 3621"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:10"
+      +"updated_at": "2026-12-16 17:10:10"
+      +"active_primary_employee_id": 1805
+    }
+    2 => {#7557
+      +"id": 2298
+      +"employee_master_id": 2435
+      +"office_id": 78
+      +"designation": "Engineer"
+      +"designation_id": 8
+      +"designation_master_id": 8
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": "2026-12-15"
+      +"valid_to": null
+      +"source_reference": null
+      +"source_transfer_request_id": null
+      +"remarks": null
+      +"created_by": 12
+      +"verified_by": null
+      +"created_at": "2026-12-22 11:19:42"
+      +"updated_at": "2026-12-22 11:19:42"
+      +"active_primary_employee_id": 2435
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: rjcivil100@gmail.com =====
-Illuminate\Support\Collection^ {#8026
+--- LEGACY MAPPINGS ---
+Illuminate\Support\Collection^ {#7570
   #items: array:2 [
-    0 => {#8001
+    0 => {#7565
+      +"legacy_staff_id": 1090
+      +"employee_master_id": 594
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 98
+      +"legacy_designation_id": 8
+      +"legacy_level_id": 3
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Engineer"
+      +"legacy_level_heading": "Third Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "rikesh089@gmail.com"
+      +"legacy_office_join_date": "2020-01-23"
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 35
+      +"legacy_created_by": 32
+      +"legacy_updated_by": null
+      +"legacy_is_active": "0"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2016-10-18 06:26:09"
+      +"legacy_updated_at": "2026-07-27 08:55:11"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:08"
+    }
+    1 => {#7554
+      +"legacy_staff_id": 3621
+      +"employee_master_id": 1805
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 195
+      +"legacy_designation_id": 8
+      +"legacy_level_id": 3
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Engineer"
+      +"legacy_level_heading": "Third Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "rikesh089@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 2
+      +"legacy_created_by": 123
+      +"legacy_updated_by": null
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2025-01-09 07:06:26"
+      +"legacy_updated_at": "2026-03-19 05:10:11"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:10"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
+
+
+========== rjcivil100@gmail.com | Employees: 1353,2353 ==========
+
+--- EMPLOYEES ---
+Illuminate\Support\Collection^ {#7567
+  #items: array:2 [
+    0 => {#7565
       +"id": 1353
       +"employee_id": null
-      +"full_name": "Rajendra Chand"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 402
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+      +"deleted_at": null
     }
-    1 => {#8007
+    1 => {#7556
       +"id": 2353
       +"employee_id": null
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+      +"deleted_at": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
+
+--- EMPLOYEE DETAILS ---
+Illuminate\Support\Collection^ {#7566
+  #items: array:4 [
+    0 => {#7565
+      +"id": 2705
+      +"employee_master_id": 1353
+      +"language_id": 1
+      +"full_name": "राजेन्द्र चन्द"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    1 => {#7557
+      +"id": 2706
+      +"employee_master_id": 1353
+      +"language_id": 2
+      +"full_name": "Rajendra Chand"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    2 => {#6945
+      +"id": 4705
+      +"employee_master_id": 2353
+      +"language_id": 1
+      +"full_name": "श्री राजेन्द्र चन्द"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+    3 => {#7554
+      +"id": 4706
+      +"employee_master_id": 2353
+      +"language_id": 2
       +"full_name": "Shree Rajendra Chand"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+
+--- CONTACTS ---
+Illuminate\Support\Collection^ {#7565
+  #items: array:2 [
+    0 => {#6945
+      +"id": 402
+      +"employee_master_id": 1353
+      +"contact_type": "email"
+      +"contact_value": "rjcivil100@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    1 => {#7564
+      +"id": 735
+      +"employee_master_id": 2353
+      +"contact_type": "email"
+      +"contact_value": "rjcivil100@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
+
+--- OFFICE ASSIGNMENTS ---
+Illuminate\Support\Collection^ {#7555
+  #items: array:1 [
+    0 => {#6945
+      +"id": 2191
+      +"employee_master_id": 2353
       +"office_id": 233
-      +"office_name": "Seti Highway (North Section) Chainpur-Taklakot Road Project"
       +"designation": "Sub Engineer"
-      +"contact_id": 735
+      +"designation_id": 23
+      +"designation_master_id": 23
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 4381"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+      +"active_primary_employee_id": 2353
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: roaddivisionhetauda@gmail.com =====
-Illuminate\Support\Collection^ {#8001
+--- LEGACY MAPPINGS ---
+Illuminate\Support\Collection^ {#7568
   #items: array:2 [
-    0 => {#8023
-      +"id": 55
-      +"employee_id": null
-      +"full_name": "Kiran Karki"
-      +"office_id": 251
-      +"office_name": "Road Division, Hetauda"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 25
+    0 => {#7557
+      +"legacy_staff_id": 2729
+      +"employee_master_id": 1353
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 231
+      +"legacy_designation_id": 23
+      +"legacy_level_id": 4
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Sub Engineer"
+      +"legacy_level_heading": "Non Gazatted First Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "rjcivil100@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 0
+      +"legacy_created_by": 272
+      +"legacy_updated_by": 272
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2023-02-20 06:40:31"
+      +"legacy_updated_at": "2023-02-20 06:40:31"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:09"
     }
-    1 => {#8028
-      +"id": 1908
-      +"employee_id": null
-      +"full_name": "Yadav Subedi"
-      +"office_id": 251
-      +"office_name": "Road Division, Hetauda"
-      +"designation": "Engineer"
-      +"contact_id": 602
+    1 => {#7564
+      +"legacy_staff_id": 4381
+      +"employee_master_id": 2353
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 233
+      +"legacy_designation_id": 23
+      +"legacy_level_id": 4
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Sub Engineer"
+      +"legacy_level_heading": "Non Gazatted First Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "rjcivil100@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 0
+      +"legacy_created_by": 272
+      +"legacy_updated_by": 272
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2026-09-18 12:06:10"
+      +"legacy_updated_at": "2026-09-18 12:06:10"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:12"
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
 
-===== email: rupeshkathayat.123@gmail.com =====
-Illuminate\Support\Collection^ {#8019
-  #items: array:2 [
-    0 => {#8023
-      +"id": 444
-      +"employee_id": null
-      +"full_name": "Rupesh K.C."
-      +"office_id": 100
-      +"office_name": "Road Division, Surkhet"
-      +"designation": "Engineer"
-      +"contact_id": 204
-    }
-    1 => {#8002
-      +"id": 1745
-      +"employee_id": null
-      +"full_name": "Rupesh KC"
-      +"office_id": 101
-      +"office_name": "Road Division Jumla"
-      +"designation": "Engineer"
-      +"contact_id": 565
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: sahdipendra914@gmail.com =====
-Illuminate\Support\Collection^ {#8023
+========== sahdipendra914@gmail.com | Employees: 116,1490 ==========
+
+--- EMPLOYEES ---
+Illuminate\Support\Collection^ {#7556
   #items: array:2 [
-    0 => {#7999
+    0 => {#7557
       +"id": 116
       +"employee_id": null
-      +"full_name": "Dipendra Kumar Sah"
-      +"office_id": 81
-      +"office_name": "Road Division Chandranigahapur"
-      +"designation": "Engineer"
-      +"contact_id": 71
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+      +"deleted_at": null
     }
-    1 => {#8012
+    1 => {#7565
       +"id": 1490
       +"employee_id": null
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:10"
+      +"updated_at": "2026-12-16 17:10:10"
+      +"deleted_at": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
+
+--- EMPLOYEE DETAILS ---
+Illuminate\Support\Collection^ {#7570
+  #items: array:4 [
+    0 => {#7557
+      +"id": 231
+      +"employee_master_id": 116
+      +"language_id": 1
+      +"full_name": "दिपेन्द्र कुमार साह"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+    }
+    1 => {#6945
+      +"id": 232
+      +"employee_master_id": 116
+      +"language_id": 2
       +"full_name": "Dipendra Kumar Sah"
-      +"office_id": 98
-      +"office_name": "Road Division, Dang"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+    }
+    2 => {#7560
+      +"id": 2979
+      +"employee_master_id": 1490
+      +"language_id": 1
+      +"full_name": "दिपेन्द्र कुमार साह"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:10"
+      +"updated_at": "2026-12-16 17:10:10"
+    }
+    3 => {#7564
+      +"id": 2980
+      +"employee_master_id": 1490
+      +"language_id": 2
+      +"full_name": "Dipendra Kumar Sah"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:10"
+      +"updated_at": "2026-12-16 17:10:10"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+
+--- CONTACTS ---
+Illuminate\Support\Collection^ {#7557
+  #items: array:2 [
+    0 => {#7560
+      +"id": 71
+      +"employee_master_id": 116
+      +"contact_type": "email"
+      +"contact_value": "sahdipendra914@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": "2024-10-16"
+      +"valid_to": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+    }
+    1 => {#7566
+      +"id": 439
+      +"employee_master_id": 1490
+      +"contact_type": "email"
+      +"contact_value": "sahdipendra914@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:10"
+      +"updated_at": "2026-12-16 17:10:10"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
+
+--- OFFICE ASSIGNMENTS ---
+Illuminate\Support\Collection^ {#7571
+  #items: array:2 [
+    0 => {#7560
+      +"id": 116
+      +"employee_master_id": 116
+      +"office_id": 81
       +"designation": "Engineer"
-      +"contact_id": 439
+      +"designation_id": 8
+      +"designation_master_id": 8
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": "2024-10-16"
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 3450"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+      +"active_primary_employee_id": 116
+    }
+    1 => {#7555
+      +"id": 1337
+      +"employee_master_id": 1490
+      +"office_id": 98
+      +"designation": "Engineer"
+      +"designation_id": 8
+      +"designation_master_id": 8
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": "2023-11-23"
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 3036"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:10"
+      +"updated_at": "2026-12-16 17:10:10"
+      +"active_primary_employee_id": 1490
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: sarmatularam@gmail.com =====
-Illuminate\Support\Collection^ {#8023
+--- LEGACY MAPPINGS ---
+Illuminate\Support\Collection^ {#7565
   #items: array:2 [
-    0 => {#8012
+    0 => {#7560
+      +"legacy_staff_id": 3450
+      +"employee_master_id": 116
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 81
+      +"legacy_designation_id": 8
+      +"legacy_level_id": 3
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Engineer"
+      +"legacy_level_heading": "Third Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "sahdipendra914@gmail.com"
+      +"legacy_office_join_date": "2024-10-16"
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 26
+      +"legacy_created_by": 15
+      +"legacy_updated_by": null
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2024-10-17 04:40:19"
+      +"legacy_updated_at": "2026-11-30 14:17:34"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-09 20:18:09"
+    }
+    1 => {#7564
+      +"legacy_staff_id": 3036
+      +"employee_master_id": 1490
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 98
+      +"legacy_designation_id": 8
+      +"legacy_level_id": 3
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Engineer"
+      +"legacy_level_heading": "Third Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "sahdipendra914@gmail.com"
+      +"legacy_office_join_date": "2023-11-23"
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 33
+      +"legacy_created_by": 32
+      +"legacy_updated_by": null
+      +"legacy_is_active": "0"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2023-11-27 04:42:09"
+      +"legacy_updated_at": "2026-07-27 08:55:11"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:10"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
+
+
+========== sarmatularam@gmail.com | Employees: 1351,2351 ==========
+
+--- EMPLOYEES ---
+Illuminate\Support\Collection^ {#7568
+  #items: array:2 [
+    0 => {#7560
       +"id": 1351
       +"employee_id": null
-      +"full_name": "Tularam Sharma"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 400
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+      +"deleted_at": null
     }
-    1 => {#8028
+    1 => {#7566
       +"id": 2351
       +"employee_id": null
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+      +"deleted_at": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
+
+--- EMPLOYEE DETAILS ---
+Illuminate\Support\Collection^ {#7570
+  #items: array:4 [
+    0 => {#7560
+      +"id": 2701
+      +"employee_master_id": 1351
+      +"language_id": 1
+      +"full_name": "तुलाराम शर्मा"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    1 => {#7555
+      +"id": 2702
+      +"employee_master_id": 1351
+      +"language_id": 2
+      +"full_name": "Tularam Sharma"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    2 => {#6945
+      +"id": 4701
+      +"employee_master_id": 2351
+      +"language_id": 1
+      +"full_name": "सि.डि.ई. तुलाराम शर्मा"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+    3 => {#7564
+      +"id": 4702
+      +"employee_master_id": 2351
+      +"language_id": 2
       +"full_name": "SDE Tularam Sharma"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+
+--- CONTACTS ---
+Illuminate\Support\Collection^ {#7560
+  #items: array:2 [
+    0 => {#6945
+      +"id": 400
+      +"employee_master_id": 1351
+      +"contact_type": "email"
+      +"contact_value": "sarmatularam@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    1 => {#7562
+      +"id": 733
+      +"employee_master_id": 2351
+      +"contact_type": "email"
+      +"contact_value": "sarmatularam@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
+
+--- OFFICE ASSIGNMENTS ---
+Illuminate\Support\Collection^ {#7554
+  #items: array:1 [
+    0 => {#6945
+      +"id": 2189
+      +"employee_master_id": 2351
       +"office_id": 233
-      +"office_name": "Seti Highway (North Section) Chainpur-Taklakot Road Project"
       +"designation": "Senior Division Engineer"
-      +"contact_id": 733
+      +"designation_id": 5
+      +"designation_master_id": 5
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 4379"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+      +"active_primary_employee_id": 2351
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: shambhuacharya040@gmail.com =====
-Illuminate\Support\Collection^ {#7999
+--- LEGACY MAPPINGS ---
+Illuminate\Support\Collection^ {#7571
   #items: array:2 [
-    0 => {#8007
+    0 => {#7555
+      +"legacy_staff_id": 2726
+      +"employee_master_id": 1351
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 231
+      +"legacy_designation_id": 5
+      +"legacy_level_id": 2
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Senior Division Engineer"
+      +"legacy_level_heading": "Second Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "sarmatularam@gmail.com"
+      +"legacy_office_join_date": "2022-12-11"
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 0
+      +"legacy_created_by": 272
+      +"legacy_updated_by": null
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2023-02-20 06:18:38"
+      +"legacy_updated_at": "2026-09-18 06:39:27"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    1 => {#7562
+      +"legacy_staff_id": 4379
+      +"employee_master_id": 2351
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 233
+      +"legacy_designation_id": 5
+      +"legacy_level_id": 2
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Senior Division Engineer"
+      +"legacy_level_heading": "Second Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "sarmatularam@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 0
+      +"legacy_created_by": 272
+      +"legacy_updated_by": null
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2026-09-18 11:45:33"
+      +"legacy_updated_at": "2026-09-18 11:53:50"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
+
+
+========== shambhuacharya040@gmail.com | Employees: 1014,2211 ==========
+
+--- EMPLOYEES ---
+Illuminate\Support\Collection^ {#7566
+  #items: array:2 [
+    0 => {#7555
       +"id": 1014
       +"employee_id": null
-      +"full_name": "SHAMBHU PRASAD ACHARYA"
-      +"office_id": 192
-      +"office_name": "Madan Bhandari Highway Project Office, Gaighat"
-      +"designation": "Engineer"
-      +"contact_id": 310
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+      +"deleted_at": null
     }
-    1 => {#8026
+    1 => {#7560
       +"id": 2211
       +"employee_id": null
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+      +"deleted_at": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
+
+--- EMPLOYEE DETAILS ---
+Illuminate\Support\Collection^ {#7565
+  #items: array:4 [
+    0 => {#7555
+      +"id": 2027
+      +"employee_master_id": 1014
+      +"language_id": 1
+      +"full_name": "शम्भु प्रसाद आचार्य"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+    }
+    1 => {#6945
+      +"id": 2028
+      +"employee_master_id": 1014
+      +"language_id": 2
+      +"full_name": "SHAMBHU PRASAD ACHARYA"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+    }
+    2 => {#7563
+      +"id": 4421
+      +"employee_master_id": 2211
+      +"language_id": 1
+      +"full_name": "शम्भु प्रसाद आचार्य"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+    }
+    3 => {#7562
+      +"id": 4422
+      +"employee_master_id": 2211
+      +"language_id": 2
       +"full_name": "Shambhu Prasad Acharya"
-      +"office_id": 256
-      +"office_name": "Road Improvement and Development Project Office, Ramechhap"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 695
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
 
-===== email: ssdrp@dor.gov.np =====
-Illuminate\Support\Collection^ {#7999
-  #items: array:11 [
-    0 => {#8026
-      +"id": 81
-      +"employee_id": null
-      +"full_name": "Gagal Bahadur Bhandari"
-      +"office_id": 280
-      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
-      +"designation": "Senior Division Engineer"
-      +"contact_id": 44
-    }
-    1 => {#8001
-      +"id": 82
-      +"employee_id": null
-      +"full_name": "Govinda Gaire"
-      +"office_id": 280
-      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
-      +"designation": "Engineer"
-      +"contact_id": 45
-    }
-    2 => {#8015
-      +"id": 83
-      +"employee_id": null
-      +"full_name": "Pariksha Poudel"
-      +"office_id": 280
-      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
-      +"designation": "Engineer"
-      +"contact_id": 46
-    }
-    3 => {#7996
-      +"id": 84
-      +"employee_id": null
-      +"full_name": "Ramesh Nyaupane"
-      +"office_id": 280
-      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
-      +"designation": "Nayab Subba"
-      +"contact_id": 47
-    }
-    4 => {#8021
-      +"id": 85
-      +"employee_id": null
-      +"full_name": "BalKrishna Bhattari"
-      +"office_id": 280
-      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
-      +"designation": "Accountant"
-      +"contact_id": 48
-    }
-    5 => {#8024
-      +"id": 86
-      +"employee_id": null
-      +"full_name": "Saroj gautam"
-      +"office_id": 280
-      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
-      +"designation": "Sub Engineer"
-      +"contact_id": 49
-    }
-    6 => {#8013
-      +"id": 87
-      +"employee_id": null
-      +"full_name": "Amrit  Poudel"
-      +"office_id": 280
-      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
-      +"designation": "Sub Engineer"
-      +"contact_id": 50
-    }
-    7 => {#8018
-      +"id": 88
-      +"employee_id": null
-      +"full_name": "Purnima Nyaupane"
-      +"office_id": 280
-      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
-      +"designation": "Computer Operator"
-      +"contact_id": 51
-    }
-    8 => {#8004
-      +"id": 179
-      +"employee_id": null
-      +"full_name": "Bishal Acharya"
-      +"office_id": 280
-      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
-      +"designation": "Sub Engineer"
-      +"contact_id": 111
-    }
-    9 => {#8016
-      +"id": 207
-      +"employee_id": null
-      +"full_name": "Karan Kumar Mandal"
-      +"office_id": 280
-      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
-      +"designation": "Sub Engineer"
-      +"contact_id": 124
-    }
-    10 => {#8027
-      +"id": 208
-      +"employee_id": null
-      +"full_name": "Rahul Raj Pandeya"
-      +"office_id": 280
-      +"office_name": "Saljhandi-Sandhikharka-Dhorpatan Road Project"
-      +"designation": "Engineer"
-      +"contact_id": 125
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== email: subodhrawal1234@gmail.com =====
-Illuminate\Support\Collection^ {#8016
+--- CONTACTS ---
+Illuminate\Support\Collection^ {#7555
   #items: array:2 [
-    0 => {#8024
+    0 => {#7563
+      +"id": 310
+      +"employee_master_id": 1014
+      +"contact_type": "email"
+      +"contact_value": "shambhuacharya040@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+    }
+    1 => {#7570
+      +"id": 695
+      +"employee_master_id": 2211
+      +"contact_type": "email"
+      +"contact_value": "shambhuacharya040@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
+
+--- OFFICE ASSIGNMENTS ---
+Illuminate\Support\Collection^ {#7557
+  #items: array:2 [
+    0 => {#7563
+      +"id": 886
+      +"employee_master_id": 1014
+      +"office_id": 192
+      +"designation": "Engineer"
+      +"designation_id": 8
+      +"designation_master_id": 8
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 2081"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+      +"active_primary_employee_id": 1014
+    }
+    1 => {#7554
+      +"id": 2052
+      +"employee_master_id": 2211
+      +"office_id": 256
+      +"designation": "Senior Division Engineer"
+      +"designation_id": 5
+      +"designation_master_id": 5
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 4205"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:11"
+      +"updated_at": "2026-12-16 17:10:11"
+      +"active_primary_employee_id": 2211
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
+
+--- LEGACY MAPPINGS ---
+Illuminate\Support\Collection^ {#7560
+  #items: array:2 [
+    0 => {#7563
+      +"legacy_staff_id": 2081
+      +"employee_master_id": 1014
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 192
+      +"legacy_designation_id": 8
+      +"legacy_level_id": 3
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Engineer"
+      +"legacy_level_heading": "Third Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "shambhuacharya040@gmail.com"
+      +"legacy_office_join_date": "0000-00-00"
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 0
+      +"legacy_created_by": 204
+      +"legacy_updated_by": 204
+      +"legacy_is_active": "0"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2021-04-19 09:41:08"
+      +"legacy_updated_at": "2022-08-28 06:18:41"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:08"
+    }
+    1 => {#7562
+      +"legacy_staff_id": 4205
+      +"employee_master_id": 2211
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 256
+      +"legacy_designation_id": 5
+      +"legacy_level_id": 2
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Senior Division Engineer"
+      +"legacy_level_heading": "Second Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "shambhuacharya040@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 0
+      +"legacy_created_by": 322
+      +"legacy_updated_by": 322
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2026-05-04 05:42:03"
+      +"legacy_updated_at": "2026-05-04 05:42:03"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:11"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
+
+
+========== subodhrawal1234@gmail.com | Employees: 1354,2354 ==========
+
+--- EMPLOYEES ---
+Illuminate\Support\Collection^ {#7571
+  #items: array:2 [
+    0 => {#7563
       +"id": 1354
       +"employee_id": null
-      +"full_name": "Sunraj Rawal"
-      +"office_id": null
-      +"office_name": null
-      +"designation": null
-      +"contact_id": 403
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+      +"deleted_at": null
     }
-    1 => {#8026
+    1 => {#7570
       +"id": 2354
       +"employee_id": null
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+      +"deleted_at": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
+
+--- EMPLOYEE DETAILS ---
+Illuminate\Support\Collection^ {#7565
+  #items: array:4 [
+    0 => {#7563
+      +"id": 2707
+      +"employee_master_id": 1354
+      +"language_id": 1
+      +"full_name": "सुनराज रावल"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    1 => {#7554
+      +"id": 2708
+      +"employee_master_id": 1354
+      +"language_id": 2
+      +"full_name": "Sunraj Rawal"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    2 => {#6945
+      +"id": 4707
+      +"employee_master_id": 2354
+      +"language_id": 1
+      +"full_name": "श्री सुराज रावल"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+    3 => {#7562
+      +"id": 4708
+      +"employee_master_id": 2354
+      +"language_id": 2
       +"full_name": "Shree Sunraj Rawal"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+
+--- CONTACTS ---
+Illuminate\Support\Collection^ {#7563
+  #items: array:2 [
+    0 => {#6945
+      +"id": 403
+      +"employee_master_id": 1354
+      +"contact_type": "email"
+      +"contact_value": "subodhrawal1234@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:09"
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    1 => {#7567
+      +"id": 736
+      +"employee_master_id": 2354
+      +"contact_type": "email"
+      +"contact_value": "subodhrawal1234@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
+
+--- OFFICE ASSIGNMENTS ---
+Illuminate\Support\Collection^ {#7564
+  #items: array:1 [
+    0 => {#6945
+      +"id": 2192
+      +"employee_master_id": 2354
       +"office_id": 233
-      +"office_name": "Seti Highway (North Section) Chainpur-Taklakot Road Project"
       +"designation": "Nayab Subba"
-      +"contact_id": 736
+      +"designation_id": 21
+      +"designation_master_id": 21
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 4382"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:12"
+      +"updated_at": "2026-12-16 17:10:12"
+      +"active_primary_employee_id": 2354
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: tekendrabk721@gmail.com =====
-Illuminate\Support\Collection^ {#8016
+--- LEGACY MAPPINGS ---
+Illuminate\Support\Collection^ {#7557
   #items: array:2 [
-    0 => {#8026
+    0 => {#7554
+      +"legacy_staff_id": 2730
+      +"employee_master_id": 1354
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 231
+      +"legacy_designation_id": 21
+      +"legacy_level_id": 4
+      +"legacy_service_id": 2
+      +"legacy_group_id": 3
+      +"legacy_subgroup_id": null
+      +"legacy_designation_heading": "Nayab Subba"
+      +"legacy_level_heading": "Non Gazatted First Class"
+      +"legacy_service_heading": "Administration"
+      +"legacy_group_heading": "General Administration"
+      +"legacy_subgroup_heading": null
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "subodhrawal1234@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 0
+      +"legacy_created_by": 272
+      +"legacy_updated_by": 272
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2023-02-20 06:46:22"
+      +"legacy_updated_at": "2023-02-20 06:46:22"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:09"
+    }
+    1 => {#7567
+      +"legacy_staff_id": 4382
+      +"employee_master_id": 2354
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 233
+      +"legacy_designation_id": 21
+      +"legacy_level_id": 4
+      +"legacy_service_id": 2
+      +"legacy_group_id": 3
+      +"legacy_subgroup_id": null
+      +"legacy_designation_heading": "Nayab Subba"
+      +"legacy_level_heading": "Non Gazatted First Class"
+      +"legacy_service_heading": "Administration"
+      +"legacy_group_heading": "General Administration"
+      +"legacy_subgroup_heading": null
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "subodhrawal1234@gmail.com"
+      +"legacy_office_join_date": null
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 0
+      +"legacy_created_by": 272
+      +"legacy_updated_by": 272
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2026-09-18 12:07:59"
+      +"legacy_updated_at": "2026-09-18 12:07:59"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:12"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
+
+
+========== tekendrabk721@gmail.com | Employees: 167,597 ==========
+
+--- EMPLOYEES ---
+Illuminate\Support\Collection^ {#7570
+  #items: array:2 [
+    0 => {#7554
       +"id": 167
       +"employee_id": null
-      +"full_name": "Tekendra. B.k."
-      +"office_id": 268
-      +"office_name": "Madan Bhandari Highway Project Office, Surkhet"
-      +"designation": "Sub Engineer"
-      +"contact_id": 108
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+      +"deleted_at": null
     }
-    1 => {#7999
+    1 => {#7563
       +"id": 597
       +"employee_id": null
+      +"photo_path": null
+      +"date_of_birth": null
+      +"employment_status": "unknown"
+      +"contact_status_master_id": null
+      +"retirement_date": null
+      +"is_verified": 0
+      +"verified_by": null
+      +"verified_at": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+      +"deleted_at": null
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
+
+--- EMPLOYEE DETAILS ---
+Illuminate\Support\Collection^ {#7560
+  #items: array:4 [
+    0 => {#7554
+      +"id": 333
+      +"employee_master_id": 167
+      +"language_id": 1
+      +"full_name": "श्री टेकेन्द्र वि.क."
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+    }
+    1 => {#6945
+      +"id": 334
+      +"employee_master_id": 167
+      +"language_id": 2
+      +"full_name": "Tekendra. B.k."
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+    }
+    2 => {#7556
+      +"id": 1193
+      +"employee_master_id": 597
+      +"language_id": 1
+      +"full_name": "टेकेन्द्र बि.क."
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+    }
+    3 => {#7567
+      +"id": 1194
+      +"employee_master_id": 597
+      +"language_id": 2
       +"full_name": "Tekendra BK"
+      +"address": null
+      +"bio": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
+
+--- CONTACTS ---
+Illuminate\Support\Collection^ {#7554
+  #items: array:2 [
+    0 => {#7556
+      +"id": 108
+      +"employee_master_id": 167
+      +"contact_type": "email"
+      +"contact_value": "tekendrabk721@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": "2024-12-12"
+      +"valid_to": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+    }
+    1 => {#7565
+      +"id": 239
+      +"employee_master_id": 597
+      +"contact_type": "email"
+      +"contact_value": "tekendrabk721@gmail.com"
+      +"is_primary": 1
+      +"is_verified": 0
+      +"verified_at": null
+      +"verified_by": null
+      +"is_public": 0
+      +"valid_from": null
+      +"valid_to": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+    }
+  ]
+  #escapeWhenCastingToString: false
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
+
+--- OFFICE ASSIGNMENTS ---
+Illuminate\Support\Collection^ {#7555
+  #items: array:2 [
+    0 => {#7556
+      +"id": 167
+      +"employee_master_id": 167
+      +"office_id": 268
+      +"designation": "Sub Engineer"
+      +"designation_id": 23
+      +"designation_master_id": 23
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": "2024-12-12"
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 3797"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-09 20:18:09"
+      +"updated_at": "2026-12-09 20:18:09"
+      +"active_primary_employee_id": 167
+    }
+    1 => {#7564
+      +"id": 511
+      +"employee_master_id": 597
       +"office_id": 98
-      +"office_name": "Road Division, Dang"
       +"designation": "Sub Engineer"
-      +"contact_id": 239
+      +"designation_id": 23
+      +"designation_master_id": 23
+      +"assignment_type": "primary"
+      +"is_primary": 1
+      +"valid_from": null
+      +"valid_to": null
+      +"source_reference": "Legacy Staff ID: 1098"
+      +"source_transfer_request_id": null
+      +"remarks": "Imported from legacy Staff. Mapping review pending."
+      +"created_by": 361
+      +"verified_by": null
+      +"created_at": "2026-12-16 17:10:08"
+      +"updated_at": "2026-12-16 17:10:08"
+      +"active_primary_employee_id": 597
     }
   ]
   #escapeWhenCastingToString: false
 } // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
 
-===== email: ysanjay897@gmail.com =====
-Illuminate\Support\Collection^ {#8015
+--- LEGACY MAPPINGS ---
+Illuminate\Support\Collection^ {#7563
   #items: array:2 [
-    0 => {#8024
-      +"id": 933
-      +"employee_id": null
-      +"full_name": "Sanjay Kumar Yadav"
-      +"office_id": 81
-      +"office_name": "Road Division Chandranigahapur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 276
+    0 => {#7556
+      +"legacy_staff_id": 3797
+      +"employee_master_id": 167
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 268
+      +"legacy_designation_id": 23
+      +"legacy_level_id": 4
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Sub Engineer"
+      +"legacy_level_heading": "Non Gazatted First Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "tekendrabk721@gmail.com"
+      +"legacy_office_join_date": "2024-12-12"
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 6
+      +"legacy_created_by": 304
+      +"legacy_updated_by": null
+      +"legacy_is_active": "1"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2025-07-21 16:34:57"
+      +"legacy_updated_at": "2026-11-26 11:40:38"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-09 20:18:09"
     }
-    1 => {#8001
-      +"id": 1532
-      +"employee_id": null
-      +"full_name": "Er.Sanjay Kumar Yadav"
-      +"office_id": 80
-      +"office_name": "Road Division, Janakpur"
-      +"designation": "Sub Engineer"
-      +"contact_id": 454
+    1 => {#7567
+      +"legacy_staff_id": 1098
+      +"employee_master_id": 597
+      +"mapping_status": "pending"
+      +"mapping_remarks": null
+      +"legacy_office_id": 98
+      +"legacy_designation_id": 23
+      +"legacy_level_id": 4
+      +"legacy_service_id": 1
+      +"legacy_group_id": 1
+      +"legacy_subgroup_id": 1
+      +"legacy_designation_heading": "Sub Engineer"
+      +"legacy_level_heading": "Non Gazatted First Class"
+      +"legacy_service_heading": "Engineering"
+      +"legacy_group_heading": "Civil"
+      +"legacy_subgroup_heading": "Highway"
+      +"legacy_attachment": null
+      +"legacy_gender": "M"
+      +"legacy_email_address": "tekendrabk721@gmail.com"
+      +"legacy_office_join_date": "0000-00-00"
+      +"legacy_office_leave_date": null
+      +"legacy_order_position": 47
+      +"legacy_created_by": 32
+      +"legacy_updated_by": null
+      +"legacy_is_active": "0"
+      +"legacy_is_deleted": "0"
+      +"legacy_photo": null
+      +"legacy_created_at": "2016-10-18 06:32:15"
+      +"legacy_updated_at": "2026-07-27 08:55:11"
+      +"reviewed_by": null
+      +"reviewed_at": null
+      +"created_at": null
+      +"updated_at": "2026-12-16 17:10:08"
     }
   ]
   #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
-===== mobile: 9840110450 =====
-Illuminate\Support\Collection^ {#8024
-  #items: array:2 [
-    0 => {#8013
-      +"id": 147
-      +"employee_id": "214295"
-      +"full_name": "Beepin Dhungana"
-      +"office_id": 75
-      +"office_name": "Road Division, Damak"
-      +"designation": "Engineer"
-      +"contact_id": 828
-    }
-    1 => {#8004
-      +"id": 2437
-      +"employee_id": "250877"
-      +"full_name": "Kailas Giri"
-      +"office_id": 75
-      +"office_name": "Road Division, Damak"
-      +"designation": "Engineer"
-      +"contact_id": 834
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
+} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
 doradmin@dorweb:/var/www/dor$
