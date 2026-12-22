@@ -1,3339 +1,666 @@
-doradmin@dorweb:/var/www/dor$ cd /var/www/dor
+oradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
 php artisan tinker --execute='
 use Illuminate\Support\Facades\DB;
 
-echo "===== LEGACY CONTACT OFFICER HOME RECORDS =====\n";
+$officeIds = DB::table("users")
+    ->where("user_type_id", 12)
+    ->whereNotNull("office_id")
+    ->distinct()
+    ->pluck("office_id");
 
-$rows = DB::table("home")
+$records = DB::table("home as h")
+    ->leftJoin("home_detail as hd", "hd.home_id", "=", "h.id")
+    ->whereIn("h.office_id", $officeIds)
     ->where(function ($q) {
-        $q->where("home_url", "like", "%dor-spoke-person%")
-          ->orWhere("home_url", "like", "%general-info%")
-          ->orWhere("home_url", "like", "%information-officer%")
-          ->orWhere("home_url", "like", "%grievance-hearing-officer%")
-          ->orWhere("home_url", "like", "%additional-officer%");
+        $q->where("h.home_url", "like", "%dor-spoke-person%")
+          ->orWhere("h.home_url", "like", "%information-officer%")
+          ->orWhere("h.home_url", "like", "%general-info%")
+          ->orWhere("h.home_url", "like", "%grievance-hearing-officer%")
+          ->orWhere("h.home_url", "like", "%additional-officer%");
     })
-    ->orderBy("office_id")
-    ->orderBy("id")
+    ->select(
+        "h.id", "h.office_id", "h.home_url", "h.is_active", "h.is_deleted",
+        "h.data_1", "h.data_2", "h.data_3", "h.data_4",
+        "hd.language_id", "hd.home_heading", "hd.officer_name"
+    )
+    ->orderBy("h.office_id")
+    ->orderBy("h.id")
+    ->orderBy("hd.language_id")
     ->get();
 
-echo "TOTAL LEGACY CONTACT RECORDS: " . $rows->count() . "\n";
-
-foreach ($rows as $r) {
-    echo "\nID={$r->id} | OFFICE={$r->office_id} | URL={$r->home_url}";
-    echo " | ACTIVE={$r->is_active} | DELETED={$r->is_deleted}\n";
-    echo "TITLE: {$r->data_1_title} | DATA1: {$r->data_1}\n";
-    echo "TITLE2: {$r->data_2_title} | DATA2: {$r->data_2}\n";
-    echo "TITLE3: {$r->data_3_title} | DATA3: {$r->data_3}\n";
-    echo "TITLE4: {$r->data_4_title} | DATA4: {$r->data_4}\n";
-    echo "TITLE5: {$r->data_5_title} | DATA5: {$r->data_5}\n";
-    echo "TITLE6: {$r->data_6_title} | DATA6: {$r->data_6}\n";
-    echo "TITLE7: {$r->data_7_title} | DATA7: {$r->data_7}\n";
+foreach ($records as $r) {
+    echo $r->office_id." | HOME ".$r->id
+        ." | ".$r->home_url
+        ." | active=".$r->is_active
+        ." | deleted=".$r->is_deleted
+        ." | L".$r->language_id
+        ." | ".$r->home_heading
+        ." | ".$r->officer_name
+        ." | phone=".$r->data_3
+        ." | email=".$r->data_4."\n";
 }
 '
-===== LEGACY CONTACT OFFICER HOME RECORDS =====
-TOTAL LEGACY CONTACT RECORDS: 367
-
-ID=94 | OFFICE=4 | URL=general-information | ACTIVE=0 | DELETED=0
-TITLE: Browse Cover Photo | DATA1: /uploads/ckfiles/files/Notice/notice.png
-TITLE2: Choose Icon Color | DATA2: #e06666
-TITLE3: Update Name in Nepali | DATA3: वैकल्पिक मार्ग
-TITLE4: Update Name in English | DATA4: Alternative Routes
-TITLE5: Browse Pdf File | DATA5: /uploads/ckfiles/files/Notice/road_Notice.pdf
-TITLE6: Browse Video File | DATA6:
-TITLE7: Other Link | DATA7:
-
-ID=101 | OFFICE=4 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE: Name in Nepali | DATA1: उप-महानिर्देशक / प्रवक्ता
-TITLE2: Name in English | DATA2: DDG / Spokesperson
-TITLE3: Phone Number | DATA3: 9851072438
-TITLE4: Email Address | DATA4: pmb@dor.gov.np
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=329 | OFFICE=4 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=755 | OFFICE=4 | URL=information-officer | ACTIVE=1 | DELETED=0
-TITLE: Name in Nepali | DATA1: सि.डि.ई./ सूचना अधिकारी / सहायक प्रवक्ता
-TITLE2: Name in English | DATA2: SDE / Information Officer / Asst. Spokesperson
-TITLE3: Phone Number | DATA3: 9851412884
-TITLE4: Email Address | DATA4: pmeu@dor.gov.np
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=759 | OFFICE=4 | URL=general-information-2 | ACTIVE=1 | DELETED=0
-TITLE: Browse Cover Photo | DATA1: /uploads/ckfiles/files/NTCP%20Progress%20Reports/ntcp(1).jpg
-TITLE2: Choose Icon Color | DATA2: #6aa84f
-TITLE3: Update Name in Nepali | DATA3: Updates
-TITLE4: Update Name in English | DATA4: Updates
-TITLE5: Browse Pdf File | DATA5: /uploads/ckfiles/files/NTCP%20Progress%20Reports/Nagthunga%20Tunnel%20Construction%20Progress%20Report%20(As%20of%20December%2027%2C%202024.pdf
-TITLE6: Browse Video File | DATA6:
-TITLE7: Other Link | DATA7:
-
-ID=760 | OFFICE=4 | URL=general-information-3 | ACTIVE=1 | DELETED=0
-TITLE: Browse Cover Photo | DATA1: uploads/ckfiles/flash/3910b3950cb70071dd16ce8a1d64ae74f15769968ead0272.jpg
-TITLE2: Choose Icon Color | DATA2: #ffd966
-TITLE3: Update Name in Nepali | DATA3: Call: 9851416893
-TITLE4: Update Name in English | DATA4: Call: 9851416893
-TITLE5: Browse Pdf File | DATA5:
-TITLE6: Browse Video File | DATA6:
-TITLE7: Other Link | DATA7:
-
-ID=1738 | OFFICE=4 | URL=grievance-hearing-officer | ACTIVE=1 | DELETED=0
-TITLE: Name in Nepali | DATA1:
-TITLE2: Name in English | DATA2:
-TITLE3: Phone Number | DATA3:
-TITLE4: Email Address | DATA4: grs@dor.gov.np
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1739 | OFFICE=4 | URL=general-information-4 | ACTIVE=0 | DELETED=0
-TITLE: Browse Cover Photo | DATA1:
-TITLE2: Choose Icon Color | DATA2:
-TITLE3: Update Name in Nepali | DATA3:
-TITLE4: Update Name in English | DATA4:
-TITLE5: Browse Pdf File | DATA5:
-TITLE6: Browse Video File | DATA6:
-TITLE7: Other Link | DATA7:
-
-ID=371 | OFFICE=65 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=372 | OFFICE=65 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=332 | OFFICE=70 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=333 | OFFICE=70 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=188 | OFFICE=71 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=360 | OFFICE=71 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=325 | OFFICE=72 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=326 | OFFICE=72 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=321 | OFFICE=73 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=322 | OFFICE=73 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=209 | OFFICE=74 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=210 | OFFICE=74 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=336 | OFFICE=75 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=338 | OFFICE=75 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=213 | OFFICE=76 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=214 | OFFICE=76 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=203 | OFFICE=77 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=206 | OFFICE=77 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=217 | OFFICE=78 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=222 | OFFICE=78 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=220 | OFFICE=79 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=221 | OFFICE=79 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=225 | OFFICE=80 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=226 | OFFICE=80 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=229 | OFFICE=81 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=230 | OFFICE=81 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=367 | OFFICE=82 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=368 | OFFICE=82 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=341 | OFFICE=83 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=342 | OFFICE=83 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=233 | OFFICE=84 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=234 | OFFICE=84 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=237 | OFFICE=85 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=239 | OFFICE=85 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=241 | OFFICE=86 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=242 | OFFICE=86 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=249 | OFFICE=87 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=250 | OFFICE=87 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=201 | OFFICE=88 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=202 | OFFICE=88 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=293 | OFFICE=89 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=294 | OFFICE=89 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=183 | OFFICE=90 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=184 | OFFICE=90 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=328 | OFFICE=91 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=343 | OFFICE=91 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=346 | OFFICE=92 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=347 | OFFICE=92 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=245 | OFFICE=93 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=246 | OFFICE=93 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=102 | OFFICE=94 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3: 9857065921
-TITLE4:  | DATA4: dropalpa@gmail.com
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=190 | OFFICE=94 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3: 9857077921
-TITLE4:  | DATA4: dropalpa@gmail.com
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=350 | OFFICE=95 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=351 | OFFICE=95 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=253 | OFFICE=96 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=255 | OFFICE=96 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=257 | OFFICE=97 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=258 | OFFICE=97 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=281 | OFFICE=98 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=282 | OFFICE=98 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=261 | OFFICE=99 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=262 | OFFICE=99 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=265 | OFFICE=100 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=266 | OFFICE=100 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3: 9858047349
-TITLE4:  | DATA4: resham.woli1985@gmail.com
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1743 | OFFICE=100 | URL=grievance-hearing-officer | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3: Phone Number | DATA3: 9848040420
-TITLE4: Email Address | DATA4: doraashishkhadka@gmail.com
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=354 | OFFICE=101 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=355 | OFFICE=101 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=277 | OFFICE=102 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=278 | OFFICE=102 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3: 9851133247
-TITLE4:  | DATA4: drocjirukum@gmail.com
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=273 | OFFICE=103 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3: 9868812044
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=274 | OFFICE=103 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=195 | OFFICE=104 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=197 | OFFICE=104 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=269 | OFFICE=105 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3: 9858483802
-TITLE4:  | DATA4: drosanfe@gmail.com
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=270 | OFFICE=105 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3: 9858068798
-TITLE4:  | DATA4: acdeswar82@gmail.com
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=207 | OFFICE=106 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=208 | OFFICE=106 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=115 | OFFICE=113 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=375 | OFFICE=113 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=285 | OFFICE=114 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=286 | OFFICE=114 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=378 | OFFICE=115 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=379 | OFFICE=115 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1740 | OFFICE=115 | URL=grievance-hearing-officer | ACTIVE=0 | DELETED=0
-TITLE: Name in Nepali | DATA1:
-TITLE2: Name in English | DATA2:
-TITLE3: Phone Number | DATA3: 000
-TITLE4: Email Address | DATA4: test@gmail.com
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1741 | OFFICE=115 | URL=additional-officer | ACTIVE=0 | DELETED=0
-TITLE: Name in Nepali | DATA1:
-TITLE2: Name in English | DATA2:
-TITLE3: Phone Number | DATA3: 000
-TITLE4: Email Address | DATA4: test2@gmail.com
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=289 | OFFICE=116 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=290 | OFFICE=116 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3: ९७६८००४१३४
-TITLE4:  | DATA4: hedpokhara@gmail.com
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1744 | OFFICE=116 | URL=grievance-hearing-officer | ACTIVE=0 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3: Phone Number | DATA3: 9768004134
-TITLE4: Email Address | DATA4: hedpokhara@gmail.com
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=297 | OFFICE=117 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=298 | OFFICE=117 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=382 | OFFICE=118 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=383 | OFFICE=118 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=386 | OFFICE=119 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=387 | OFFICE=119 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=390 | OFFICE=120 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=391 | OFFICE=120 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=394 | OFFICE=121 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=395 | OFFICE=121 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=301 | OFFICE=122 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=302 | OFFICE=122 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=398 | OFFICE=123 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=399 | OFFICE=123 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=402 | OFFICE=124 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=403 | OFFICE=124 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=309 | OFFICE=125 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=310 | OFFICE=125 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=313 | OFFICE=126 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=314 | OFFICE=126 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=363 | OFFICE=127 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=364 | OFFICE=127 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=305 | OFFICE=128 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=306 | OFFICE=128 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=410 | OFFICE=129 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=411 | OFFICE=129 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=406 | OFFICE=130 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=407 | OFFICE=130 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=358 | OFFICE=131 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3: 9852877773
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=359 | OFFICE=131 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1742 | OFFICE=131 | URL=grievance-hearing-officer | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3: Phone Number | DATA3: 9851068440
-TITLE4: Email Address | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=415 | OFFICE=134 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=416 | OFFICE=134 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=419 | OFFICE=136 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=420 | OFFICE=136 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=431 | OFFICE=137 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=432 | OFFICE=137 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=423 | OFFICE=138 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=424 | OFFICE=138 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=427 | OFFICE=139 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=428 | OFFICE=139 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=435 | OFFICE=140 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=436 | OFFICE=140 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=439 | OFFICE=142 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=440 | OFFICE=142 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=443 | OFFICE=144 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1369 | OFFICE=144 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1443 | OFFICE=145 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1444 | OFFICE=145 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=475 | OFFICE=147 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=476 | OFFICE=147 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1561 | OFFICE=151 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1562 | OFFICE=151 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1212 | OFFICE=152 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1213 | OFFICE=152 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1617 | OFFICE=154 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1618 | OFFICE=154 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=472 | OFFICE=161 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=473 | OFFICE=161 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=446 | OFFICE=163 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1184 | OFFICE=164 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1185 | OFFICE=164 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=450 | OFFICE=165 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1186 | OFFICE=165 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1300 | OFFICE=167 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1301 | OFFICE=167 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1296 | OFFICE=169 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1297 | OFFICE=169 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1208 | OFFICE=170 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1209 | OFFICE=170 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1345 | OFFICE=171 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1346 | OFFICE=171 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=451 | OFFICE=173 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=453 | OFFICE=173 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=455 | OFFICE=174 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=456 | OFFICE=174 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=459 | OFFICE=175 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=460 | OFFICE=175 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1363 | OFFICE=176 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1364 | OFFICE=176 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1541 | OFFICE=177 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1542 | OFFICE=177 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1436 | OFFICE=178 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1437 | OFFICE=178 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1565 | OFFICE=179 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1566 | OFFICE=179 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=463 | OFFICE=181 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1342 | OFFICE=181 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1551 | OFFICE=182 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1552 | OFFICE=182 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=464 | OFFICE=183 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1192 | OFFICE=183 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1256 | OFFICE=185 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1257 | OFFICE=185 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1260 | OFFICE=187 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1261 | OFFICE=187 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1238 | OFFICE=188 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1239 | OFFICE=188 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=474 | OFFICE=189 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1189 | OFFICE=189 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1439 | OFFICE=190 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1440 | OFFICE=190 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=467 | OFFICE=192 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=468 | OFFICE=192 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1180 | OFFICE=193 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1181 | OFFICE=193 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1332 | OFFICE=194 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1333 | OFFICE=194 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1264 | OFFICE=195 | URL=dor-spoke-person | ACTIVE=0 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1265 | OFFICE=195 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1286 | OFFICE=196 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1287 | OFFICE=196 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1633 | OFFICE=197 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1634 | OFFICE=197 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1195 | OFFICE=205 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1196 | OFFICE=205 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1199 | OFFICE=206 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1200 | OFFICE=206 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1203 | OFFICE=209 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1204 | OFFICE=209 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1216 | OFFICE=210 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1217 | OFFICE=210 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1222 | OFFICE=211 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1223 | OFFICE=211 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1230 | OFFICE=213 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1231 | OFFICE=213 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1226 | OFFICE=214 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1227 | OFFICE=214 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1234 | OFFICE=215 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1235 | OFFICE=215 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1244 | OFFICE=216 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1245 | OFFICE=216 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1248 | OFFICE=217 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1249 | OFFICE=217 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1252 | OFFICE=218 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1253 | OFFICE=218 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1367 | OFFICE=219 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1368 | OFFICE=219 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1355 | OFFICE=220 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1356 | OFFICE=220 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1451 | OFFICE=222 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1452 | OFFICE=222 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1390 | OFFICE=224 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1391 | OFFICE=224 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1447 | OFFICE=226 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1448 | OFFICE=226 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1745 | OFFICE=226 | URL=grievance-hearing-officer | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3: Phone Number | DATA3: 9846998264
-TITLE4: Email Address | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1349 | OFFICE=227 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1350 | OFFICE=227 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1270 | OFFICE=229 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1271 | OFFICE=229 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1276 | OFFICE=230 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1277 | OFFICE=230 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1282 | OFFICE=231 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1283 | OFFICE=231 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1292 | OFFICE=232 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1293 | OFFICE=232 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1306 | OFFICE=233 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1307 | OFFICE=233 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1336 | OFFICE=234 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1337 | OFFICE=234 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1316 | OFFICE=235 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1317 | OFFICE=235 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1322 | OFFICE=237 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1323 | OFFICE=237 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1328 | OFFICE=238 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1329 | OFFICE=238 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1374 | OFFICE=242 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1375 | OFFICE=242 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1380 | OFFICE=243 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1381 | OFFICE=243 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1386 | OFFICE=244 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1387 | OFFICE=244 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1396 | OFFICE=245 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1397 | OFFICE=245 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1402 | OFFICE=246 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1403 | OFFICE=246 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1408 | OFFICE=247 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1409 | OFFICE=247 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1414 | OFFICE=248 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1415 | OFFICE=248 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1420 | OFFICE=249 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1421 | OFFICE=249 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1426 | OFFICE=250 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1427 | OFFICE=250 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1432 | OFFICE=251 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1433 | OFFICE=251 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1457 | OFFICE=252 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1458 | OFFICE=252 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1463 | OFFICE=253 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1464 | OFFICE=253 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1469 | OFFICE=254 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1470 | OFFICE=254 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1475 | OFFICE=255 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1476 | OFFICE=255 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1481 | OFFICE=256 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1482 | OFFICE=256 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1487 | OFFICE=257 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1488 | OFFICE=257 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1493 | OFFICE=258 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1494 | OFFICE=258 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1499 | OFFICE=259 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1500 | OFFICE=259 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1505 | OFFICE=260 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1506 | OFFICE=260 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1511 | OFFICE=261 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1512 | OFFICE=261 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1517 | OFFICE=262 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1518 | OFFICE=262 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1523 | OFFICE=263 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1524 | OFFICE=263 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4: sushil.paudel78@gmail.com
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1529 | OFFICE=264 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1530 | OFFICE=264 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1535 | OFFICE=265 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1536 | OFFICE=265 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1547 | OFFICE=267 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1548 | OFFICE=267 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1557 | OFFICE=268 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3: 9858057311
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1558 | OFFICE=268 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1571 | OFFICE=269 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1572 | OFFICE=269 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1577 | OFFICE=270 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1578 | OFFICE=270 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1583 | OFFICE=271 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1584 | OFFICE=271 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1589 | OFFICE=272 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1590 | OFFICE=272 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1595 | OFFICE=273 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1596 | OFFICE=273 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1601 | OFFICE=274 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1602 | OFFICE=274 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1607 | OFFICE=275 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1608 | OFFICE=275 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1613 | OFFICE=276 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3: 9858322699
-TITLE4:  | DATA4: bhattaraidevendra70@gmail.com
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1614 | OFFICE=276 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1623 | OFFICE=277 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1624 | OFFICE=277 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1629 | OFFICE=278 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1630 | OFFICE=278 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1639 | OFFICE=279 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1640 | OFFICE=279 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1645 | OFFICE=280 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1646 | OFFICE=280 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1651 | OFFICE=281 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1652 | OFFICE=281 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1657 | OFFICE=282 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1658 | OFFICE=282 | URL=general-info | ACTIVE=0 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1663 | OFFICE=283 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1664 | OFFICE=283 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1669 | OFFICE=284 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1670 | OFFICE=284 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1681 | OFFICE=285 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1682 | OFFICE=285 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1677 | OFFICE=286 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1678 | OFFICE=286 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1687 | OFFICE=287 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1688 | OFFICE=287 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1693 | OFFICE=288 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1694 | OFFICE=288 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1699 | OFFICE=289 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1700 | OFFICE=289 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1705 | OFFICE=290 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1706 | OFFICE=290 | URL=general-info | ACTIVE=0 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1711 | OFFICE=291 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1712 | OFFICE=291 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1718 | OFFICE=292 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1719 | OFFICE=292 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1724 | OFFICE=293 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1725 | OFFICE=293 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1732 | OFFICE=295 | URL=dor-spoke-person | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
-
-ID=1733 | OFFICE=295 | URL=general-info | ACTIVE=1 | DELETED=0
-TITLE:  | DATA1:
-TITLE2:  | DATA2:
-TITLE3:  | DATA3:
-TITLE4:  | DATA4:
-TITLE5:  | DATA5:
-TITLE6:  | DATA6:
-TITLE7:  | DATA7:
+4 | HOME 94 | general-information | active=0 | deleted=0 | L1 | सडक सूचना |  | phone=वैकल्पिक मार्ग | email=Alternative Routes
+4 | HOME 94 | general-information | active=0 | deleted=0 | L2 | Road Notice |  | phone=वैकल्पिक मार्ग | email=Alternative Routes
+4 | HOME 101 | dor-spoke-person | active=1 | deleted=0 | L1 | ई. शुभराज न्याैपाने |  | phone=9851072438 | email=pmb@dor.gov.np
+4 | HOME 101 | dor-spoke-person | active=1 | deleted=0 | L2 | Er. Shuvaraj Neupane |  | phone=9851072438 | email=pmb@dor.gov.np
+4 | HOME 329 | general-info | active=1 | deleted=0 | L1 | General Info |  | phone= | email=
+4 | HOME 329 | general-info | active=1 | deleted=0 | L2 | General Info Nepali |  | phone= | email=
+4 | HOME 755 | information-officer | active=1 | deleted=0 | L1 | ई. शुभाञ्जन दाहाल |  | phone=9851412884 | email=pmeu@dor.gov.np
+4 | HOME 755 | information-officer | active=1 | deleted=0 | L2 | Er. Shuvanjan Dahal |  | phone=9851412884 | email=pmeu@dor.gov.np
+4 | HOME 759 | general-information-2 | active=1 | deleted=0 | L1 | NTCP Updates |  | phone=Updates | email=Updates
+4 | HOME 759 | general-information-2 | active=1 | deleted=0 | L2 | NTCP Updates |  | phone=Updates | email=Updates
+4 | HOME 760 | general-information-3 | active=1 | deleted=0 | L1 | Toll Free Number |  | phone=Call: 9851416893 | email=Call: 9851416893
+4 | HOME 760 | general-information-3 | active=1 | deleted=0 | L2 | Toll Free Number |  | phone=Call: 9851416893 | email=Call: 9851416893
+4 | HOME 1738 | grievance-hearing-officer | active=1 | deleted=0 | L1 | गुनासाे सु्न्ने अधिकारी |  | phone= | email=grs@dor.gov.np
+4 | HOME 1738 | grievance-hearing-officer | active=1 | deleted=0 | L2 | Grievance Hearing Officer |  | phone= | email=grs@dor.gov.np
+4 | HOME 1739 | general-information-4 | active=0 | deleted=0 | L1 | test |  | phone= | email=
+4 | HOME 1739 | general-information-4 | active=0 | deleted=0 | L2 | test |  | phone= | email=
+71 | HOME 188 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+71 | HOME 188 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Chief |  | phone= | email=
+71 | HOME 360 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+71 | HOME 360 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+72 | HOME 325 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+72 | HOME 325 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Chief |  | phone= | email=
+72 | HOME 326 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+72 | HOME 326 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+74 | HOME 209 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+74 | HOME 209 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+74 | HOME 210 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+74 | HOME 210 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+75 | HOME 336 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+75 | HOME 336 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+75 | HOME 338 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+75 | HOME 338 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+76 | HOME 213 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+76 | HOME 213 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+76 | HOME 214 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+76 | HOME 214 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+77 | HOME 203 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+77 | HOME 203 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+77 | HOME 206 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+77 | HOME 206 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+78 | HOME 217 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+78 | HOME 217 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+78 | HOME 222 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+78 | HOME 222 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+79 | HOME 220 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+79 | HOME 220 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+79 | HOME 221 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+79 | HOME 221 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+80 | HOME 225 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+80 | HOME 225 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+80 | HOME 226 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+80 | HOME 226 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+81 | HOME 229 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+81 | HOME 229 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+81 | HOME 230 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+81 | HOME 230 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+83 | HOME 341 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+83 | HOME 341 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+83 | HOME 342 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+83 | HOME 342 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+84 | HOME 233 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+84 | HOME 233 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+84 | HOME 234 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+84 | HOME 234 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+85 | HOME 237 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+85 | HOME 237 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+85 | HOME 239 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+85 | HOME 239 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+86 | HOME 241 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+86 | HOME 241 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+86 | HOME 242 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+86 | HOME 242 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+88 | HOME 201 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+88 | HOME 201 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+88 | HOME 202 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+88 | HOME 202 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+89 | HOME 293 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+89 | HOME 293 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+89 | HOME 294 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी / गुनासो सुन्‍ने अधिकारी |  | phone= | email=
+89 | HOME 294 | general-info | active=1 | deleted=0 | L2 | Information Officer / Grievance Hearing Officer |  | phone= | email=
+90 | HOME 183 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+90 | HOME 183 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+90 | HOME 184 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+90 | HOME 184 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+91 | HOME 328 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख | सि.डि.ई. सतिश सुबेदी | phone= | email=
+91 | HOME 328 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief | S.D.E. Satish Subedi | phone= | email=
+91 | HOME 343 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+91 | HOME 343 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+92 | HOME 346 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+92 | HOME 346 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+92 | HOME 347 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+92 | HOME 347 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+93 | HOME 245 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+93 | HOME 245 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+93 | HOME 246 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+93 | HOME 246 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+94 | HOME 102 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone=9857065921 | email=dropalpa@gmail.com
+94 | HOME 102 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief | नरेन्द्र प्रसाद भट्ट | phone=9857065921 | email=dropalpa@gmail.com
+94 | HOME 190 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी | पवित्रमणी आचार्य | phone=9857077921 | email=dropalpa@gmail.com
+94 | HOME 190 | general-info | active=1 | deleted=0 | L2 | Information Officer | Pabitramani Acharya | phone=9857077921 | email=dropalpa@gmail.com
+95 | HOME 350 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख | शशांक मिश्र | phone= | email=
+95 | HOME 350 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief | Shashank Mishra | phone= | email=
+95 | HOME 351 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी / गुनासो सुन्ने अधिकारी |  | phone= | email=
+95 | HOME 351 | general-info | active=1 | deleted=0 | L2 | Information Officer / Grievance Officer |  | phone= | email=
+96 | HOME 253 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+96 | HOME 253 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+96 | HOME 255 | general-info | active=1 | deleted=0 | L1 | सामान्य जानकारी |  | phone= | email=
+96 | HOME 255 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+97 | HOME 257 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+97 | HOME 257 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+97 | HOME 258 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+97 | HOME 258 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+98 | HOME 281 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+98 | HOME 281 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+98 | HOME 282 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+98 | HOME 282 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+99 | HOME 261 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+99 | HOME 261 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+99 | HOME 262 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+99 | HOME 262 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+100 | HOME 265 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+100 | HOME 265 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+100 | HOME 266 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी | ई. रेशम बहादुर वली | phone=9858047349 | email=resham.woli1985@gmail.com
+100 | HOME 266 | general-info | active=1 | deleted=0 | L2 | Information Officer | Er. Resham Bahadur Oli | phone=9858047349 | email=resham.woli1985@gmail.com
+100 | HOME 1743 | grievance-hearing-officer | active=1 | deleted=0 | L1 | गुनासो सुन्‍ने अधिकारी | ई. आशिष खड्का | phone=9848040420 | email=doraashishkhadka@gmail.com
+100 | HOME 1743 | grievance-hearing-officer | active=1 | deleted=0 | L2 | Grievance Hearing Officer | Er. Aashish Khadka | phone=9848040420 | email=doraashishkhadka@gmail.com
+101 | HOME 354 | dor-spoke-person | active=1 | deleted=0 | L1 | नि.डिभिजन प्रमुख |  | phone= | email=
+101 | HOME 354 | dor-spoke-person | active=1 | deleted=0 | L2 | Act.Division Chief |  | phone= | email=
+101 | HOME 355 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+101 | HOME 355 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+102 | HOME 277 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+102 | HOME 277 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+102 | HOME 278 | general-info | active=1 | deleted=0 | L1 | सूचना तथा गुनासो सुन्ने अधिकारी | बिरेन्द्र बहादुर चन्द | phone=9851133247 | email=drocjirukum@gmail.com
+102 | HOME 278 | general-info | active=1 | deleted=0 | L2 | ईन्जिनियर | Birendra Bdr. Chand | phone=9851133247 | email=drocjirukum@gmail.com
+103 | HOME 273 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख | दिपक कुमार झा | phone=9868812044 | email=
+103 | HOME 273 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief | Dipak Kumar Jha | phone=9868812044 | email=
+103 | HOME 274 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+103 | HOME 274 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+104 | HOME 195 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+104 | HOME 195 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+104 | HOME 197 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी/ईन्जिनियर |  | phone= | email=
+104 | HOME 197 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+105 | HOME 269 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख | इ.नेत्र प्रसाद देवकोटा | phone=9858483802 | email=drosanfe@gmail.com
+105 | HOME 269 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief | Er. Netra Prasad Devkota | phone=9858483802 | email=drosanfe@gmail.com
+105 | HOME 270 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी | इ.देवेन्द्र स्वाँर | phone=9858068798 | email=acdeswar82@gmail.com
+105 | HOME 270 | general-info | active=1 | deleted=0 | L2 | Information Officer | Er.Debendra Swar | phone=9858068798 | email=acdeswar82@gmail.com
+106 | HOME 207 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+106 | HOME 207 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+106 | HOME 208 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+106 | HOME 208 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+113 | HOME 115 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+113 | HOME 115 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+113 | HOME 375 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+113 | HOME 375 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+114 | HOME 285 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+114 | HOME 285 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+114 | HOME 286 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+114 | HOME 286 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+115 | HOME 378 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+115 | HOME 378 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+115 | HOME 379 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+115 | HOME 379 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+115 | HOME 1740 | grievance-hearing-officer | active=0 | deleted=0 | L1 | test | test | phone=000 | email=test@gmail.com
+115 | HOME 1740 | grievance-hearing-officer | active=0 | deleted=0 | L2 | test | test | phone=000 | email=test@gmail.com
+115 | HOME 1741 | additional-officer | active=0 | deleted=0 | L1 | test2 | test2 | phone=000 | email=test2@gmail.com
+115 | HOME 1741 | additional-officer | active=0 | deleted=0 | L2 | test2 | test2 | phone=000 | email=test2@gmail.com
+116 | HOME 289 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+116 | HOME 289 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+116 | HOME 290 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी/गुनासो सुन्‍ने अधिकारी | ई. रुपेश यादव | phone=९७६८००४१३४ | email=hedpokhara@gmail.com
+116 | HOME 290 | general-info | active=1 | deleted=0 | L2 | Information Officer/Grievance Hearing Officer | Er. Rupesh Yadav | phone=९७६८००४१३४ | email=hedpokhara@gmail.com
+116 | HOME 1744 | grievance-hearing-officer | active=0 | deleted=0 | L1 | गुनासो सुन्‍ने अधिकारी | ई. रुपेश यादव | phone=9768004134 | email=hedpokhara@gmail.com
+116 | HOME 1744 | grievance-hearing-officer | active=0 | deleted=0 | L2 | Grievance Hearing Officer | Er. Rupesh Yadav | phone=9768004134 | email=hedpokhara@gmail.com
+117 | HOME 297 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+117 | HOME 297 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+117 | HOME 298 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+117 | HOME 298 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+118 | HOME 382 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+118 | HOME 382 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+118 | HOME 383 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+118 | HOME 383 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+119 | HOME 386 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+119 | HOME 386 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+119 | HOME 387 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+119 | HOME 387 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+120 | HOME 390 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+120 | HOME 390 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Head |  | phone= | email=
+120 | HOME 391 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+120 | HOME 391 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+121 | HOME 394 | dor-spoke-person | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+121 | HOME 394 | dor-spoke-person | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+121 | HOME 395 | general-info | active=1 | deleted=0 | L1 | सामान्य जानकारी |  | phone= | email=
+121 | HOME 395 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+122 | HOME 301 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख तथा सूचना अधिकारी |  | phone= | email=
+122 | HOME 301 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Head and Information Officer |  | phone= | email=
+122 | HOME 302 | general-info | active=1 | deleted=0 | L1 | सामान्य जानकारी |  | phone= | email=
+122 | HOME 302 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+123 | HOME 398 | dor-spoke-person | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+123 | HOME 398 | dor-spoke-person | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+123 | HOME 399 | general-info | active=1 | deleted=0 | L1 | सामान्य जानकारी |  | phone= | email=
+123 | HOME 399 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+124 | HOME 402 | dor-spoke-person | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+124 | HOME 402 | dor-spoke-person | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+124 | HOME 403 | general-info | active=1 | deleted=0 | L1 | सामान्य जानकारी |  | phone= | email=
+124 | HOME 403 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+125 | HOME 309 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+125 | HOME 309 | dor-spoke-person | active=1 | deleted=0 | L2 | Office-Chief |  | phone= | email=
+125 | HOME 310 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+125 | HOME 310 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+126 | HOME 313 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+126 | HOME 313 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Head |  | phone= | email=
+126 | HOME 314 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+126 | HOME 314 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+127 | HOME 363 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख तथा सूचना अधिकारी |  | phone= | email=
+127 | HOME 363 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Head and Information Officer |  | phone= | email=
+127 | HOME 364 | general-info | active=1 | deleted=0 | L1 | उपकरण प्रयाेग सम्बन्धी जानकारी |  | phone= | email=
+127 | HOME 364 | general-info | active=1 | deleted=0 | L2 | Information Regarding Machine Usages |  | phone= | email=
+128 | HOME 305 | dor-spoke-person | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+128 | HOME 305 | dor-spoke-person | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+128 | HOME 306 | general-info | active=1 | deleted=0 | L1 | सामान्य जानकारी |  | phone= | email=
+128 | HOME 306 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+129 | HOME 410 | dor-spoke-person | active=1 | deleted=0 | L1 | सूचना अधिकारी | राम कृष्ण श्रेष्ठ | phone= | email=
+129 | HOME 410 | dor-spoke-person | active=1 | deleted=0 | L2 | Information Officer | RAM KRISHNA SHRESTHA | phone= | email=
+129 | HOME 411 | general-info | active=1 | deleted=0 | L1 | सुचना अधिकारी | राम कृष्ण श्रेष्ठ | phone= | email=
+129 | HOME 411 | general-info | active=1 | deleted=0 | L2 | General Information | RAM KRISHNA SHRESTHA | phone= | email=
+130 | HOME 406 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+130 | HOME 406 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Chief |  | phone= | email=
+130 | HOME 407 | general-info | active=1 | deleted=0 | L1 | सामान्य जानकारी |  | phone= | email=
+130 | HOME 407 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+131 | HOME 358 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख | सि.डि.इ.रमेश चौधरी | phone=9852877773 | email=
+131 | HOME 358 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief | SDE Ramesh Chaudhary | phone=9852877773 | email=
+131 | HOME 359 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+131 | HOME 359 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+131 | HOME 1742 | grievance-hearing-officer | active=1 | deleted=0 | L1 | गुनासो सुन्ने अधिकारी | इ. सुमनराज वस्नेत | phone=9851068440 | email=
+131 | HOME 1742 | grievance-hearing-officer | active=1 | deleted=0 | L2 | Grievance Handling Officer | Er. Suman Raj Basnet | phone=9851068440 | email=
+134 | HOME 415 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना निर्देशक |  | phone= | email=
+134 | HOME 415 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Director |  | phone= | email=
+134 | HOME 416 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+134 | HOME 416 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+136 | HOME 419 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना निर्देशक |  | phone= | email=
+136 | HOME 419 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Director |  | phone= | email=
+136 | HOME 420 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी / उप आयाेजना निर्देशक |  | phone= | email=
+136 | HOME 420 | general-info | active=1 | deleted=0 | L2 | Information Officer / Deputy Project Director |  | phone= | email=
+137 | HOME 431 | dor-spoke-person | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+137 | HOME 431 | dor-spoke-person | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+137 | HOME 432 | general-info | active=1 | deleted=0 | L1 | सामान्य जानकारी |  | phone= | email=
+137 | HOME 432 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+138 | HOME 423 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना निर्देशक |  | phone= | email=
+138 | HOME 423 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Director |  | phone= | email=
+138 | HOME 424 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+138 | HOME 424 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+139 | HOME 427 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना निर्देशक |  | phone= | email=
+139 | HOME 427 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Director |  | phone= | email=
+139 | HOME 428 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+139 | HOME 428 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+140 | HOME 435 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+140 | HOME 435 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+140 | HOME 436 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+140 | HOME 436 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+142 | HOME 439 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+142 | HOME 439 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+142 | HOME 440 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+142 | HOME 440 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+145 | HOME 1443 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+145 | HOME 1443 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+145 | HOME 1444 | general-info | active=1 | deleted=0 | L1 | सामान्य जानकारी |  | phone= | email=
+145 | HOME 1444 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+147 | HOME 475 | dor-spoke-person | active=1 | deleted=0 | L1 | निर्देशक |  | phone= | email=
+147 | HOME 475 | dor-spoke-person | active=1 | deleted=0 | L2 | Director |  | phone= | email=
+147 | HOME 476 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+147 | HOME 476 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+151 | HOME 1561 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+151 | HOME 1561 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Head |  | phone= | email=
+151 | HOME 1562 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+151 | HOME 1562 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+152 | HOME 1212 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+152 | HOME 1212 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+152 | HOME 1213 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+152 | HOME 1213 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+154 | HOME 1617 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+154 | HOME 1617 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Manager |  | phone= | email=
+154 | HOME 1618 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+154 | HOME 1618 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+163 | HOME 446 | general-info | active=1 | deleted=0 | L1 | General Info |  | phone= | email=
+163 | HOME 446 | general-info | active=1 | deleted=0 | L2 | General Info |  | phone= | email=
+164 | HOME 1184 | dor-spoke-person | active=1 | deleted=0 | L1 | प्राेजेक्ट काेअर्डिनेटर |  | phone= | email=
+164 | HOME 1184 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Coordinator |  | phone= | email=
+164 | HOME 1185 | general-info | active=1 | deleted=0 | L1 | गुनासो सुन्ने अधिकारी |  | phone= | email=
+164 | HOME 1185 | general-info | active=1 | deleted=0 | L2 | Grievance Officer |  | phone= | email=
+165 | HOME 450 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+165 | HOME 450 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+165 | HOME 1186 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना निर्देशक |  | phone= | email=
+165 | HOME 1186 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Director |  | phone= | email=
+170 | HOME 1208 | dor-spoke-person | active=1 | deleted=0 | L1 | उप-महानिर्देशक |  | phone= | email=
+170 | HOME 1208 | dor-spoke-person | active=1 | deleted=0 | L2 | Deputy Director General |  | phone= | email=
+170 | HOME 1209 | general-info | active=1 | deleted=0 | L1 | चालु आयोजनाहरु |  | phone= | email=
+170 | HOME 1209 | general-info | active=1 | deleted=0 | L2 | Running Projects |  | phone= | email=
+173 | HOME 451 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+173 | HOME 451 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Manager |  | phone= | email=
+173 | HOME 453 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+173 | HOME 453 | general-info | active=1 | deleted=0 | L2 | Nodal Officer |  | phone= | email=
+174 | HOME 455 | dor-spoke-person | active=1 | deleted=0 | L1 | याेजना प्रमुख |  | phone= | email=
+174 | HOME 455 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+174 | HOME 456 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+174 | HOME 456 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+175 | HOME 459 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+175 | HOME 459 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Head |  | phone= | email=
+175 | HOME 460 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+175 | HOME 460 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+176 | HOME 1363 | dor-spoke-person | active=1 | deleted=0 | L1 | याेजना प्रमुख |  | phone= | email=
+176 | HOME 1363 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+176 | HOME 1364 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+176 | HOME 1364 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+177 | HOME 1541 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+177 | HOME 1541 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+177 | HOME 1542 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+177 | HOME 1542 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+178 | HOME 1436 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+178 | HOME 1436 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+178 | HOME 1437 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+178 | HOME 1437 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+179 | HOME 1565 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+179 | HOME 1565 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Head |  | phone= | email=
+179 | HOME 1566 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+179 | HOME 1566 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+181 | HOME 463 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+181 | HOME 463 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+181 | HOME 1342 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+181 | HOME 1342 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+182 | HOME 1551 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+182 | HOME 1551 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Head |  | phone= | email=
+182 | HOME 1552 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+182 | HOME 1552 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+183 | HOME 464 | dor-spoke-person | active=1 | deleted=0 | L1 | याेजना प्रमुख |  | phone= | email=
+183 | HOME 464 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+183 | HOME 1192 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+183 | HOME 1192 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+185 | HOME 1256 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+185 | HOME 1256 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+185 | HOME 1257 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+185 | HOME 1257 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+187 | HOME 1260 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+187 | HOME 1260 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+187 | HOME 1261 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+187 | HOME 1261 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+188 | HOME 1238 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+188 | HOME 1238 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+188 | HOME 1239 | general-info | active=1 | deleted=0 | L1 | सामान्य जानकारी |  | phone= | email=
+188 | HOME 1239 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+190 | HOME 1439 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+190 | HOME 1439 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+190 | HOME 1440 | general-info | active=1 | deleted=0 | L1 | सामान्य जानकारी |  | phone= | email=
+190 | HOME 1440 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+192 | HOME 467 | dor-spoke-person | active=1 | deleted=0 | L1 | याेजना प्रमुख |  | phone= | email=
+192 | HOME 467 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+192 | HOME 468 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+192 | HOME 468 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+193 | HOME 1180 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख | सि.डि.ई. विजय कुमार साह | phone= | email=
+193 | HOME 1180 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief | SDE Bijay Kumar Sah | phone= | email=
+193 | HOME 1181 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी | ई. श्री  जगदिश चाैधरी | phone= | email=
+193 | HOME 1181 | general-info | active=1 | deleted=0 | L2 | Information Officer | Er. Jagdish Chaudhary | phone= | email=
+194 | HOME 1332 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+194 | HOME 1332 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Manager |  | phone= | email=
+194 | HOME 1333 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+194 | HOME 1333 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+195 | HOME 1264 | dor-spoke-person | active=0 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+195 | HOME 1264 | dor-spoke-person | active=0 | deleted=0 | L2 | Project Chief |  | phone= | email=
+195 | HOME 1265 | general-info | active=1 | deleted=0 | L1 | गुनासो सुन्‍ने अधिकारी/सूचना अधिकारी |  | phone= | email=
+195 | HOME 1265 | general-info | active=1 | deleted=0 | L2 | Grievance Hearing Officer/ Information Officer |  | phone= | email=
+196 | HOME 1286 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+196 | HOME 1286 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+196 | HOME 1287 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+196 | HOME 1287 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+197 | HOME 1633 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+197 | HOME 1633 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+197 | HOME 1634 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+197 | HOME 1634 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+226 | HOME 1447 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+226 | HOME 1447 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+226 | HOME 1448 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+226 | HOME 1448 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+226 | HOME 1745 | grievance-hearing-officer | active=1 | deleted=0 | L1 | गुनासो सुन्ने अधिकारी | बिजय रायमाझी | phone=9846998264 | email=
+226 | HOME 1745 | grievance-hearing-officer | active=1 | deleted=0 | L2 | grievance-hearing-officer | bijaya rayamajhi | phone=9846998264 | email=
+227 | HOME 1349 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+227 | HOME 1349 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+227 | HOME 1350 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+227 | HOME 1350 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+229 | HOME 1270 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+229 | HOME 1270 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+229 | HOME 1271 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+229 | HOME 1271 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+232 | HOME 1292 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+232 | HOME 1292 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+232 | HOME 1293 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+232 | HOME 1293 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+233 | HOME 1306 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+233 | HOME 1306 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+233 | HOME 1307 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+233 | HOME 1307 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+234 | HOME 1336 | dor-spoke-person | active=1 | deleted=0 | L1 | उपमहानिर्देशक |  | phone= | email=
+234 | HOME 1336 | dor-spoke-person | active=1 | deleted=0 | L2 | Deputy Director General |  | phone= | email=
+234 | HOME 1337 | general-info | active=1 | deleted=0 | L1 | चालु आयोजनाहरु |  | phone= | email=
+234 | HOME 1337 | general-info | active=1 | deleted=0 | L2 | Running Projects |  | phone= | email=
+235 | HOME 1316 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+235 | HOME 1316 | dor-spoke-person | active=1 | deleted=0 | L2 | Project In-charge |  | phone= | email=
+235 | HOME 1317 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+235 | HOME 1317 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+237 | HOME 1322 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+237 | HOME 1322 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+237 | HOME 1323 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+237 | HOME 1323 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+238 | HOME 1328 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+238 | HOME 1328 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+238 | HOME 1329 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+238 | HOME 1329 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+242 | HOME 1374 | dor-spoke-person | active=1 | deleted=0 | L1 | याेजना प्रमुख |  | phone= | email=
+242 | HOME 1374 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+242 | HOME 1375 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+242 | HOME 1375 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+243 | HOME 1380 | dor-spoke-person | active=1 | deleted=0 | L1 | याेजना प्रमुख |  | phone= | email=
+243 | HOME 1380 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+243 | HOME 1381 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+243 | HOME 1381 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+244 | HOME 1386 | dor-spoke-person | active=1 | deleted=0 | L1 | महाशाखा प्रमुख |  | phone= | email=
+244 | HOME 1386 | dor-spoke-person | active=1 | deleted=0 | L2 | Chief of the Branch |  | phone= | email=
+244 | HOME 1387 | general-info | active=1 | deleted=0 | L1 | पुल सेक्टरहरु |  | phone= | email=
+244 | HOME 1387 | general-info | active=1 | deleted=0 | L2 | Bridge Sectors |  | phone= | email=
+245 | HOME 1396 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+245 | HOME 1396 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+245 | HOME 1397 | general-info | active=1 | deleted=0 | L1 | नविन कुमार साह |  | phone= | email=
+245 | HOME 1397 | general-info | active=1 | deleted=0 | L2 | Nabin Kumar Shah |  | phone= | email=
+246 | HOME 1402 | dor-spoke-person | active=1 | deleted=0 | L1 | उपमहानिर्देशक |  | phone= | email=
+246 | HOME 1402 | dor-spoke-person | active=1 | deleted=0 | L2 | Deputy Director General |  | phone= | email=
+246 | HOME 1403 | general-info | active=1 | deleted=0 | L1 | यान्त्रिक तालिम केन्द्र |  | phone= | email=
+246 | HOME 1403 | general-info | active=1 | deleted=0 | L2 | Mechanical Training Center |  | phone= | email=
+247 | HOME 1408 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+247 | HOME 1408 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Head |  | phone= | email=
+247 | HOME 1409 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+247 | HOME 1409 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+248 | HOME 1414 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+248 | HOME 1414 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Head |  | phone= | email=
+248 | HOME 1415 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+248 | HOME 1415 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+249 | HOME 1420 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+249 | HOME 1420 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Head |  | phone= | email=
+249 | HOME 1421 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+249 | HOME 1421 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+250 | HOME 1426 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+250 | HOME 1426 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Head |  | phone= | email=
+250 | HOME 1427 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+250 | HOME 1427 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+251 | HOME 1432 | dor-spoke-person | active=1 | deleted=0 | L1 | डिभिजन प्रमुख |  | phone= | email=
+251 | HOME 1432 | dor-spoke-person | active=1 | deleted=0 | L2 | Division Chief |  | phone= | email=
+251 | HOME 1433 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+251 | HOME 1433 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+252 | HOME 1457 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+252 | HOME 1457 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Chief |  | phone= | email=
+252 | HOME 1458 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+252 | HOME 1458 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+253 | HOME 1463 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+253 | HOME 1463 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+253 | HOME 1464 | general-info | active=1 | deleted=0 | L1 | सामान्य जानकारी |  | phone= | email=
+253 | HOME 1464 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+254 | HOME 1469 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+254 | HOME 1469 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Director |  | phone= | email=
+254 | HOME 1470 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+254 | HOME 1470 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+255 | HOME 1475 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+255 | HOME 1475 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+255 | HOME 1476 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+255 | HOME 1476 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+256 | HOME 1481 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+256 | HOME 1481 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+256 | HOME 1482 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+256 | HOME 1482 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+257 | HOME 1487 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+257 | HOME 1487 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+257 | HOME 1488 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+257 | HOME 1488 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+258 | HOME 1493 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+258 | HOME 1493 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+258 | HOME 1494 | general-info | active=1 | deleted=0 | L1 | सामान्य जानकारी |  | phone= | email=
+258 | HOME 1494 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+259 | HOME 1499 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+259 | HOME 1499 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+259 | HOME 1500 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+259 | HOME 1500 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+260 | HOME 1505 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+260 | HOME 1505 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+260 | HOME 1506 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+260 | HOME 1506 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+261 | HOME 1511 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+261 | HOME 1511 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+261 | HOME 1512 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+261 | HOME 1512 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+262 | HOME 1517 | dor-spoke-person | active=1 | deleted=0 | L1 | याेजना प्रमुख |  | phone= | email=
+262 | HOME 1517 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+262 | HOME 1518 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+262 | HOME 1518 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+263 | HOME 1523 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+263 | HOME 1523 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+263 | HOME 1524 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=sushil.paudel78@gmail.com
+263 | HOME 1524 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=sushil.paudel78@gmail.com
+264 | HOME 1529 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+264 | HOME 1529 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+264 | HOME 1530 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+264 | HOME 1530 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+265 | HOME 1535 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+265 | HOME 1535 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+265 | HOME 1536 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+265 | HOME 1536 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+267 | HOME 1547 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+267 | HOME 1547 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+267 | HOME 1548 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+267 | HOME 1548 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+268 | HOME 1557 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख | इ. रमेश भट्टराई | phone=9858057311 | email=
+268 | HOME 1557 | dor-spoke-person | active=1 | deleted=0 | L2 | Chief Project | Er. Ramesh Bhattarai | phone=9858057311 | email=
+268 | HOME 1558 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+268 | HOME 1558 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+269 | HOME 1571 | dor-spoke-person | active=1 | deleted=0 | L1 | कार्यालय प्रमुख |  | phone= | email=
+269 | HOME 1571 | dor-spoke-person | active=1 | deleted=0 | L2 | Office Head |  | phone= | email=
+269 | HOME 1572 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+269 | HOME 1572 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+270 | HOME 1577 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+270 | HOME 1577 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+270 | HOME 1578 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+270 | HOME 1578 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+271 | HOME 1583 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+271 | HOME 1583 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+271 | HOME 1584 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+271 | HOME 1584 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+272 | HOME 1589 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमूख |  | phone= | email=
+272 | HOME 1589 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+272 | HOME 1590 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+272 | HOME 1590 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+273 | HOME 1595 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+273 | HOME 1595 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+273 | HOME 1596 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+273 | HOME 1596 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+274 | HOME 1601 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+274 | HOME 1601 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+274 | HOME 1602 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+274 | HOME 1602 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+275 | HOME 1607 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+275 | HOME 1607 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+275 | HOME 1608 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+275 | HOME 1608 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+276 | HOME 1613 | dor-spoke-person | active=1 | deleted=0 | L1 | निमित्त याेजना प्रमुख | देवेन्द्र भट्टराई | phone=9858322699 | email=bhattaraidevendra70@gmail.com
+276 | HOME 1613 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Manager | Devendra Bhattarai | phone=9858322699 | email=bhattaraidevendra70@gmail.com
+276 | HOME 1614 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+276 | HOME 1614 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+277 | HOME 1623 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख / सूचना अधिकारी |  | phone= | email=
+277 | HOME 1623 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief / Information Officer |  | phone= | email=
+277 | HOME 1624 | general-info | active=1 | deleted=0 | L1 | सामान्य जानकारी |  | phone= | email=
+277 | HOME 1624 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+278 | HOME 1629 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+278 | HOME 1629 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+278 | HOME 1630 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+278 | HOME 1630 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+279 | HOME 1639 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+279 | HOME 1639 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Manager |  | phone= | email=
+279 | HOME 1640 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+279 | HOME 1640 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+280 | HOME 1645 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+280 | HOME 1645 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+280 | HOME 1646 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+280 | HOME 1646 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+281 | HOME 1651 | dor-spoke-person | active=1 | deleted=0 | L1 | योजना प्रमुख |  | phone= | email=
+281 | HOME 1651 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+281 | HOME 1652 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+281 | HOME 1652 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+282 | HOME 1657 | dor-spoke-person | active=1 | deleted=0 | L1 | नि योजना प्रमुख |  | phone= | email=
+282 | HOME 1657 | dor-spoke-person | active=1 | deleted=0 | L2 | Act. Project Chief |  | phone= | email=
+282 | HOME 1658 | general-info | active=0 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+282 | HOME 1658 | general-info | active=0 | deleted=0 | L2 | Information Officer |  | phone= | email=
+283 | HOME 1663 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+283 | HOME 1663 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+283 | HOME 1664 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+283 | HOME 1664 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+284 | HOME 1669 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख तथा सूचना अधिकारी |  | phone= | email=
+284 | HOME 1669 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief and Information Officer |  | phone= | email=
+284 | HOME 1670 | general-info | active=1 | deleted=0 | L1 | सामान्य जानकारी |  | phone= | email=
+284 | HOME 1670 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+285 | HOME 1681 | dor-spoke-person | active=1 | deleted=0 | L1 | शाखा प्रमुख |  | phone= | email=
+285 | HOME 1681 | dor-spoke-person | active=1 | deleted=0 | L2 | Unit Chief |  | phone= | email=
+285 | HOME 1682 | general-info | active=1 | deleted=0 | L1 | ICT कर्मचारीहरु |  | phone= | email=
+285 | HOME 1682 | general-info | active=1 | deleted=0 | L2 | ICT Staffs |  | phone= | email=
+286 | HOME 1677 | dor-spoke-person | active=1 | deleted=0 | L1 | याेजना प्रमुख |  | phone= | email=
+286 | HOME 1677 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+286 | HOME 1678 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+286 | HOME 1678 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+287 | HOME 1687 | dor-spoke-person | active=1 | deleted=0 | L1 | याेजना प्रमुख (निमित्त) |  | phone= | email=
+287 | HOME 1687 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief (Acting) |  | phone= | email=
+287 | HOME 1688 | general-info | active=1 | deleted=0 | L1 | कार्यालय सम्बन्धी जानकारी |  | phone= | email=
+287 | HOME 1688 | general-info | active=1 | deleted=0 | L2 | General Information about the Office |  | phone= | email=
+288 | HOME 1693 | dor-spoke-person | active=1 | deleted=0 | L1 | याेजना प्रमुख |  | phone= | email=
+288 | HOME 1693 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Manager |  | phone= | email=
+288 | HOME 1694 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+288 | HOME 1694 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+289 | HOME 1699 | dor-spoke-person | active=1 | deleted=0 | L1 | याेजना प्रमुख |  | phone= | email=
+289 | HOME 1699 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Manager |  | phone= | email=
+289 | HOME 1700 | general-info | active=1 | deleted=0 | L1 | Information Officer |  | phone= | email=
+289 | HOME 1700 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+290 | HOME 1705 | dor-spoke-person | active=1 | deleted=0 | L1 | याेजना प्रमुख |  | phone= | email=
+290 | HOME 1705 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+290 | HOME 1706 | general-info | active=0 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+290 | HOME 1706 | general-info | active=0 | deleted=0 | L2 | Information Officer |  | phone= | email=
+291 | HOME 1711 | dor-spoke-person | active=1 | deleted=0 | L1 | याेजना प्रमुख |  | phone= | email=
+291 | HOME 1711 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+291 | HOME 1712 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+291 | HOME 1712 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
+292 | HOME 1718 | general-info | active=1 | deleted=0 | L1 | मुख्य कार्यहरु |  | phone= | email=
+292 | HOME 1718 | general-info | active=1 | deleted=0 | L2 | General Tasks |  | phone= | email=
+292 | HOME 1719 | dor-spoke-person | active=1 | deleted=0 | L1 | उप-महानिर्देशक |  | phone= | email=
+292 | HOME 1719 | dor-spoke-person | active=1 | deleted=0 | L2 | Deputy Director General |  | phone= | email=
+293 | HOME 1724 | dor-spoke-person | active=1 | deleted=0 | L1 | याेजना प्रमुख |  | phone= | email=
+293 | HOME 1724 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Chief |  | phone= | email=
+293 | HOME 1725 | general-info | active=1 | deleted=0 | L1 | साधारण जानकारी |  | phone= | email=
+293 | HOME 1725 | general-info | active=1 | deleted=0 | L2 | General Information |  | phone= | email=
+295 | HOME 1732 | dor-spoke-person | active=1 | deleted=0 | L1 | आयोजना प्रमुख |  | phone= | email=
+295 | HOME 1732 | dor-spoke-person | active=1 | deleted=0 | L2 | Project Manager |  | phone= | email=
+295 | HOME 1733 | general-info | active=1 | deleted=0 | L1 | सूचना अधिकारी |  | phone= | email=
+295 | HOME 1733 | general-info | active=1 | deleted=0 | L2 | Information Officer |  | phone= | email=
 doradmin@dorweb:/var/www/dor$
