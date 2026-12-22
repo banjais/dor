@@ -1,3698 +1,829 @@
-doradmin@dorweb:/var/www/dor$ cd /var/www/dor
+oradmin@dorweb:/var/www/dor$ cd /var/www/dor
 
 php artisan tinker --execute='
 use Illuminate\Support\Facades\DB;
 
-$groups = [
-    "chetan.dor@gmail.com" => [1959,2416],
-    "chy.krishna15@gmail.com" => [982,2128],
-    "dbdurgabaral@gmail.com" => [923,1956],
-    "pdhami797@gmail.com" => [1352,1419],
-    "poras.gnp@gmail.com" => [233,1482],
-    "poweredbymanish@gmail.com" => [481,1141],
-    "ramala99@gmail.com" => [1187,2349],
-    "ramkumardeo2@gmail.com" => [238,1969],
-    "rikesh089@gmail.com" => [594,1805,2435],
-    "rjcivil100@gmail.com" => [1353,2353],
-    "sahdipendra914@gmail.com" => [116,1490],
-    "sarmatularam@gmail.com" => [1351,2351],
-    "shambhuacharya040@gmail.com" => [1014,2211],
-    "subodhrawal1234@gmail.com" => [1354,2354],
-    "tekendrabk721@gmail.com" => [167,597],
-];
+$groups = DB::table("employee_contacts as c")
+    ->join("employees as e", "e.id", "=", "c.employee_master_id")
+    ->where("c.contact_type", "email")
+    ->whereNull("e.deleted_at")
+    ->selectRaw("LOWER(TRIM(pndc_c.contact_value)) as email, GROUP_CONCAT(DISTINCT pndc_c.employee_master_id ORDER BY pndc_c.employee_master_id) as ids")
+    ->groupByRaw("LOWER(TRIM(pndc_c.contact_value))")
+    ->havingRaw("COUNT(DISTINCT pndc_c.employee_master_id) > 1")
+    ->orderBy("email")->get();
 
-foreach ($groups as $email => $ids) {
-    echo "\n\n========== {$email} | Employees: ".implode(",", $ids)." ==========\n";
+foreach ($groups as $g) {
+    $ids = array_map("intval", explode(",", $g->ids));
+    echo "\n========== {$g->email} ==========\n";
 
-    echo "\n--- EMPLOYEES ---\n";
-    dump(DB::table("employees")->whereIn("id",$ids)->orderBy("id")->get());
+    foreach (DB::table("employees")->whereIn("id", $ids)->get() as $e) {
+        $names = DB::table("employee_details")
+            ->where("employee_master_id", $e->id)
+            ->pluck("full_name", "language_id")->toArray();
 
-    echo "\n--- EMPLOYEE DETAILS ---\n";
-    dump(DB::table("employee_details")->whereIn("employee_master_id",$ids)->orderBy("employee_master_id")->get());
+        $assignments = DB::table("employee_office_assignments")
+            ->where("employee_master_id", $e->id)
+            ->whereNull("valid_to")
+            ->get(["office_id", "designation", "is_primary", "active_primary_employee_id"]);
 
-    echo "\n--- CONTACTS ---\n";
-    dump(DB::table("employee_contacts")->whereIn("employee_master_id",$ids)->orderBy("employee_master_id")->get());
+        $legacy = DB::table("employee_legacy_mappings")
+            ->where("employee_master_id", $e->id)
+            ->get(["legacy_staff_id", "legacy_office_id", "legacy_is_active", "legacy_is_deleted"]);
 
-    echo "\n--- OFFICE ASSIGNMENTS ---\n";
-    dump(DB::table("employee_office_assignments")->whereIn("employee_master_id",$ids)->orderBy("employee_master_id")->get());
-
-    echo "\n--- LEGACY MAPPINGS ---\n";
-    dump(DB::table("employee_legacy_mappings")->whereIn("employee_master_id",$ids)->orderBy("employee_master_id")->get());
+        echo "EMP {$e->id} | PIS ".($e->employee_id ?? "-")
+            ." | verified {$e->is_verified} | status {$e->employment_status}\n";
+        echo "  NAME: ".($names[1] ?? "-")." / ".($names[2] ?? "-")."\n";
+        echo "  ASSIGNMENTS: ".json_encode($assignments->toArray(), JSON_UNESCAPED_UNICODE)."\n";
+        echo "  LEGACY: ".json_encode($legacy->toArray(), JSON_UNESCAPED_UNICODE)."\n";
+    }
 }
 '
 
-
-========== chetan.dor@gmail.com | Employees: 1959,2416 ==========
-
---- EMPLOYEES ---
-Illuminate\Support\Collection^ {#7571
-  #items: array:2 [
-    0 => {#7570
-      +"id": 1959
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-      +"deleted_at": null
-    }
-    1 => {#7567
-      +"id": 2416
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-      +"deleted_at": null
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
-
---- EMPLOYEE DETAILS ---
-Illuminate\Support\Collection^ {#7560
-  #items: array:4 [
-    0 => {#7570
-      +"id": 3917
-      +"employee_master_id": 1959
-      +"language_id": 1
-      +"full_name": "श्री चेतन कुमार मण्डल"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-    1 => {#7565
-      +"id": 3918
-      +"employee_master_id": 1959
-      +"language_id": 2
-      +"full_name": "Er. Chetan Kumar Mandal"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-    2 => {#7566
-      +"id": 4831
-      +"employee_master_id": 2416
-      +"language_id": 1
-      +"full_name": "ई. चेतन कुमार मण्डल"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-    3 => {#6945
-      +"id": 4832
-      +"employee_master_id": 2416
-      +"language_id": 2
-      +"full_name": "Er. Chetan Kumar Mandal"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
---- CONTACTS ---
-Illuminate\Support\Collection^ {#7570
-  #items: array:2 [
-    0 => {#7566
-      +"id": 612
-      +"employee_master_id": 1959
-      +"contact_type": "email"
-      +"contact_value": "chetan.dor@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-    1 => {#7568
-      +"id": 774
-      +"employee_master_id": 2416
-      +"contact_type": "email"
-      +"contact_value": "chetan.dor@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
-
---- OFFICE ASSIGNMENTS ---
-Illuminate\Support\Collection^ {#7561
-  #items: array:2 [
-    0 => {#7566
-      +"id": 1802
-      +"employee_master_id": 1959
-      +"office_id": 80
-      +"designation": "Engineer"
-      +"designation_id": 8
-      +"designation_master_id": 8
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 3860"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-      +"active_primary_employee_id": 1959
-    }
-    1 => {#7564
-      +"id": 2254
-      +"employee_master_id": 2416
-      +"office_id": 197
-      +"designation": "Engineer"
-      +"designation_id": 8
-      +"designation_master_id": 8
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 4453"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-      +"active_primary_employee_id": 2416
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
---- LEGACY MAPPINGS ---
-Illuminate\Support\Collection^ {#7567
-  #items: array:2 [
-    0 => {#7566
-      +"legacy_staff_id": 3860
-      +"employee_master_id": 1959
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 80
-      +"legacy_designation_id": 8
-      +"legacy_level_id": 3
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Engineer"
-      +"legacy_level_heading": "Third Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "chetan.dor@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 4
-      +"legacy_created_by": 14
-      +"legacy_updated_by": null
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2025-09-24 05:31:30"
-      +"legacy_updated_at": "2026-01-02 05:45:30"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-    1 => {#6945
-      +"legacy_staff_id": 4453
-      +"employee_master_id": 2416
-      +"mapping_status": "pending"
-      +"mapping_remarks": "Imported from Legacy Staff. Review pending."
-      +"legacy_office_id": 197
-      +"legacy_designation_id": 8
-      +"legacy_level_id": null
-      +"legacy_service_id": null
-      +"legacy_group_id": null
-      +"legacy_subgroup_id": null
-      +"legacy_designation_heading": "Engineer"
-      +"legacy_level_heading": null
-      +"legacy_service_heading": null
-      +"legacy_group_heading": null
-      +"legacy_subgroup_heading": null
-      +"legacy_attachment": null
-      +"legacy_gender": null
-      +"legacy_email_address": "chetan.dor@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 1
-      +"legacy_created_by": 358
-      +"legacy_updated_by": 358
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2026-12-15 12:02:11"
-      +"legacy_updated_at": "2026-12-15 12:02:11"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
-
-
-========== chy.krishna15@gmail.com | Employees: 982,2128 ==========
-
---- EMPLOYEES ---
-Illuminate\Support\Collection^ {#7573
-  #items: array:2 [
-    0 => {#7566
-      +"id": 982
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-      +"deleted_at": null
-    }
-    1 => {#7568
-      +"id": 2128
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-      +"deleted_at": null
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
-
---- EMPLOYEE DETAILS ---
-Illuminate\Support\Collection^ {#7560
-  #items: array:4 [
-    0 => {#7566
-      +"id": 1963
-      +"employee_master_id": 982
-      +"language_id": 1
-      +"full_name": "कृष्ण कुमार चौधरी"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    1 => {#7564
-      +"id": 1964
-      +"employee_master_id": 982
-      +"language_id": 2
-      +"full_name": "Krishna Kumar Chaudhary"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    2 => {#7565
-      +"id": 4255
-      +"employee_master_id": 2128
-      +"language_id": 1
-      +"full_name": "श्री कृष्ण कुमार चौधरी"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-    3 => {#6945
-      +"id": 4256
-      +"employee_master_id": 2128
-      +"language_id": 2
-      +"full_name": "Krishna Kumar Chaudhary"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
---- CONTACTS ---
-Illuminate\Support\Collection^ {#7566
-  #items: array:2 [
-    0 => {#7565
-      +"id": 298
-      +"employee_master_id": 982
-      +"contact_type": "email"
-      +"contact_value": "chy.krishna15@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    1 => {#7563
-      +"id": 674
-      +"employee_master_id": 2128
-      +"contact_type": "email"
-      +"contact_value": "chy.krishna15@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
-
---- OFFICE ASSIGNMENTS ---
-Illuminate\Support\Collection^ {#7562
-  #items: array:2 [
-    0 => {#7565
-      +"id": 856
-      +"employee_master_id": 982
-      +"office_id": 81
-      +"designation": "Sub Engineer"
-      +"designation_id": 23
-      +"designation_master_id": 23
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 2017"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-      +"active_primary_employee_id": 982
-    }
-    1 => {#7561
-      +"id": 1969
-      +"employee_master_id": 2128
-      +"office_id": 78
-      +"designation": "Sub Engineer"
-      +"designation_id": 23
-      +"designation_master_id": 23
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 4102"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-      +"active_primary_employee_id": 2128
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
---- LEGACY MAPPINGS ---
-Illuminate\Support\Collection^ {#7568
-  #items: array:2 [
-    0 => {#7565
-      +"legacy_staff_id": 2017
-      +"employee_master_id": 982
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 81
-      +"legacy_designation_id": 23
-      +"legacy_level_id": 4
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Sub Engineer"
-      +"legacy_level_heading": "Non Gazatted First Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "chy.krishna15@gmail.com"
-      +"legacy_office_join_date": "0000-00-00"
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 69
-      +"legacy_created_by": 15
-      +"legacy_updated_by": 15
-      +"legacy_is_active": "0"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2020-11-29 07:41:22"
-      +"legacy_updated_at": "2026-11-30 14:17:34"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    1 => {#6945
-      +"legacy_staff_id": 4102
-      +"employee_master_id": 2128
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 78
-      +"legacy_designation_id": 23
-      +"legacy_level_id": 4
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Sub Engineer"
-      +"legacy_level_heading": "Non Gazatted First Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "chy.krishna15@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 19
-      +"legacy_created_by": 12
-      +"legacy_updated_by": 12
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2026-04-10 05:48:50"
-      +"legacy_updated_at": "2026-04-10 09:30:52"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
-
-
-========== dbdurgabaral@gmail.com | Employees: 923,1956 ==========
-
---- EMPLOYEES ---
-Illuminate\Support\Collection^ {#7567
-  #items: array:2 [
-    0 => {#7565
-      +"id": 923
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-      +"deleted_at": null
-    }
-    1 => {#7563
-      +"id": 1956
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-      +"deleted_at": null
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
-
---- EMPLOYEE DETAILS ---
-Illuminate\Support\Collection^ {#7560
-  #items: array:4 [
-    0 => {#7565
-      +"id": 1845
-      +"employee_master_id": 923
-      +"language_id": 1
-      +"full_name": "दुर्गा प्रसाद बराल"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    1 => {#7561
-      +"id": 1846
-      +"employee_master_id": 923
-      +"language_id": 2
-      +"full_name": "Durga Prasad Baral"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    2 => {#7564
-      +"id": 3911
-      +"employee_master_id": 1956
-      +"language_id": 1
-      +"full_name": "दुर्गा प्रसाद बराल"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-    3 => {#6945
-      +"id": 3912
-      +"employee_master_id": 1956
-      +"language_id": 2
-      +"full_name": "Durga Prasad Baral"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
---- CONTACTS ---
-Illuminate\Support\Collection^ {#7565
-  #items: array:2 [
-    0 => {#7564
-      +"id": 268
-      +"employee_master_id": 923
-      +"contact_type": "email"
-      +"contact_value": "dbdurgabaral@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    1 => {#7555
-      +"id": 609
-      +"employee_master_id": 1956
-      +"contact_type": "email"
-      +"contact_value": "dbdurgabaral@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
-
---- OFFICE ASSIGNMENTS ---
-Illuminate\Support\Collection^ {#7570
-  #items: array:2 [
-    0 => {#7564
-      +"id": 799
-      +"employee_master_id": 923
-      +"office_id": 81
-      +"designation": "Nayab Subba"
-      +"designation_id": 21
-      +"designation_master_id": 21
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 1896"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-      +"active_primary_employee_id": 923
-    }
-    1 => {#7562
-      +"id": 1799
-      +"employee_master_id": 1956
-      +"office_id": 238
-      +"designation": "Nayab Subba"
-      +"designation_id": 21
-      +"designation_master_id": 21
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 3856"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-      +"active_primary_employee_id": 1956
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
---- LEGACY MAPPINGS ---
-Illuminate\Support\Collection^ {#7563
-  #items: array:2 [
-    0 => {#7564
-      +"legacy_staff_id": 1896
-      +"employee_master_id": 923
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 81
-      +"legacy_designation_id": 21
-      +"legacy_level_id": 4
-      +"legacy_service_id": 2
-      +"legacy_group_id": 3
-      +"legacy_subgroup_id": 0
-      +"legacy_designation_heading": "Nayab Subba"
-      +"legacy_level_heading": "Non Gazatted First Class"
-      +"legacy_service_heading": "Administration"
-      +"legacy_group_heading": "General Administration"
-      +"legacy_subgroup_heading": null
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "dbdurgabaral@gmail.com"
-      +"legacy_office_join_date": "0000-00-00"
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 44
-      +"legacy_created_by": 15
-      +"legacy_updated_by": null
-      +"legacy_is_active": "0"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2020-03-30 03:21:13"
-      +"legacy_updated_at": "2026-11-30 14:17:34"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    1 => {#6945
-      +"legacy_staff_id": 3856
-      +"employee_master_id": 1956
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 238
-      +"legacy_designation_id": 21
-      +"legacy_level_id": 4
-      +"legacy_service_id": 2
-      +"legacy_group_id": 3
-      +"legacy_subgroup_id": null
-      +"legacy_designation_heading": "Nayab Subba"
-      +"legacy_level_heading": "Non Gazatted First Class"
-      +"legacy_service_heading": "Administration"
-      +"legacy_group_heading": "General Administration"
-      +"legacy_subgroup_heading": null
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "dbdurgabaral@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 0
-      +"legacy_created_by": 340
-      +"legacy_updated_by": 340
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2025-09-18 06:20:13"
-      +"legacy_updated_at": "2025-09-18 06:20:13"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
-
-
-========== pdhami797@gmail.com | Employees: 1352,1419 ==========
-
---- EMPLOYEES ---
-Illuminate\Support\Collection^ {#7568
-  #items: array:2 [
-    0 => {#7564
-      +"id": 1352
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-      +"deleted_at": null
-    }
-    1 => {#7555
-      +"id": 1419
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-      +"deleted_at": null
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
-
---- EMPLOYEE DETAILS ---
-Illuminate\Support\Collection^ {#7560
-  #items: array:4 [
-    0 => {#7564
-      +"id": 2703
-      +"employee_master_id": 1352
-      +"language_id": 1
-      +"full_name": "पंकज सिह धामी"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    1 => {#7562
-      +"id": 2704
-      +"employee_master_id": 1352
-      +"language_id": 2
-      +"full_name": "Pankaj Singh Dhami"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    2 => {#7561
-      +"id": 2837
-      +"employee_master_id": 1419
-      +"language_id": 1
-      +"full_name": "ई. पंकज सिंह धामी"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    3 => {#6945
-      +"id": 2838
-      +"employee_master_id": 1419
-      +"language_id": 2
-      +"full_name": "Er. Pankaj Singh Dhami"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
---- CONTACTS ---
-Illuminate\Support\Collection^ {#7564
-  #items: array:2 [
-    0 => {#7561
-      +"id": 401
-      +"employee_master_id": 1352
-      +"contact_type": "email"
-      +"contact_value": "pdhami797@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    1 => {#7557
-      +"id": 413
-      +"employee_master_id": 1419
-      +"contact_type": "email"
-      +"contact_value": "pdhami797@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
-
---- OFFICE ASSIGNMENTS ---
-Illuminate\Support\Collection^ {#7566
-  #items: array:1 [
-    0 => {#7561
-      +"id": 1266
-      +"employee_master_id": 1419
-      +"office_id": 103
-      +"designation": "Engineer"
-      +"designation_id": 8
-      +"designation_master_id": 8
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 2906"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-      +"active_primary_employee_id": 1419
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
---- LEGACY MAPPINGS ---
-Illuminate\Support\Collection^ {#7570
-  #items: array:2 [
-    0 => {#7562
-      +"legacy_staff_id": 2727
-      +"employee_master_id": 1352
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 231
-      +"legacy_designation_id": 8
-      +"legacy_level_id": 3
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Engineer"
-      +"legacy_level_heading": "Third Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "pdhami797@gmail.com"
-      +"legacy_office_join_date": "2022-09-25"
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 0
-      +"legacy_created_by": 272
-      +"legacy_updated_by": null
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2023-02-20 06:23:15"
-      +"legacy_updated_at": "2026-09-18 06:39:35"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    1 => {#7557
-      +"legacy_staff_id": 2906
-      +"employee_master_id": 1419
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 103
-      +"legacy_designation_id": 8
-      +"legacy_level_id": 3
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Engineer"
-      +"legacy_level_heading": "Third Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "pdhami797@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 5
-      +"legacy_created_by": 37
-      +"legacy_updated_by": null
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2023-07-18 15:18:54"
-      +"legacy_updated_at": "2026-04-29 11:17:54"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
-
-
-========== poras.gnp@gmail.com | Employees: 233,1482 ==========
-
---- EMPLOYEES ---
-Illuminate\Support\Collection^ {#7555
-  #items: array:2 [
-    0 => {#7562
-      +"id": 233
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-      +"deleted_at": null
-    }
-    1 => {#7564
-      +"id": 1482
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:10"
-      +"updated_at": "2026-12-16 17:10:10"
-      +"deleted_at": null
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
-
---- EMPLOYEE DETAILS ---
-Illuminate\Support\Collection^ {#7563
-  #items: array:4 [
-    0 => {#7562
-      +"id": 465
-      +"employee_master_id": 233
-      +"language_id": 1
-      +"full_name": "गिरीश नन्दन प्रसाद पोरस"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    1 => {#7561
-      +"id": 466
-      +"employee_master_id": 233
-      +"language_id": 2
-      +"full_name": "Girish Nandan Prasad Poras"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    2 => {#7571
-      +"id": 2963
-      +"employee_master_id": 1482
-      +"language_id": 1
-      +"full_name": "गिरीश नन्दन प्रसाद पोरस"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:10"
-      +"updated_at": "2026-12-16 17:10:10"
-    }
-    3 => {#7557
-      +"id": 2964
-      +"employee_master_id": 1482
-      +"language_id": 2
-      +"full_name": "Girish Nandan Prasad Poras"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:10"
-      +"updated_at": "2026-12-16 17:10:10"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
---- CONTACTS ---
-Illuminate\Support\Collection^ {#7562
-  #items: array:2 [
-    0 => {#7571
-      +"id": 134
-      +"employee_master_id": 233
-      +"contact_type": "email"
-      +"contact_value": "poras.gnp@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": "2026-01-29"
-      +"valid_to": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    1 => {#7560
-      +"id": 436
-      +"employee_master_id": 1482
-      +"contact_type": "email"
-      +"contact_value": "poras.gnp@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:10"
-      +"updated_at": "2026-12-16 17:10:10"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
-
---- OFFICE ASSIGNMENTS ---
-Illuminate\Support\Collection^ {#7565
-  #items: array:2 [
-    0 => {#7571
-      +"id": 233
-      +"employee_master_id": 233
-      +"office_id": 275
-      +"designation": "Engineer"
-      +"designation_id": 8
-      +"designation_master_id": 8
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": "2026-01-29"
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 4231"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-      +"active_primary_employee_id": 233
-    }
-    1 => {#7566
-      +"id": 1329
-      +"employee_master_id": 1482
-      +"office_id": 81
-      +"designation": "Engineer"
-      +"designation_id": 8
-      +"designation_master_id": 8
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 3028"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:10"
-      +"updated_at": "2026-12-16 17:10:10"
-      +"active_primary_employee_id": 1482
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
---- LEGACY MAPPINGS ---
-Illuminate\Support\Collection^ {#7564
-  #items: array:2 [
-    0 => {#7571
-      +"legacy_staff_id": 4231
-      +"employee_master_id": 233
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 275
-      +"legacy_designation_id": 8
-      +"legacy_level_id": 3
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Engineer"
-      +"legacy_level_heading": "Third Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "poras.gnp@gmail.com"
-      +"legacy_office_join_date": "2026-01-29"
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 2
-      +"legacy_created_by": 311
-      +"legacy_updated_by": 311
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2026-05-08 05:09:31"
-      +"legacy_updated_at": "2026-05-08 05:14:32"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    1 => {#7557
-      +"legacy_staff_id": 3028
-      +"employee_master_id": 1482
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 81
-      +"legacy_designation_id": 8
-      +"legacy_level_id": 3
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Engineer"
-      +"legacy_level_heading": "Third Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "poras.gnp@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 21
-      +"legacy_created_by": 15
-      +"legacy_updated_by": 15
-      +"legacy_is_active": "0"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2023-11-24 04:59:21"
-      +"legacy_updated_at": "2026-11-30 14:17:34"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:10"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
-
-
-========== poweredbymanish@gmail.com | Employees: 481,1141 ==========
-
---- EMPLOYEES ---
-Illuminate\Support\Collection^ {#7570
-  #items: array:2 [
-    0 => {#7571
-      +"id": 481
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:07"
-      +"updated_at": "2026-12-16 17:10:07"
-      +"deleted_at": null
-    }
-    1 => {#7560
-      +"id": 1141
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-      +"deleted_at": null
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
-
---- EMPLOYEE DETAILS ---
-Illuminate\Support\Collection^ {#7563
-  #items: array:4 [
-    0 => {#7571
-      +"id": 961
-      +"employee_master_id": 481
-      +"language_id": 1
-      +"full_name": "मनिष  महतो"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:07"
-      +"updated_at": "2026-12-16 17:10:07"
-    }
-    1 => {#7566
-      +"id": 962
-      +"employee_master_id": 481
-      +"language_id": 2
-      +"full_name": "Manish Mahato"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:07"
-      +"updated_at": "2026-12-16 17:10:07"
-    }
-    2 => {#7561
-      +"id": 2281
-      +"employee_master_id": 1141
-      +"language_id": 1
-      +"full_name": "मनिष महतो"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    3 => {#7557
-      +"id": 2282
-      +"employee_master_id": 1141
-      +"language_id": 2
-      +"full_name": "Manish Mahato"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
---- CONTACTS ---
-Illuminate\Support\Collection^ {#7571
-  #items: array:2 [
-    0 => {#7561
-      +"id": 219
-      +"employee_master_id": 481
-      +"contact_type": "email"
-      +"contact_value": "poweredbymanish@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:07"
-      +"updated_at": "2026-12-16 17:10:07"
-    }
-    1 => {#7573
-      +"id": 338
-      +"employee_master_id": 1141
-      +"contact_type": "email"
-      +"contact_value": "poweredbymanish@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
-
---- OFFICE ASSIGNMENTS ---
-Illuminate\Support\Collection^ {#6945
-  #items: array:2 [
-    0 => {#7561
-      +"id": 425
-      +"employee_master_id": 481
-      +"office_id": 131
-      +"designation": "Sub Engineer"
-      +"designation_id": 23
-      +"designation_master_id": 23
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 807"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:07"
-      +"updated_at": "2026-12-16 17:10:07"
-      +"active_primary_employee_id": 481
-    }
-    1 => {#7565
-      +"id": 1000
-      +"employee_master_id": 1141
-      +"office_id": 81
-      +"designation": "Sub Engineer"
-      +"designation_id": 23
-      +"designation_master_id": 23
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 2411"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-      +"active_primary_employee_id": 1141
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
---- LEGACY MAPPINGS ---
-Illuminate\Support\Collection^ {#7560
-  #items: array:2 [
-    0 => {#7561
-      +"legacy_staff_id": 807
-      +"employee_master_id": 481
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 131
-      +"legacy_designation_id": 23
-      +"legacy_level_id": 4
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Sub Engineer"
-      +"legacy_level_heading": "Non Gazatted First Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "poweredbymanish@gmail.com"
-      +"legacy_office_join_date": "0000-00-00"
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 10
-      +"legacy_created_by": 59
-      +"legacy_updated_by": null
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2016-10-16 04:39:42"
-      +"legacy_updated_at": "2026-08-25 11:11:05"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:07"
-    }
-    1 => {#7557
-      +"legacy_staff_id": 2411
-      +"employee_master_id": 1141
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 81
-      +"legacy_designation_id": 23
-      +"legacy_level_id": 4
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Sub Engineer"
-      +"legacy_level_heading": "Non Gazatted First Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "poweredbymanish@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 72
-      +"legacy_created_by": 15
-      +"legacy_updated_by": null
-      +"legacy_is_active": "0"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2022-07-19 06:52:51"
-      +"legacy_updated_at": "2026-11-30 14:17:34"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
-
-
-========== ramala99@gmail.com | Employees: 1187,2349 ==========
-
---- EMPLOYEES ---
-Illuminate\Support\Collection^ {#7564
-  #items: array:2 [
-    0 => {#7561
-      +"id": 1187
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-      +"deleted_at": null
-    }
-    1 => {#7573
-      +"id": 2349
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-      +"deleted_at": null
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
-
---- EMPLOYEE DETAILS ---
-Illuminate\Support\Collection^ {#7563
-  #items: array:4 [
-    0 => {#7561
-      +"id": 2373
-      +"employee_master_id": 1187
-      +"language_id": 1
-      +"full_name": "रामबहादुर माझी"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    1 => {#7565
-      +"id": 2374
-      +"employee_master_id": 1187
-      +"language_id": 2
-      +"full_name": "Ram Bahadur Majhi"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    2 => {#7566
-      +"id": 4697
-      +"employee_master_id": 2349
-      +"language_id": 1
-      +"full_name": "रामबहादुर माझी"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-    3 => {#7557
-      +"id": 4698
-      +"employee_master_id": 2349
-      +"language_id": 2
-      +"full_name": "Ram Bahadur Majhi"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
---- CONTACTS ---
-Illuminate\Support\Collection^ {#7561
-  #items: array:2 [
-    0 => {#7566
-      +"id": 344
-      +"employee_master_id": 1187
-      +"contact_type": "email"
-      +"contact_value": "ramala99@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    1 => {#7567
-      +"id": 731
-      +"employee_master_id": 2349
-      +"contact_type": "email"
-      +"contact_value": "ramala99@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
-
---- OFFICE ASSIGNMENTS ---
-Illuminate\Support\Collection^ {#7562
-  #items: array:1 [
-    0 => {#7566
-      +"id": 2187
-      +"employee_master_id": 2349
-      +"office_id": 197
-      +"designation": "Accountant"
-      +"designation_id": 22
-      +"designation_master_id": 22
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 4377"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-      +"active_primary_employee_id": 2349
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
---- LEGACY MAPPINGS ---
-Illuminate\Support\Collection^ {#6945
-  #items: array:2 [
-    0 => {#7565
-      +"legacy_staff_id": 2484
-      +"employee_master_id": 1187
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 230
-      +"legacy_designation_id": 22
-      +"legacy_level_id": 4
-      +"legacy_service_id": 3
-      +"legacy_group_id": 4
-      +"legacy_subgroup_id": null
-      +"legacy_designation_heading": "Accountant"
-      +"legacy_level_heading": "Non Gazatted First Class"
-      +"legacy_service_heading": "Account"
-      +"legacy_group_heading": "Account"
-      +"legacy_subgroup_heading": null
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "ramala99@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 3
-      +"legacy_created_by": 271
-      +"legacy_updated_by": null
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2022-08-15 07:39:48"
-      +"legacy_updated_at": "2026-07-10 08:04:11"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    1 => {#7567
-      +"legacy_staff_id": 4377
-      +"employee_master_id": 2349
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 197
-      +"legacy_designation_id": 22
-      +"legacy_level_id": 4
-      +"legacy_service_id": 3
-      +"legacy_group_id": 3
-      +"legacy_subgroup_id": null
-      +"legacy_designation_heading": "Accountant"
-      +"legacy_level_heading": "Non Gazatted First Class"
-      +"legacy_service_heading": "Account"
-      +"legacy_group_heading": "General Administration"
-      +"legacy_subgroup_heading": null
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "ramala99@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 0
-      +"legacy_created_by": 358
-      +"legacy_updated_by": null
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2026-09-18 08:07:01"
-      +"legacy_updated_at": "2026-09-18 08:07:45"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
-
-
-========== ramkumardeo2@gmail.com | Employees: 238,1969 ==========
-
---- EMPLOYEES ---
-Illuminate\Support\Collection^ {#7573
-  #items: array:2 [
-    0 => {#7565
-      +"id": 238
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-      +"deleted_at": null
-    }
-    1 => {#7561
-      +"id": 1969
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-      +"deleted_at": null
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
-
---- EMPLOYEE DETAILS ---
-Illuminate\Support\Collection^ {#7560
-  #items: array:4 [
-    0 => {#7565
-      +"id": 475
-      +"employee_master_id": 238
-      +"language_id": 1
-      +"full_name": "ई. राम कुमार देव"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    1 => {#7566
-      +"id": 476
-      +"employee_master_id": 238
-      +"language_id": 2
-      +"full_name": "Er. Ram Kumar Deo"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    2 => {#7568
-      +"id": 3937
-      +"employee_master_id": 1969
-      +"language_id": 1
-      +"full_name": "राम कुमार देव"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-    3 => {#7567
-      +"id": 3938
-      +"employee_master_id": 1969
-      +"language_id": 2
-      +"full_name": "Ram Kumar Deo"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
---- CONTACTS ---
-Illuminate\Support\Collection^ {#7565
-  #items: array:2 [
-    0 => {#7568
-      +"id": 137
-      +"employee_master_id": 238
-      +"contact_type": "email"
-      +"contact_value": "ramkumardeo2@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": "2025-12-02"
-      +"valid_to": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    1 => {#7563
-      +"id": 616
-      +"employee_master_id": 1969
-      +"contact_type": "email"
-      +"contact_value": "ramkumardeo2@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
-
---- OFFICE ASSIGNMENTS ---
-Illuminate\Support\Collection^ {#7571
-  #items: array:1 [
-    0 => {#7568
-      +"id": 238
-      +"employee_master_id": 238
-      +"office_id": 197
-      +"designation": "Senior Division Engineer"
-      +"designation_id": 5
-      +"designation_master_id": 5
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": "2025-12-02"
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 4374"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-      +"active_primary_employee_id": 238
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
---- LEGACY MAPPINGS ---
-Illuminate\Support\Collection^ {#7562
-  #items: array:2 [
-    0 => {#7566
-      +"legacy_staff_id": 4374
-      +"employee_master_id": 238
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 197
-      +"legacy_designation_id": 5
-      +"legacy_level_id": 2
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Senior Division Engineer"
-      +"legacy_level_heading": "Second Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "ramkumardeo2@gmail.com"
-      +"legacy_office_join_date": "2025-12-02"
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 0
-      +"legacy_created_by": 358
-      +"legacy_updated_by": 358
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2026-09-18 08:01:33"
-      +"legacy_updated_at": "2026-09-18 08:01:33"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    1 => {#7563
-      +"legacy_staff_id": 3884
-      +"employee_master_id": 1969
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 230
-      +"legacy_designation_id": 5
-      +"legacy_level_id": 2
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Senior Division Engineer"
-      +"legacy_level_heading": "Second Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "ramkumardeo2@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 1
-      +"legacy_created_by": 271
-      +"legacy_updated_by": null
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2025-11-11 07:14:38"
-      +"legacy_updated_at": "2026-07-10 08:03:05"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
-
-
-========== rikesh089@gmail.com | Employees: 594,1805,2435 ==========
-
---- EMPLOYEES ---
-Illuminate\Support\Collection^ {#7561
-  #items: array:3 [
-    0 => {#7566
-      +"id": 594
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-      +"deleted_at": null
-    }
-    1 => {#7565
-      +"id": 1805
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:10"
-      +"updated_at": "2026-12-16 17:10:10"
-      +"deleted_at": null
-    }
-    2 => {#7560
-      +"id": 2435
-      +"employee_id": "207879"
-      +"photo_path": "employee_photos/employee_56e4710078497e3b43f50740faedd3fe.jpg"
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": 1
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-22 11:19:42"
-      +"updated_at": "2026-12-22 11:20:40"
-      +"deleted_at": null
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
-
---- EMPLOYEE DETAILS ---
-Illuminate\Support\Collection^ {#7555
-  #items: array:6 [
-    0 => {#7565
-      +"id": 1187
-      +"employee_master_id": 594
-      +"language_id": 1
-      +"full_name": "ई. रिकेश महर्जन"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    1 => {#7557
-      +"id": 1188
-      +"employee_master_id": 594
-      +"language_id": 2
-      +"full_name": "Er. Rikesh Maharjan"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    2 => {#7566
-      +"id": 3609
-      +"employee_master_id": 1805
-      +"language_id": 1
-      +"full_name": "इ. रिकेश महर्जन"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:10"
-      +"updated_at": "2026-12-16 17:10:10"
-    }
-    3 => {#6945
-      +"id": 3610
-      +"employee_master_id": 1805
-      +"language_id": 2
-      +"full_name": "Er. Rikesh Maharjan"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:10"
-      +"updated_at": "2026-12-16 17:10:10"
-    }
-    4 => {#7568
-      +"id": 4869
-      +"employee_master_id": 2435
-      +"language_id": 1
-      +"full_name": "श्री रिकेश महर्जन"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-22 11:20:40"
-      +"updated_at": "2026-12-22 11:20:40"
-    }
-    5 => {#7563
-      +"id": 4870
-      +"employee_master_id": 2435
-      +"language_id": 2
-      +"full_name": "Er. Rikesh Maharjan"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-22 11:20:40"
-      +"updated_at": "2026-12-22 11:20:40"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
---- CONTACTS ---
-Illuminate\Support\Collection^ {#7566
-  #items: array:4 [
-    0 => {#7568
-      +"id": 238
-      +"employee_master_id": 594
-      +"contact_type": "email"
-      +"contact_value": "rikesh089@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    1 => {#7557
-      +"id": 593
-      +"employee_master_id": 1805
-      +"contact_type": "email"
-      +"contact_value": "rikesh089@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:10"
-      +"updated_at": "2026-12-16 17:10:10"
-    }
-    2 => {#6945
-      +"id": 827
-      +"employee_master_id": 2435
-      +"contact_type": "email"
-      +"contact_value": "rikesh089@gmail.com"
-      +"is_primary": 0
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": "2026-12-15"
-      +"valid_to": null
-      +"created_at": "2026-12-22 11:19:42"
-      +"updated_at": "2026-12-22 11:19:42"
-    }
-    3 => {#7571
-      +"id": 826
-      +"employee_master_id": 2435
-      +"contact_type": "mobile"
-      +"contact_value": "9849422326"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": "2026-12-15"
-      +"valid_to": null
-      +"created_at": "2026-12-22 11:19:42"
-      +"updated_at": "2026-12-22 11:19:42"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
-
---- OFFICE ASSIGNMENTS ---
-Illuminate\Support\Collection^ {#7568
-  #items: array:3 [
-    0 => {#6945
-      +"id": 508
-      +"employee_master_id": 594
-      +"office_id": 98
-      +"designation": "Engineer"
-      +"designation_id": 8
-      +"designation_master_id": 8
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": "2020-01-23"
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 1090"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-      +"active_primary_employee_id": 594
-    }
-    1 => {#7565
-      +"id": 1651
-      +"employee_master_id": 1805
-      +"office_id": 195
-      +"designation": "Engineer"
-      +"designation_id": 8
-      +"designation_master_id": 8
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 3621"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:10"
-      +"updated_at": "2026-12-16 17:10:10"
-      +"active_primary_employee_id": 1805
-    }
-    2 => {#7557
-      +"id": 2298
-      +"employee_master_id": 2435
-      +"office_id": 78
-      +"designation": "Engineer"
-      +"designation_id": 8
-      +"designation_master_id": 8
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": "2026-12-15"
-      +"valid_to": null
-      +"source_reference": null
-      +"source_transfer_request_id": null
-      +"remarks": null
-      +"created_by": 12
-      +"verified_by": null
-      +"created_at": "2026-12-22 11:19:42"
-      +"updated_at": "2026-12-22 11:19:42"
-      +"active_primary_employee_id": 2435
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
---- LEGACY MAPPINGS ---
-Illuminate\Support\Collection^ {#7570
-  #items: array:2 [
-    0 => {#7565
-      +"legacy_staff_id": 1090
-      +"employee_master_id": 594
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 98
-      +"legacy_designation_id": 8
-      +"legacy_level_id": 3
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Engineer"
-      +"legacy_level_heading": "Third Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "rikesh089@gmail.com"
-      +"legacy_office_join_date": "2020-01-23"
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 35
-      +"legacy_created_by": 32
-      +"legacy_updated_by": null
-      +"legacy_is_active": "0"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2016-10-18 06:26:09"
-      +"legacy_updated_at": "2026-07-27 08:55:11"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    1 => {#7554
-      +"legacy_staff_id": 3621
-      +"employee_master_id": 1805
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 195
-      +"legacy_designation_id": 8
-      +"legacy_level_id": 3
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Engineer"
-      +"legacy_level_heading": "Third Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "rikesh089@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 2
-      +"legacy_created_by": 123
-      +"legacy_updated_by": null
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2025-01-09 07:06:26"
-      +"legacy_updated_at": "2026-03-19 05:10:11"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:10"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
-
-
-========== rjcivil100@gmail.com | Employees: 1353,2353 ==========
-
---- EMPLOYEES ---
-Illuminate\Support\Collection^ {#7567
-  #items: array:2 [
-    0 => {#7565
-      +"id": 1353
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-      +"deleted_at": null
-    }
-    1 => {#7556
-      +"id": 2353
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-      +"deleted_at": null
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
-
---- EMPLOYEE DETAILS ---
-Illuminate\Support\Collection^ {#7566
-  #items: array:4 [
-    0 => {#7565
-      +"id": 2705
-      +"employee_master_id": 1353
-      +"language_id": 1
-      +"full_name": "राजेन्द्र चन्द"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    1 => {#7557
-      +"id": 2706
-      +"employee_master_id": 1353
-      +"language_id": 2
-      +"full_name": "Rajendra Chand"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    2 => {#6945
-      +"id": 4705
-      +"employee_master_id": 2353
-      +"language_id": 1
-      +"full_name": "श्री राजेन्द्र चन्द"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-    3 => {#7554
-      +"id": 4706
-      +"employee_master_id": 2353
-      +"language_id": 2
-      +"full_name": "Shree Rajendra Chand"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
---- CONTACTS ---
-Illuminate\Support\Collection^ {#7565
-  #items: array:2 [
-    0 => {#6945
-      +"id": 402
-      +"employee_master_id": 1353
-      +"contact_type": "email"
-      +"contact_value": "rjcivil100@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    1 => {#7564
-      +"id": 735
-      +"employee_master_id": 2353
-      +"contact_type": "email"
-      +"contact_value": "rjcivil100@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
-
---- OFFICE ASSIGNMENTS ---
-Illuminate\Support\Collection^ {#7555
-  #items: array:1 [
-    0 => {#6945
-      +"id": 2191
-      +"employee_master_id": 2353
-      +"office_id": 233
-      +"designation": "Sub Engineer"
-      +"designation_id": 23
-      +"designation_master_id": 23
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 4381"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-      +"active_primary_employee_id": 2353
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
---- LEGACY MAPPINGS ---
-Illuminate\Support\Collection^ {#7568
-  #items: array:2 [
-    0 => {#7557
-      +"legacy_staff_id": 2729
-      +"employee_master_id": 1353
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 231
-      +"legacy_designation_id": 23
-      +"legacy_level_id": 4
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Sub Engineer"
-      +"legacy_level_heading": "Non Gazatted First Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "rjcivil100@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 0
-      +"legacy_created_by": 272
-      +"legacy_updated_by": 272
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2023-02-20 06:40:31"
-      +"legacy_updated_at": "2023-02-20 06:40:31"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    1 => {#7564
-      +"legacy_staff_id": 4381
-      +"employee_master_id": 2353
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 233
-      +"legacy_designation_id": 23
-      +"legacy_level_id": 4
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Sub Engineer"
-      +"legacy_level_heading": "Non Gazatted First Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "rjcivil100@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 0
-      +"legacy_created_by": 272
-      +"legacy_updated_by": 272
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2026-09-18 12:06:10"
-      +"legacy_updated_at": "2026-09-18 12:06:10"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
-
-
-========== sahdipendra914@gmail.com | Employees: 116,1490 ==========
-
---- EMPLOYEES ---
-Illuminate\Support\Collection^ {#7556
-  #items: array:2 [
-    0 => {#7557
-      +"id": 116
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-      +"deleted_at": null
-    }
-    1 => {#7565
-      +"id": 1490
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:10"
-      +"updated_at": "2026-12-16 17:10:10"
-      +"deleted_at": null
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
-
---- EMPLOYEE DETAILS ---
-Illuminate\Support\Collection^ {#7570
-  #items: array:4 [
-    0 => {#7557
-      +"id": 231
-      +"employee_master_id": 116
-      +"language_id": 1
-      +"full_name": "दिपेन्द्र कुमार साह"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    1 => {#6945
-      +"id": 232
-      +"employee_master_id": 116
-      +"language_id": 2
-      +"full_name": "Dipendra Kumar Sah"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    2 => {#7560
-      +"id": 2979
-      +"employee_master_id": 1490
-      +"language_id": 1
-      +"full_name": "दिपेन्द्र कुमार साह"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:10"
-      +"updated_at": "2026-12-16 17:10:10"
-    }
-    3 => {#7564
-      +"id": 2980
-      +"employee_master_id": 1490
-      +"language_id": 2
-      +"full_name": "Dipendra Kumar Sah"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:10"
-      +"updated_at": "2026-12-16 17:10:10"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
---- CONTACTS ---
-Illuminate\Support\Collection^ {#7557
-  #items: array:2 [
-    0 => {#7560
-      +"id": 71
-      +"employee_master_id": 116
-      +"contact_type": "email"
-      +"contact_value": "sahdipendra914@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": "2024-10-16"
-      +"valid_to": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    1 => {#7566
-      +"id": 439
-      +"employee_master_id": 1490
-      +"contact_type": "email"
-      +"contact_value": "sahdipendra914@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:10"
-      +"updated_at": "2026-12-16 17:10:10"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
-
---- OFFICE ASSIGNMENTS ---
-Illuminate\Support\Collection^ {#7571
-  #items: array:2 [
-    0 => {#7560
-      +"id": 116
-      +"employee_master_id": 116
-      +"office_id": 81
-      +"designation": "Engineer"
-      +"designation_id": 8
-      +"designation_master_id": 8
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": "2024-10-16"
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 3450"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-      +"active_primary_employee_id": 116
-    }
-    1 => {#7555
-      +"id": 1337
-      +"employee_master_id": 1490
-      +"office_id": 98
-      +"designation": "Engineer"
-      +"designation_id": 8
-      +"designation_master_id": 8
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": "2023-11-23"
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 3036"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:10"
-      +"updated_at": "2026-12-16 17:10:10"
-      +"active_primary_employee_id": 1490
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
---- LEGACY MAPPINGS ---
-Illuminate\Support\Collection^ {#7565
-  #items: array:2 [
-    0 => {#7560
-      +"legacy_staff_id": 3450
-      +"employee_master_id": 116
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 81
-      +"legacy_designation_id": 8
-      +"legacy_level_id": 3
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Engineer"
-      +"legacy_level_heading": "Third Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "sahdipendra914@gmail.com"
-      +"legacy_office_join_date": "2024-10-16"
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 26
-      +"legacy_created_by": 15
-      +"legacy_updated_by": null
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2024-10-17 04:40:19"
-      +"legacy_updated_at": "2026-11-30 14:17:34"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    1 => {#7564
-      +"legacy_staff_id": 3036
-      +"employee_master_id": 1490
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 98
-      +"legacy_designation_id": 8
-      +"legacy_level_id": 3
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Engineer"
-      +"legacy_level_heading": "Third Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "sahdipendra914@gmail.com"
-      +"legacy_office_join_date": "2023-11-23"
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 33
-      +"legacy_created_by": 32
-      +"legacy_updated_by": null
-      +"legacy_is_active": "0"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2023-11-27 04:42:09"
-      +"legacy_updated_at": "2026-07-27 08:55:11"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:10"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
-
-
-========== sarmatularam@gmail.com | Employees: 1351,2351 ==========
-
---- EMPLOYEES ---
-Illuminate\Support\Collection^ {#7568
-  #items: array:2 [
-    0 => {#7560
-      +"id": 1351
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-      +"deleted_at": null
-    }
-    1 => {#7566
-      +"id": 2351
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-      +"deleted_at": null
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
-
---- EMPLOYEE DETAILS ---
-Illuminate\Support\Collection^ {#7570
-  #items: array:4 [
-    0 => {#7560
-      +"id": 2701
-      +"employee_master_id": 1351
-      +"language_id": 1
-      +"full_name": "तुलाराम शर्मा"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    1 => {#7555
-      +"id": 2702
-      +"employee_master_id": 1351
-      +"language_id": 2
-      +"full_name": "Tularam Sharma"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    2 => {#6945
-      +"id": 4701
-      +"employee_master_id": 2351
-      +"language_id": 1
-      +"full_name": "सि.डि.ई. तुलाराम शर्मा"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-    3 => {#7564
-      +"id": 4702
-      +"employee_master_id": 2351
-      +"language_id": 2
-      +"full_name": "SDE Tularam Sharma"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
---- CONTACTS ---
-Illuminate\Support\Collection^ {#7560
-  #items: array:2 [
-    0 => {#6945
-      +"id": 400
-      +"employee_master_id": 1351
-      +"contact_type": "email"
-      +"contact_value": "sarmatularam@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    1 => {#7562
-      +"id": 733
-      +"employee_master_id": 2351
-      +"contact_type": "email"
-      +"contact_value": "sarmatularam@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
-
---- OFFICE ASSIGNMENTS ---
-Illuminate\Support\Collection^ {#7554
-  #items: array:1 [
-    0 => {#6945
-      +"id": 2189
-      +"employee_master_id": 2351
-      +"office_id": 233
-      +"designation": "Senior Division Engineer"
-      +"designation_id": 5
-      +"designation_master_id": 5
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 4379"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-      +"active_primary_employee_id": 2351
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
---- LEGACY MAPPINGS ---
-Illuminate\Support\Collection^ {#7571
-  #items: array:2 [
-    0 => {#7555
-      +"legacy_staff_id": 2726
-      +"employee_master_id": 1351
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 231
-      +"legacy_designation_id": 5
-      +"legacy_level_id": 2
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Senior Division Engineer"
-      +"legacy_level_heading": "Second Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "sarmatularam@gmail.com"
-      +"legacy_office_join_date": "2022-12-11"
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 0
-      +"legacy_created_by": 272
-      +"legacy_updated_by": null
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2023-02-20 06:18:38"
-      +"legacy_updated_at": "2026-09-18 06:39:27"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    1 => {#7562
-      +"legacy_staff_id": 4379
-      +"employee_master_id": 2351
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 233
-      +"legacy_designation_id": 5
-      +"legacy_level_id": 2
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Senior Division Engineer"
-      +"legacy_level_heading": "Second Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "sarmatularam@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 0
-      +"legacy_created_by": 272
-      +"legacy_updated_by": null
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2026-09-18 11:45:33"
-      +"legacy_updated_at": "2026-09-18 11:53:50"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
-
-
-========== shambhuacharya040@gmail.com | Employees: 1014,2211 ==========
-
---- EMPLOYEES ---
-Illuminate\Support\Collection^ {#7566
-  #items: array:2 [
-    0 => {#7555
-      +"id": 1014
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-      +"deleted_at": null
-    }
-    1 => {#7560
-      +"id": 2211
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-      +"deleted_at": null
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
-
---- EMPLOYEE DETAILS ---
-Illuminate\Support\Collection^ {#7565
-  #items: array:4 [
-    0 => {#7555
-      +"id": 2027
-      +"employee_master_id": 1014
-      +"language_id": 1
-      +"full_name": "शम्भु प्रसाद आचार्य"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    1 => {#6945
-      +"id": 2028
-      +"employee_master_id": 1014
-      +"language_id": 2
-      +"full_name": "SHAMBHU PRASAD ACHARYA"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    2 => {#7563
-      +"id": 4421
-      +"employee_master_id": 2211
-      +"language_id": 1
-      +"full_name": "शम्भु प्रसाद आचार्य"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-    3 => {#7562
-      +"id": 4422
-      +"employee_master_id": 2211
-      +"language_id": 2
-      +"full_name": "Shambhu Prasad Acharya"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
---- CONTACTS ---
-Illuminate\Support\Collection^ {#7555
-  #items: array:2 [
-    0 => {#7563
-      +"id": 310
-      +"employee_master_id": 1014
-      +"contact_type": "email"
-      +"contact_value": "shambhuacharya040@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    1 => {#7570
-      +"id": 695
-      +"employee_master_id": 2211
-      +"contact_type": "email"
-      +"contact_value": "shambhuacharya040@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
-
---- OFFICE ASSIGNMENTS ---
-Illuminate\Support\Collection^ {#7557
-  #items: array:2 [
-    0 => {#7563
-      +"id": 886
-      +"employee_master_id": 1014
-      +"office_id": 192
-      +"designation": "Engineer"
-      +"designation_id": 8
-      +"designation_master_id": 8
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 2081"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-      +"active_primary_employee_id": 1014
-    }
-    1 => {#7554
-      +"id": 2052
-      +"employee_master_id": 2211
-      +"office_id": 256
-      +"designation": "Senior Division Engineer"
-      +"designation_id": 5
-      +"designation_master_id": 5
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 4205"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:11"
-      +"updated_at": "2026-12-16 17:10:11"
-      +"active_primary_employee_id": 2211
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
---- LEGACY MAPPINGS ---
-Illuminate\Support\Collection^ {#7560
-  #items: array:2 [
-    0 => {#7563
-      +"legacy_staff_id": 2081
-      +"employee_master_id": 1014
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 192
-      +"legacy_designation_id": 8
-      +"legacy_level_id": 3
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Engineer"
-      +"legacy_level_heading": "Third Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "shambhuacharya040@gmail.com"
-      +"legacy_office_join_date": "0000-00-00"
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 0
-      +"legacy_created_by": 204
-      +"legacy_updated_by": 204
-      +"legacy_is_active": "0"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2021-04-19 09:41:08"
-      +"legacy_updated_at": "2022-08-28 06:18:41"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    1 => {#7562
-      +"legacy_staff_id": 4205
-      +"employee_master_id": 2211
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 256
-      +"legacy_designation_id": 5
-      +"legacy_level_id": 2
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Senior Division Engineer"
-      +"legacy_level_heading": "Second Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "shambhuacharya040@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 0
-      +"legacy_created_by": 322
-      +"legacy_updated_by": 322
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2026-05-04 05:42:03"
-      +"legacy_updated_at": "2026-05-04 05:42:03"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:11"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
-
-
-========== subodhrawal1234@gmail.com | Employees: 1354,2354 ==========
-
---- EMPLOYEES ---
-Illuminate\Support\Collection^ {#7571
-  #items: array:2 [
-    0 => {#7563
-      +"id": 1354
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-      +"deleted_at": null
-    }
-    1 => {#7570
-      +"id": 2354
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-      +"deleted_at": null
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
-
---- EMPLOYEE DETAILS ---
-Illuminate\Support\Collection^ {#7565
-  #items: array:4 [
-    0 => {#7563
-      +"id": 2707
-      +"employee_master_id": 1354
-      +"language_id": 1
-      +"full_name": "सुनराज रावल"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    1 => {#7554
-      +"id": 2708
-      +"employee_master_id": 1354
-      +"language_id": 2
-      +"full_name": "Sunraj Rawal"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    2 => {#6945
-      +"id": 4707
-      +"employee_master_id": 2354
-      +"language_id": 1
-      +"full_name": "श्री सुराज रावल"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-    3 => {#7562
-      +"id": 4708
-      +"employee_master_id": 2354
-      +"language_id": 2
-      +"full_name": "Shree Sunraj Rawal"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
---- CONTACTS ---
-Illuminate\Support\Collection^ {#7563
-  #items: array:2 [
-    0 => {#6945
-      +"id": 403
-      +"employee_master_id": 1354
-      +"contact_type": "email"
-      +"contact_value": "subodhrawal1234@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:09"
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    1 => {#7567
-      +"id": 736
-      +"employee_master_id": 2354
-      +"contact_type": "email"
-      +"contact_value": "subodhrawal1234@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
-
---- OFFICE ASSIGNMENTS ---
-Illuminate\Support\Collection^ {#7564
-  #items: array:1 [
-    0 => {#6945
-      +"id": 2192
-      +"employee_master_id": 2354
-      +"office_id": 233
-      +"designation": "Nayab Subba"
-      +"designation_id": 21
-      +"designation_master_id": 21
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 4382"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:12"
-      +"updated_at": "2026-12-16 17:10:12"
-      +"active_primary_employee_id": 2354
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
---- LEGACY MAPPINGS ---
-Illuminate\Support\Collection^ {#7557
-  #items: array:2 [
-    0 => {#7554
-      +"legacy_staff_id": 2730
-      +"employee_master_id": 1354
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 231
-      +"legacy_designation_id": 21
-      +"legacy_level_id": 4
-      +"legacy_service_id": 2
-      +"legacy_group_id": 3
-      +"legacy_subgroup_id": null
-      +"legacy_designation_heading": "Nayab Subba"
-      +"legacy_level_heading": "Non Gazatted First Class"
-      +"legacy_service_heading": "Administration"
-      +"legacy_group_heading": "General Administration"
-      +"legacy_subgroup_heading": null
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "subodhrawal1234@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 0
-      +"legacy_created_by": 272
-      +"legacy_updated_by": 272
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2023-02-20 06:46:22"
-      +"legacy_updated_at": "2023-02-20 06:46:22"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:09"
-    }
-    1 => {#7567
-      +"legacy_staff_id": 4382
-      +"employee_master_id": 2354
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 233
-      +"legacy_designation_id": 21
-      +"legacy_level_id": 4
-      +"legacy_service_id": 2
-      +"legacy_group_id": 3
-      +"legacy_subgroup_id": null
-      +"legacy_designation_heading": "Nayab Subba"
-      +"legacy_level_heading": "Non Gazatted First Class"
-      +"legacy_service_heading": "Administration"
-      +"legacy_group_heading": "General Administration"
-      +"legacy_subgroup_heading": null
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "subodhrawal1234@gmail.com"
-      +"legacy_office_join_date": null
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 0
-      +"legacy_created_by": 272
-      +"legacy_updated_by": 272
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2026-09-18 12:07:59"
-      +"legacy_updated_at": "2026-09-18 12:07:59"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:12"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
-
-
-========== tekendrabk721@gmail.com | Employees: 167,597 ==========
-
---- EMPLOYEES ---
-Illuminate\Support\Collection^ {#7570
-  #items: array:2 [
-    0 => {#7554
-      +"id": 167
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-      +"deleted_at": null
-    }
-    1 => {#7563
-      +"id": 597
-      +"employee_id": null
-      +"photo_path": null
-      +"date_of_birth": null
-      +"employment_status": "unknown"
-      +"contact_status_master_id": null
-      +"retirement_date": null
-      +"is_verified": 0
-      +"verified_by": null
-      +"verified_at": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-      +"deleted_at": null
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:6
-
---- EMPLOYEE DETAILS ---
-Illuminate\Support\Collection^ {#7560
-  #items: array:4 [
-    0 => {#7554
-      +"id": 333
-      +"employee_master_id": 167
-      +"language_id": 1
-      +"full_name": "श्री टेकेन्द्र वि.क."
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    1 => {#6945
-      +"id": 334
-      +"employee_master_id": 167
-      +"language_id": 2
-      +"full_name": "Tekendra. B.k."
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    2 => {#7556
-      +"id": 1193
-      +"employee_master_id": 597
-      +"language_id": 1
-      +"full_name": "टेकेन्द्र बि.क."
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-    3 => {#7567
-      +"id": 1194
-      +"employee_master_id": 597
-      +"language_id": 2
-      +"full_name": "Tekendra BK"
-      +"address": null
-      +"bio": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:8
-
---- CONTACTS ---
-Illuminate\Support\Collection^ {#7554
-  #items: array:2 [
-    0 => {#7556
-      +"id": 108
-      +"employee_master_id": 167
-      +"contact_type": "email"
-      +"contact_value": "tekendrabk721@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": "2024-12-12"
-      +"valid_to": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    1 => {#7565
-      +"id": 239
-      +"employee_master_id": 597
-      +"contact_type": "email"
-      +"contact_value": "tekendrabk721@gmail.com"
-      +"is_primary": 1
-      +"is_verified": 0
-      +"verified_at": null
-      +"verified_by": null
-      +"is_public": 0
-      +"valid_from": null
-      +"valid_to": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:10
-
---- OFFICE ASSIGNMENTS ---
-Illuminate\Support\Collection^ {#7555
-  #items: array:2 [
-    0 => {#7556
-      +"id": 167
-      +"employee_master_id": 167
-      +"office_id": 268
-      +"designation": "Sub Engineer"
-      +"designation_id": 23
-      +"designation_master_id": 23
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": "2024-12-12"
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 3797"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-09 20:18:09"
-      +"updated_at": "2026-12-09 20:18:09"
-      +"active_primary_employee_id": 167
-    }
-    1 => {#7564
-      +"id": 511
-      +"employee_master_id": 597
-      +"office_id": 98
-      +"designation": "Sub Engineer"
-      +"designation_id": 23
-      +"designation_master_id": 23
-      +"assignment_type": "primary"
-      +"is_primary": 1
-      +"valid_from": null
-      +"valid_to": null
-      +"source_reference": "Legacy Staff ID: 1098"
-      +"source_transfer_request_id": null
-      +"remarks": "Imported from legacy Staff. Mapping review pending."
-      +"created_by": 361
-      +"verified_by": null
-      +"created_at": "2026-12-16 17:10:08"
-      +"updated_at": "2026-12-16 17:10:08"
-      +"active_primary_employee_id": 597
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:12
-
---- LEGACY MAPPINGS ---
-Illuminate\Support\Collection^ {#7563
-  #items: array:2 [
-    0 => {#7556
-      +"legacy_staff_id": 3797
-      +"employee_master_id": 167
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 268
-      +"legacy_designation_id": 23
-      +"legacy_level_id": 4
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Sub Engineer"
-      +"legacy_level_heading": "Non Gazatted First Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "tekendrabk721@gmail.com"
-      +"legacy_office_join_date": "2024-12-12"
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 6
-      +"legacy_created_by": 304
-      +"legacy_updated_by": null
-      +"legacy_is_active": "1"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2025-07-21 16:34:57"
-      +"legacy_updated_at": "2026-11-26 11:40:38"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-09 20:18:09"
-    }
-    1 => {#7567
-      +"legacy_staff_id": 1098
-      +"employee_master_id": 597
-      +"mapping_status": "pending"
-      +"mapping_remarks": null
-      +"legacy_office_id": 98
-      +"legacy_designation_id": 23
-      +"legacy_level_id": 4
-      +"legacy_service_id": 1
-      +"legacy_group_id": 1
-      +"legacy_subgroup_id": 1
-      +"legacy_designation_heading": "Sub Engineer"
-      +"legacy_level_heading": "Non Gazatted First Class"
-      +"legacy_service_heading": "Engineering"
-      +"legacy_group_heading": "Civil"
-      +"legacy_subgroup_heading": "Highway"
-      +"legacy_attachment": null
-      +"legacy_gender": "M"
-      +"legacy_email_address": "tekendrabk721@gmail.com"
-      +"legacy_office_join_date": "0000-00-00"
-      +"legacy_office_leave_date": null
-      +"legacy_order_position": 47
-      +"legacy_created_by": 32
-      +"legacy_updated_by": null
-      +"legacy_is_active": "0"
-      +"legacy_is_deleted": "0"
-      +"legacy_photo": null
-      +"legacy_created_at": "2016-10-18 06:32:15"
-      +"legacy_updated_at": "2026-07-27 08:55:11"
-      +"reviewed_by": null
-      +"reviewed_at": null
-      +"created_at": null
-      +"updated_at": "2026-12-16 17:10:08"
-    }
-  ]
-  #escapeWhenCastingToString: false
-} // vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:14
+========== 11kiloroad@gmail.com ==========
+EMP 2159 | PIS - | verified 0 | status unknown
+  NAME: विनोद पुन / Binod Pun
+  ASSIGNMENTS: [{"office_id":232,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":2159}]
+  LEGACY: [{"legacy_staff_id":4143,"legacy_office_id":232,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2160 | PIS - | verified 0 | status unknown
+  NAME: कल्याण खड्का / Kalyan Khadka
+  ASSIGNMENTS: [{"office_id":232,"designation":"Engineer","is_primary":1,"active_primary_employee_id":2160}]
+  LEGACY: [{"legacy_staff_id":4144,"legacy_office_id":232,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2247 | PIS - | verified 0 | status unknown
+  NAME: आशिक रिजाल / Ashik Rijal
+  ASSIGNMENTS: [{"office_id":232,"designation":"Engineer","is_primary":1,"active_primary_employee_id":2247}]
+  LEGACY: [{"legacy_staff_id":4255,"legacy_office_id":232,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== damaulidivision@gmail.com ==========
+EMP 7 | PIS - | verified 0 | status unknown
+  NAME: श्री राजेन्द्र कार्की / Mr. Rajendra Karki
+  ASSIGNMENTS: [{"office_id":91,"designation":"Engineer","is_primary":1,"active_primary_employee_id":7}]
+  LEGACY: [{"legacy_staff_id":423,"legacy_office_id":91,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 115 | PIS - | verified 0 | status unknown
+  NAME: श्री मनिषा भट्टराई / Mrs Manisha Bhattrai
+  ASSIGNMENTS: [{"office_id":91,"designation":"Engineer","is_primary":1,"active_primary_employee_id":115}]
+  LEGACY: [{"legacy_staff_id":3446,"legacy_office_id":91,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 365 | PIS - | verified 0 | status unknown
+  NAME: श्री सतिश सुबेदी / Mr. Satish Subedi
+  ASSIGNMENTS: [{"office_id":91,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":365}]
+  LEGACY: [{"legacy_staff_id":420,"legacy_office_id":91,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 368 | PIS - | verified 0 | status unknown
+  NAME: श्री अमित ढकाल / Mr. Amit Dhakal
+  ASSIGNMENTS: [{"office_id":91,"designation":"Engineer","is_primary":1,"active_primary_employee_id":368}]
+  LEGACY: [{"legacy_staff_id":427,"legacy_office_id":91,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1496 | PIS - | verified 0 | status unknown
+  NAME: श्री राजु प्रसाद पौडेल / Mr. Raju Prasad Paudel
+  ASSIGNMENTS: [{"office_id":91,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1496}]
+  LEGACY: [{"legacy_staff_id":3049,"legacy_office_id":91,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+EMP 1582 | PIS - | verified 0 | status unknown
+  NAME: श्री नकुल सापकोटा / Mr. Nakul Sapkota
+  ASSIGNMENTS: [{"office_id":91,"designation":"Account Officer","is_primary":1,"active_primary_employee_id":1582}]
+  LEGACY: [{"legacy_staff_id":3234,"legacy_office_id":91,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1854 | PIS - | verified 0 | status unknown
+  NAME: श्री चन्द्र शेखर रौनियार / Mr. Chandra Shekhar Rauniyar
+  ASSIGNMENTS: [{"office_id":91,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1854}]
+  LEGACY: [{"legacy_staff_id":3673,"legacy_office_id":91,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== dbc.roadproject@gmail.com ==========
+EMP 1426 | PIS - | verified 0 | status unknown
+  NAME: हरिप्रसाद सुवेदी / Hari Prasad Subedi
+  ASSIGNMENTS: [{"office_id":283,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":1426}]
+  LEGACY: [{"legacy_staff_id":2932,"legacy_office_id":283,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1427 | PIS - | verified 0 | status unknown
+  NAME: सचेन्द्र मिश्र / Sachendra Mishra
+  ASSIGNMENTS: [{"office_id":283,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1427}]
+  LEGACY: [{"legacy_staff_id":2934,"legacy_office_id":283,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1428 | PIS - | verified 0 | status unknown
+  NAME: हरि बहादुर लामा / Hari Bahadur Lama
+  ASSIGNMENTS: [{"office_id":283,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1428}]
+  LEGACY: [{"legacy_staff_id":2936,"legacy_office_id":283,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== dor@dor.com ==========
+EMP 254 | PIS - | verified 0 | status unknown
+  NAME: श्री कृष्ण प्रसाद आर्चाय / Krishna Prasad Archaraya
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":14,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 255 | PIS - | verified 0 | status unknown
+  NAME: श्री भवानी शंकर घिमिरे / Bhawani Sankar Ghimire
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":15,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 256 | PIS - | verified 0 | status unknown
+  NAME: श्री नरेन्द्र कुमार श्रेष्ठ / Narendra Kumar Shrestha
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":16,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 257 | PIS - | verified 0 | status unknown
+  NAME: श्री मिन प्रसाद भण्डारी / Mean Prasad Bhandari
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":17,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 258 | PIS - | verified 0 | status unknown
+  NAME: श्री गीताञ्जली कोइराला / Gitanjali Koirala
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":18,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 259 | PIS - | verified 0 | status unknown
+  NAME: श्री लक्ष्मण देवकोटा / Laxman Devkota
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":19,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 260 | PIS - | verified 0 | status unknown
+  NAME: श्री जहेन्द्र श्रेष्ठ / Ghahendra Shrestha
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":20,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 261 | PIS - | verified 0 | status unknown
+  NAME: श्री शुसिल प्र. भण्डारी / Shushil Prasad Bhandari
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":21,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 262 | PIS - | verified 0 | status unknown
+  NAME: श्री आनन्द कुमार श्रेष्ठ / Aanand Kumar Shrestha
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":22,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 263 | PIS - | verified 0 | status unknown
+  NAME: श्री आनन्द कुमार कर्ण / Aanand Kumar Karna
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":23,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 264 | PIS - | verified 0 | status unknown
+  NAME: श्री प्रकास पौडेल / Prakash Paudel
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":24,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 265 | PIS - | verified 0 | status unknown
+  NAME: श्री सुमित्रा अधिकारी / Sumitra Adhikari
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":25,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 266 | PIS - | verified 0 | status unknown
+  NAME: श्री बिरेन्द्र कुमार यादव / Birendra Kumar Yadav
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":26,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 267 | PIS - | verified 0 | status unknown
+  NAME: श्री नारायण प्रसाद लामिछाने / Narayan Prasad Lamichane
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":27,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 268 | PIS - | verified 0 | status unknown
+  NAME: श्री राम वहादुर थापा / Ram Bhadur Thapa
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":28,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 269 | PIS - | verified 0 | status unknown
+  NAME: श्री गीता पुडासैनी / Gita Pudasaini
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":29,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 270 | PIS - | verified 0 | status unknown
+  NAME: श्री डेजी ताम्राकार / Daje Tamrakar
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":30,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 271 | PIS - | verified 0 | status unknown
+  NAME: श्री लक्ष्मण्म दत्त जोशी / Laxman Datta Joshi
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":31,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 272 | PIS - | verified 0 | status unknown
+  NAME: श्री दिपेश मुनकर्मी / Dipesh Munkarmi
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":32,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 273 | PIS - | verified 0 | status unknown
+  NAME: श्री कल्पना तामाङ / Kalpana Tamang
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":33,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 274 | PIS - | verified 0 | status unknown
+  NAME: श्री विष्णुलाल श्रेष्ठ / Bishnulal Shrestha
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":34,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 275 | PIS - | verified 0 | status unknown
+  NAME: श्री अमरमान श्रेष्ठ / Aamar Nath Shrestha
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":35,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 276 | PIS - | verified 0 | status unknown
+  NAME: श्री मजिला श्रेष्ठ / Majila Shrestha
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":36,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 277 | PIS - | verified 0 | status unknown
+  NAME: श्री राजेश कुमार यादव / Rajesh Kumar Yadav
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":37,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 278 | PIS - | verified 0 | status unknown
+  NAME: श्री सत्यराज सापकोटा / Satya Raj Sapkota
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":38,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 279 | PIS - | verified 0 | status unknown
+  NAME: ई. श्री प्रकाश पौडेल / Prakash paudel
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":39,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 288 | PIS - | verified 0 | status unknown
+  NAME: Dharma / Dharma
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":49,"legacy_office_id":68,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== dorshahidmarga@gmail.com ==========
+EMP 2025 | PIS - | verified 0 | status unknown
+  NAME: किरण घिमिरे / Er. Kiran Ghimire
+  ASSIGNMENTS: [{"office_id":279,"designation":"Engineer","is_primary":1,"active_primary_employee_id":2025}]
+  LEGACY: [{"legacy_staff_id":3967,"legacy_office_id":279,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2258 | PIS - | verified 0 | status unknown
+  NAME: हिक्मत कुमार रोका मगर / Hikmat Kumar Roka Magar
+  ASSIGNMENTS: [{"office_id":279,"designation":"Computer Operator","is_primary":1,"active_primary_employee_id":2258}]
+  LEGACY: [{"legacy_staff_id":4266,"legacy_office_id":279,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2259 | PIS - | verified 0 | status unknown
+  NAME: राजेन्द्र पोखरेल / Rajendra Pokhrel
+  ASSIGNMENTS: [{"office_id":279,"designation":"Nayab Subba","is_primary":1,"active_primary_employee_id":2259}]
+  LEGACY: [{"legacy_staff_id":4267,"legacy_office_id":279,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2260 | PIS - | verified 0 | status unknown
+  NAME: पिताम्बर बन्जाडे / Pitamber Banjade
+  ASSIGNMENTS: [{"office_id":279,"designation":"Chief Account Officer","is_primary":1,"active_primary_employee_id":2260}]
+  LEGACY: [{"legacy_staff_id":4268,"legacy_office_id":279,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2270 | PIS - | verified 0 | status unknown
+  NAME: नविन पुन मगर / Nabin Pun Magar
+  ASSIGNMENTS: [{"office_id":279,"designation":"Office Assistant","is_primary":1,"active_primary_employee_id":2270}]
+  LEGACY: [{"legacy_staff_id":4291,"legacy_office_id":279,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2272 | PIS - | verified 0 | status unknown
+  NAME: रतिश कुमार शाह / Sub. Er. Ratish Kumar Shah
+  ASSIGNMENTS: [{"office_id":279,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":2272}]
+  LEGACY: [{"legacy_staff_id":4293,"legacy_office_id":279,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2275 | PIS - | verified 0 | status unknown
+  NAME: अमन मण्डल / Sub.Er. Aman Mandal
+  ASSIGNMENTS: [{"office_id":279,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":2275}]
+  LEGACY: [{"legacy_staff_id":4296,"legacy_office_id":279,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2276 | PIS - | verified 0 | status unknown
+  NAME: काशीराम चौधरी / Sub.Er. Kashiram Chaudhari
+  ASSIGNMENTS: [{"office_id":279,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":2276}]
+  LEGACY: [{"legacy_staff_id":4297,"legacy_office_id":279,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2430 | PIS 1 | verified 0 | status unknown
+  NAME: मुकुन्द प्रसाद लामिछाने / Mukunda Prasad Lamichhane
+  ASSIGNMENTS: [{"office_id":279,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":2430}]
+  LEGACY: []
+
+========== drochandranigahpur@gmail.com ==========
+EMP 383 | PIS - | verified 0 | status unknown
+  NAME: अरविन्द कुमार गुप्ता / arbinda kumar gupta
+  ASSIGNMENTS: [{"office_id":81,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":383}]
+  LEGACY: [{"legacy_staff_id":460,"legacy_office_id":81,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+EMP 385 | PIS - | verified 0 | status unknown
+  NAME: रामेश्वर प्रसाद साह / Rameshwor Prasad shah
+  ASSIGNMENTS: [{"office_id":81,"designation":"Engineer","is_primary":1,"active_primary_employee_id":385}]
+  LEGACY: [{"legacy_staff_id":462,"legacy_office_id":81,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+EMP 921 | PIS - | verified 0 | status unknown
+  NAME: दारोगा प्रसाद / Daroga Prasad
+  ASSIGNMENTS: [{"office_id":81,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":921}]
+  LEGACY: [{"legacy_staff_id":1894,"legacy_office_id":81,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+EMP 929 | PIS - | verified 0 | status unknown
+  NAME: सुमन योगेश / Suman Yogesh
+  ASSIGNMENTS: [{"office_id":81,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":929}]
+  LEGACY: [{"legacy_staff_id":1902,"legacy_office_id":81,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+
+========== drocjirukum@gmail.com ==========
+EMP 2404 | PIS - | verified 0 | status unknown
+  NAME: ब्रहम कुमार खड्का / Braham Kumar Khadka
+  ASSIGNMENTS: [{"office_id":102,"designation":"Nayab Subba","is_primary":1,"active_primary_employee_id":2404}]
+  LEGACY: [{"legacy_staff_id":4440,"legacy_office_id":102,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2405 | PIS - | verified 0 | status unknown
+  NAME: नरेशप्रसाद देवकोटा / Naresh Prasad Devkota
+  ASSIGNMENTS: [{"office_id":102,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":2405}]
+  LEGACY: [{"legacy_staff_id":4441,"legacy_office_id":102,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2406 | PIS - | verified 0 | status unknown
+  NAME: सागर कुमार सिंह / Sagar Kumar Singh
+  ASSIGNMENTS: [{"office_id":102,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":2406}]
+  LEGACY: [{"legacy_staff_id":4442,"legacy_office_id":102,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== drodng@gmail.com ==========
+EMP 96 | PIS - | verified 0 | status unknown
+  NAME: हुम बहादुर सारु मगर / Hum Bahadur Saru Magar
+  ASSIGNMENTS: [{"office_id":98,"designation":"Account Officer","is_primary":1,"active_primary_employee_id":96}]
+  LEGACY: [{"legacy_staff_id":3280,"legacy_office_id":98,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 108 | PIS - | verified 0 | status unknown
+  NAME: खड्ग लाल श्रेष्ठ / Khadga Lal Shrestha
+  ASSIGNMENTS: [{"office_id":98,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":108}]
+  LEGACY: [{"legacy_staff_id":3426,"legacy_office_id":98,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== drolahan@gmail.com ==========
+EMP 2109 | PIS - | verified 0 | status unknown
+  NAME: इ. श्री ध्रुव कुमार झा / DE. Dhrub kumar Jha
+  ASSIGNMENTS: [{"office_id":78,"designation":"Chief Adminstrative Officer","is_primary":1,"active_primary_employee_id":2109}]
+  LEGACY: [{"legacy_staff_id":4083,"legacy_office_id":78,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2114 | PIS - | verified 0 | status unknown
+  NAME: इ. श्री शिव नारायण प्रसाद साह / Er. Shiv Narayan Prasad Sah
+  ASSIGNMENTS: [{"office_id":78,"designation":"Engineer","is_primary":1,"active_primary_employee_id":2114}]
+  LEGACY: [{"legacy_staff_id":4088,"legacy_office_id":78,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== drolalitpur075@gmail.com ==========
+EMP 1331 | PIS - | verified 0 | status unknown
+  NAME: श्री राकेश महर्जन / Mr. Rakesh Maharjan
+  ASSIGNMENTS: [{"office_id":88,"designation":"Light Vechicle Driver","is_primary":1,"active_primary_employee_id":1331}]
+  LEGACY: [{"legacy_staff_id":2702,"legacy_office_id":88,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1336 | PIS - | verified 0 | status unknown
+  NAME: श्री प्रेम थोकर / Mr. Prem Thokar
+  ASSIGNMENTS: [{"office_id":88,"designation":"Light Vechicle Driver","is_primary":1,"active_primary_employee_id":1336}]
+  LEGACY: [{"legacy_staff_id":2708,"legacy_office_id":88,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2399 | PIS - | verified 0 | status unknown
+  NAME: श्री योगराज उप्रेती / Mr. Yograj Upreti
+  ASSIGNMENTS: [{"office_id":88,"designation":"Office Assistant","is_primary":1,"active_primary_employee_id":2399}]
+  LEGACY: [{"legacy_staff_id":4434,"legacy_office_id":88,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2400 | PIS - | verified 0 | status unknown
+  NAME: श्री कृष्ण भुजेल / Mr. Krishna Bhujel
+  ASSIGNMENTS: [{"office_id":88,"designation":"Second Mechanic","is_primary":1,"active_primary_employee_id":2400}]
+  LEGACY: [{"legacy_staff_id":4435,"legacy_office_id":88,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== dronepalgunj@gmail.com ==========
+EMP 452 | PIS - | verified 0 | status unknown
+  NAME: दिपेन्द्र बहादुर बिष्ट / Dipendra Bahadur Bista
+  ASSIGNMENTS: [{"office_id":99,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":452}]
+  LEGACY: [{"legacy_staff_id":698,"legacy_office_id":99,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1233 | PIS - | verified 0 | status unknown
+  NAME: बसन्त बहादुर शाही / Basant Bahadur Shahi
+  ASSIGNMENTS: [{"office_id":99,"designation":"Account Officer","is_primary":1,"active_primary_employee_id":1233}]
+  LEGACY: [{"legacy_staff_id":2548,"legacy_office_id":99,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== dropalpa@gmail.com ==========
+EMP 68 | PIS 190662 | verified 0 | status unknown
+  NAME: नरेन्द्र प्रसाद भट्ट / Narendra Prasad Bhatta
+  ASSIGNMENTS: [{"office_id":94,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":68}]
+  LEGACY: [{"legacy_staff_id":2972,"legacy_office_id":94,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 76 | PIS - | verified 0 | status unknown
+  NAME: महेश्वर लम्साल / Maheshwor Lamsal
+  ASSIGNMENTS: [{"office_id":94,"designation":"Engineer","is_primary":1,"active_primary_employee_id":76}]
+  LEGACY: [{"legacy_staff_id":3063,"legacy_office_id":94,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1245 | PIS - | verified 0 | status unknown
+  NAME: पवित्रमणी आचार्य / Pabitramani Acharya
+  ASSIGNMENTS: [{"office_id":94,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1245}]
+  LEGACY: [{"legacy_staff_id":2563,"legacy_office_id":94,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1246 | PIS - | verified 0 | status unknown
+  NAME: हिमांशु कुँवर / Himansu Kunwar
+  ASSIGNMENTS: [{"office_id":94,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1246}]
+  LEGACY: [{"legacy_staff_id":2564,"legacy_office_id":94,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1697 | PIS - | verified 0 | status unknown
+  NAME: दिपक बि.क. / Deepak B.K.
+  ASSIGNMENTS: [{"office_id":94,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1697}]
+  LEGACY: [{"legacy_staff_id":3438,"legacy_office_id":94,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1964 | PIS - | verified 0 | status unknown
+  NAME: मुक्ति राम बस्याल / Mukti Ram Bashyal
+  ASSIGNMENTS: [{"office_id":94,"designation":"Computer Operator","is_primary":1,"active_primary_employee_id":1964}]
+  LEGACY: [{"legacy_staff_id":3871,"legacy_office_id":94,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2263 | PIS - | verified 0 | status unknown
+  NAME: पवन सुवेदी / Pawan Subedi
+  ASSIGNMENTS: [{"office_id":94,"designation":"Engineer","is_primary":1,"active_primary_employee_id":2263}]
+  LEGACY: [{"legacy_staff_id":4283,"legacy_office_id":94,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2264 | PIS - | verified 0 | status unknown
+  NAME: निशा शर्मा / Nisha Sharma
+  ASSIGNMENTS: [{"office_id":94,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":2264}]
+  LEGACY: [{"legacy_staff_id":4284,"legacy_office_id":94,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2265 | PIS - | verified 0 | status unknown
+  NAME: टिका बहादुर थापा मगर / Tika Bahadur Thapa Magar
+  ASSIGNMENTS: [{"office_id":94,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":2265}]
+  LEGACY: [{"legacy_staff_id":4285,"legacy_office_id":94,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2266 | PIS - | verified 0 | status unknown
+  NAME: संगम भुसाल / Sangam Bhusal
+  ASSIGNMENTS: [{"office_id":94,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":2266}]
+  LEGACY: [{"legacy_staff_id":4286,"legacy_office_id":94,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2267 | PIS - | verified 0 | status unknown
+  NAME: रसुल राइन / Rasul Rain
+  ASSIGNMENTS: [{"office_id":94,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":2267}]
+  LEGACY: [{"legacy_staff_id":4287,"legacy_office_id":94,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== dropkr@gmail.com ==========
+EMP 1060 | PIS - | verified 0 | status unknown
+  NAME: नारायण दत्त भण्डारी / Narayan datta Bhandari
+  ASSIGNMENTS: [{"office_id":92,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":1060}]
+  LEGACY: [{"legacy_staff_id":2159,"legacy_office_id":92,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2174 | PIS - | verified 0 | status unknown
+  NAME: राजु पाण्डे / Raju Pandey
+  ASSIGNMENTS: [{"office_id":92,"designation":"Account Officer","is_primary":1,"active_primary_employee_id":2174}]
+  LEGACY: [{"legacy_staff_id":4159,"legacy_office_id":92,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== eryadavrajesh@gmail.com ==========
+EMP 89 | PIS - | verified 0 | status unknown
+  NAME: राजेश कुमार यादव / Rajesh Kumar Yadav
+  ASSIGNMENTS: [{"office_id":185,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":89}]
+  LEGACY: [{"legacy_staff_id":3204,"legacy_office_id":185,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 993 | PIS - | verified 0 | status unknown
+  NAME: राजेश कुमार यादव / Rajesh Kumar Yadav
+  ASSIGNMENTS: [{"office_id":183,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":993}]
+  LEGACY: [{"legacy_staff_id":2043,"legacy_office_id":183,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== girianup47@yahoo.com ==========
+EMP 251 | PIS - | verified 0 | status unknown
+  NAME: शर्मिला देसार / sharmila deshar
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":7,"legacy_office_id":31,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 252 | PIS - | verified 0 | status unknown
+  NAME: Veshraj Joshi / Veshraj Joshi
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":9,"legacy_office_id":66,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== giriraj1154@gmail.com ==========
+EMP 131 | PIS - | verified 0 | status unknown
+  NAME: नवराज गिरी / Nawaraj Giri
+  ASSIGNMENTS: [{"office_id":268,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":131}]
+  LEGACY: [{"legacy_staff_id":3514,"legacy_office_id":268,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1602 | PIS - | verified 0 | status unknown
+  NAME: नवराज गिरी / Nabaraj Giri
+  ASSIGNMENTS: [{"office_id":98,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":1602}]
+  LEGACY: [{"legacy_staff_id":3288,"legacy_office_id":98,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+
+========== hedpokhara@dor.gov.np ==========
+EMP 2401 | PIS - | verified 0 | status unknown
+  NAME: राजनमान श्रेष्ठ / Rajan Man Shrestha
+  ASSIGNMENTS: [{"office_id":116,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":2401}]
+  LEGACY: [{"legacy_staff_id":4437,"legacy_office_id":116,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2402 | PIS - | verified 0 | status unknown
+  NAME: रुपेश यादव / Rupesh Yadav
+  ASSIGNMENTS: [{"office_id":116,"designation":"Engineer","is_primary":1,"active_primary_employee_id":2402}]
+  LEGACY: [{"legacy_staff_id":4438,"legacy_office_id":116,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== hedpokhara@gmail.com ==========
+EMP 1464 | PIS - | verified 0 | status unknown
+  NAME: टेकराज बोहरा / Tekraj Bohara
+  ASSIGNMENTS: [{"office_id":116,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":1464}]
+  LEGACY: [{"legacy_staff_id":2986,"legacy_office_id":116,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+EMP 1491 | PIS - | verified 0 | status unknown
+  NAME: रामकृष्ण श्रेष्ठ / Ramkrishna Shrestha
+  ASSIGNMENTS: [{"office_id":116,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1491}]
+  LEGACY: [{"legacy_staff_id":3037,"legacy_office_id":116,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+EMP 2026 | PIS - | verified 0 | status unknown
+  NAME: शंकर थापा / Shankar Thapa
+  ASSIGNMENTS: [{"office_id":116,"designation":"Computer Operator","is_primary":1,"active_primary_employee_id":2026}]
+  LEGACY: [{"legacy_staff_id":3969,"legacy_office_id":116,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== hombaral54@gmail.com ==========
+EMP 220 | PIS - | verified 0 | status unknown
+  NAME: होम नाथ बराल / HoM Nath  Baral
+  ASSIGNMENTS: [{"office_id":271,"designation":"Nayab Subba","is_primary":1,"active_primary_employee_id":220}]
+  LEGACY: [{"legacy_staff_id":4071,"legacy_office_id":271,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2438 | PIS 202834 | verified 0 | status unknown
+  NAME: होमनाथ बराल / Homnath Baral
+  ASSIGNMENTS: [{"office_id":75,"designation":"Nayab Subba","is_primary":1,"active_primary_employee_id":2438}]
+  LEGACY: []
+
+========== kckhima11@gmail.com ==========
+EMP 1322 | PIS - | verified 0 | status unknown
+  NAME: श्री खीमा के.सी. / Mrs. Khima K.C.
+  ASSIGNMENTS: [{"office_id":88,"designation":"Nayab Subba","is_primary":1,"active_primary_employee_id":1322}]
+  LEGACY: [{"legacy_staff_id":2689,"legacy_office_id":88,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+EMP 1729 | PIS - | verified 0 | status unknown
+  NAME: खीमा के.सी. / Khima K.C.
+  ASSIGNMENTS: [{"office_id":152,"designation":"Nayab Subba","is_primary":1,"active_primary_employee_id":1729}]
+  LEGACY: [{"legacy_staff_id":3488,"legacy_office_id":152,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== koharomprakash9@gmail.com ==========
+EMP 122 | PIS - | verified 0 | status unknown
+  NAME: ओम प्रकाश कोहार / OM PRAKASH KOHAR
+  ASSIGNMENTS: [{"office_id":276,"designation":"Engineer","is_primary":1,"active_primary_employee_id":122}]
+  LEGACY: [{"legacy_staff_id":3500,"legacy_office_id":276,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2036 | PIS - | verified 0 | status unknown
+  NAME: ओम प्रकाश कोहार / Om prakash Kohar
+  ASSIGNMENTS: [{"office_id":95,"designation":"Engineer","is_primary":1,"active_primary_employee_id":2036}]
+  LEGACY: [{"legacy_staff_id":3980,"legacy_office_id":95,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== ltamang827@gmail.com ==========
+EMP 1804 | PIS - | verified 0 | status unknown
+  NAME: लक्ष्मी तामाङ / Laxmi Tamang
+  ASSIGNMENTS: [{"office_id":195,"designation":"Nayab Subba","is_primary":1,"active_primary_employee_id":1804}]
+  LEGACY: [{"legacy_staff_id":3620,"legacy_office_id":195,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2150 | PIS - | verified 0 | status unknown
+  NAME: लक्ष्मी तामाङ / Laxmi Tamang
+  ASSIGNMENTS: [{"office_id":264,"designation":"Nayab Subba","is_primary":1,"active_primary_employee_id":2150}]
+  LEGACY: [{"legacy_staff_id":4130,"legacy_office_id":264,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== madansingh2070@gmail.com ==========
+EMP 926 | PIS - | verified 0 | status unknown
+  NAME: मदन मोहन कुमार सिंह / Madan Mohan Kumar Singh
+  ASSIGNMENTS: [{"office_id":81,"designation":"Engineer","is_primary":1,"active_primary_employee_id":926}]
+  LEGACY: [{"legacy_staff_id":1899,"legacy_office_id":81,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+EMP 1263 | PIS - | verified 0 | status unknown
+  NAME: मदन मोहन कुमार सिंह / Madan Mohan Kumar Singh
+  ASSIGNMENTS: [{"office_id":251,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1263}]
+  LEGACY: [{"legacy_staff_id":2609,"legacy_office_id":251,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== me_shiv@hotmail.com ==========
+EMP 392 | PIS - | verified 0 | status unknown
+  NAME: शिवनाथ मिश्र / Shiva Nath Misra
+  ASSIGNMENTS: [{"office_id":81,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":392}]
+  LEGACY: [{"legacy_staff_id":469,"legacy_office_id":81,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+EMP 1324 | PIS - | verified 0 | status unknown
+  NAME: श्री शिव नाथ मिश्र / Mr. Shiv Nath Mishra
+  ASSIGNMENTS: [{"office_id":88,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":1324}]
+  LEGACY: [{"legacy_staff_id":2691,"legacy_office_id":88,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+
+========== mishrakeshab2856@gmail.com ==========
+EMP 239 | PIS - | verified 0 | status unknown
+  NAME: ई. केशवदत्त मिश्र / Er. Keshab Dutt Mishra
+  ASSIGNMENTS: [{"office_id":197,"designation":"Engineer","is_primary":1,"active_primary_employee_id":239}]
+  LEGACY: [{"legacy_staff_id":4375,"legacy_office_id":197,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1186 | PIS - | verified 0 | status unknown
+  NAME: केशवदत्त मिश्र / Keshab Datt Mishra
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":2483,"legacy_office_id":230,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== mprpwestern@dor.gov.np ==========
+EMP 1190 | PIS - | verified 0 | status unknown
+  NAME: अनन्त बराल / Anant Baral
+  ASSIGNMENTS: [{"office_id":177,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1190}]
+  LEGACY: [{"legacy_staff_id":2492,"legacy_office_id":177,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1191 | PIS - | verified 0 | status unknown
+  NAME: महेश ढकाल / Mahesh Dhakal
+  ASSIGNMENTS: [{"office_id":177,"designation":"Account Officer","is_primary":1,"active_primary_employee_id":1191}]
+  LEGACY: [{"legacy_staff_id":2493,"legacy_office_id":177,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1192 | PIS - | verified 0 | status unknown
+  NAME: नारायण प्रसाद पौडेल / Narayan Prasad Poudel
+  ASSIGNMENTS: [{"office_id":177,"designation":"Nayab Subba","is_primary":1,"active_primary_employee_id":1192}]
+  LEGACY: [{"legacy_staff_id":2494,"legacy_office_id":177,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1193 | PIS - | verified 0 | status unknown
+  NAME: सुदीप कोइराला / Sudip Koirala
+  ASSIGNMENTS: [{"office_id":177,"designation":"Computer Operator","is_primary":1,"active_primary_employee_id":1193}]
+  LEGACY: [{"legacy_staff_id":2495,"legacy_office_id":177,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1194 | PIS - | verified 0 | status unknown
+  NAME: मन कुमारी पौडेल / Man Kumari Paudel
+  ASSIGNMENTS: [{"office_id":177,"designation":"Office Assistant","is_primary":1,"active_primary_employee_id":1194}]
+  LEGACY: [{"legacy_staff_id":2496,"legacy_office_id":177,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== nandaraj508@gmail.com ==========
+EMP 438 | PIS - | verified 0 | status unknown
+  NAME: नन्दराज गिरी / Nandaraj Giri
+  ASSIGNMENTS: [{"office_id":101,"designation":"Nayab Subba","is_primary":1,"active_primary_employee_id":438}]
+  LEGACY: [{"legacy_staff_id":640,"legacy_office_id":101,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1911 | PIS - | verified 0 | status unknown
+  NAME: नन्द राज गिरी / Nanda Raj Giri
+  ASSIGNMENTS: [{"office_id":282,"designation":"Nayab Subba","is_primary":1,"active_primary_employee_id":1911}]
+  LEGACY: [{"legacy_staff_id":3784,"legacy_office_id":282,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== nirajshakya16@gmail.com ==========
+EMP 381 | PIS - | verified 0 | status unknown
+  NAME: ई.निरज शाक्य / Er. Niraj Sakya
+  ASSIGNMENTS: [{"office_id":98,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":381}]
+  LEGACY: [{"legacy_staff_id":453,"legacy_office_id":98,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+EMP 1699 | PIS - | verified 0 | status unknown
+  NAME: निरज शाक्य / Niraj Shakya
+  ASSIGNMENTS: [{"office_id":264,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":1699}]
+  LEGACY: [{"legacy_staff_id":3440,"legacy_office_id":264,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== ojhapawan061@gmail.com ==========
+EMP 1538 | PIS - | verified 0 | status unknown
+  NAME: पवन कुमार ओझा / Pawan Kumar Ojha
+  ASSIGNMENTS: [{"office_id":81,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":1538}]
+  LEGACY: [{"legacy_staff_id":3136,"legacy_office_id":81,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+EMP 2019 | PIS - | verified 0 | status unknown
+  NAME: पवन ओझा / Pawan Ojha
+  ASSIGNMENTS: [{"office_id":251,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":2019}]
+  LEGACY: [{"legacy_staff_id":3959,"legacy_office_id":251,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+
+========== pcb.dor@gmail.com ==========
+EMP 2328 | PIS - | verified 0 | status unknown
+  NAME: प्रकाश चन्द्र भण्डारी / Prakash Chandra Bhandari
+  ASSIGNMENTS: [{"office_id":267,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":2328}]
+  LEGACY: [{"legacy_staff_id":4350,"legacy_office_id":267,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2396 | PIS - | verified 0 | status unknown
+  NAME: श्री प्रकाश चन्द्र भण्डारी / Mr. Prakash Chandra Bhandari
+  ASSIGNMENTS: [{"office_id":88,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":2396}]
+  LEGACY: [{"legacy_staff_id":4431,"legacy_office_id":88,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== poras.gnp@gmail.com ==========
+EMP 233 | PIS - | verified 0 | status unknown
+  NAME: गिरीश नन्दन प्रसाद पोरस / Girish Nandan Prasad Poras
+  ASSIGNMENTS: [{"office_id":275,"designation":"Engineer","is_primary":1,"active_primary_employee_id":233}]
+  LEGACY: [{"legacy_staff_id":4231,"legacy_office_id":275,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1482 | PIS - | verified 0 | status unknown
+  NAME: गिरीश नन्दन प्रसाद पोरस / Girish Nandan Prasad Poras
+  ASSIGNMENTS: [{"office_id":81,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1482}]
+  LEGACY: [{"legacy_staff_id":3028,"legacy_office_id":81,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+
+========== poweredbymanish@gmail.com ==========
+EMP 481 | PIS - | verified 0 | status unknown
+  NAME: मनिष  महतो / Manish Mahato
+  ASSIGNMENTS: [{"office_id":131,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":481}]
+  LEGACY: [{"legacy_staff_id":807,"legacy_office_id":131,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1141 | PIS - | verified 0 | status unknown
+  NAME: मनिष महतो / Manish Mahato
+  ASSIGNMENTS: [{"office_id":81,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":1141}]
+  LEGACY: [{"legacy_staff_id":2411,"legacy_office_id":81,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+
+========== ramala99@gmail.com ==========
+EMP 1187 | PIS - | verified 0 | status unknown
+  NAME: रामबहादुर माझी / Ram Bahadur Majhi
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":2484,"legacy_office_id":230,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2349 | PIS - | verified 0 | status unknown
+  NAME: रामबहादुर माझी / Ram Bahadur Majhi
+  ASSIGNMENTS: [{"office_id":197,"designation":"Accountant","is_primary":1,"active_primary_employee_id":2349}]
+  LEGACY: [{"legacy_staff_id":4377,"legacy_office_id":197,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== ramkumardeo2@gmail.com ==========
+EMP 238 | PIS - | verified 0 | status unknown
+  NAME: ई. राम कुमार देव / Er. Ram Kumar Deo
+  ASSIGNMENTS: [{"office_id":197,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":238}]
+  LEGACY: [{"legacy_staff_id":4374,"legacy_office_id":197,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1969 | PIS - | verified 0 | status unknown
+  NAME: राम कुमार देव / Ram Kumar Deo
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":3884,"legacy_office_id":230,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== rd_bharatpur@dor.gov.np ==========
+EMP 14 | PIS - | verified 0 | status unknown
+  NAME: ई. कृष्ण प्रसाद आचार्य / Er. Krishna Prasad Acharya
+  ASSIGNMENTS: [{"office_id":83,"designation":"Engineer","is_primary":1,"active_primary_employee_id":14}]
+  LEGACY: [{"legacy_staff_id":945,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 30 | PIS - | verified 0 | status unknown
+  NAME: सि.डि.ई. नारायण प्रसाद लामिछाने / S.D.Er. Narayan Prasad Lamichhane
+  ASSIGNMENTS: [{"office_id":83,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":30}]
+  LEGACY: [{"legacy_staff_id":1910,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 31 | PIS - | verified 0 | status unknown
+  NAME: ई. आशिष नेपाल / Er. Ashish Nepal
+  ASSIGNMENTS: [{"office_id":83,"designation":"Engineer","is_primary":1,"active_primary_employee_id":31}]
+  LEGACY: [{"legacy_staff_id":1912,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 557 | PIS - | verified 0 | status unknown
+  NAME: पदम बहादुर गुरौ / Padam Bahadur Gurau
+  ASSIGNMENTS: [{"office_id":83,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":557}]
+  LEGACY: [{"legacy_staff_id":947,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 562 | PIS - | verified 0 | status unknown
+  NAME: हरि कुमार श्रेष्ठ / Hari Kumar Shrestha
+  ASSIGNMENTS: [{"office_id":83,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":562}]
+  LEGACY: [{"legacy_staff_id":963,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 919 | PIS - | verified 0 | status unknown
+  NAME: मुकुन्दहरि ढकाल / Mukunda Hari Dhakal
+  ASSIGNMENTS: [{"office_id":83,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":919}]
+  LEGACY: [{"legacy_staff_id":1868,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1628 | PIS - | verified 0 | status unknown
+  NAME: गणेशमान श्रेष्ठ / Ganes man Shrestha
+  ASSIGNMENTS: [{"office_id":83,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":1628}]
+  LEGACY: [{"legacy_staff_id":3323,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1629 | PIS - | verified 0 | status unknown
+  NAME: राम स्वार्थ महतो / Ram Swarth Mahato
+  ASSIGNMENTS: [{"office_id":83,"designation":"Accountant","is_primary":1,"active_primary_employee_id":1629}]
+  LEGACY: [{"legacy_staff_id":3324,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== rdbharatpur7@gmail.com ==========
+EMP 17 | PIS - | verified 0 | status unknown
+  NAME: हरी प्रसाद लम्साल / Hari Prasad Lamsal
+  ASSIGNMENTS: [{"office_id":83,"designation":"Chief Account Officer","is_primary":1,"active_primary_employee_id":17}]
+  LEGACY: [{"legacy_staff_id":961,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 558 | PIS - | verified 0 | status unknown
+  NAME: दिपक राज पौडेल / Deepak Raj Poudel
+  ASSIGNMENTS: [{"office_id":83,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":558}]
+  LEGACY: [{"legacy_staff_id":948,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 561 | PIS - | verified 0 | status unknown
+  NAME: उमा देवी बर्तौला / Uma Devi Bartaula
+  ASSIGNMENTS: [{"office_id":83,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":561}]
+  LEGACY: [{"legacy_staff_id":956,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 563 | PIS - | verified 0 | status unknown
+  NAME: प्रशान्त प्रदीप खतिवडा / Prashant Pradeep Khatiwada
+  ASSIGNMENTS: [{"office_id":83,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":563}]
+  LEGACY: [{"legacy_staff_id":971,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 567 | PIS - | verified 0 | status unknown
+  NAME: बिनोद तिवारी / Binod Tiwari
+  ASSIGNMENTS: [{"office_id":83,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":567}]
+  LEGACY: [{"legacy_staff_id":980,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 920 | PIS - | verified 0 | status unknown
+  NAME: संजिव श्रेष्ठ / Sanjib Shrestha
+  ASSIGNMENTS: [{"office_id":83,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":920}]
+  LEGACY: [{"legacy_staff_id":1885,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 937 | PIS - | verified 0 | status unknown
+  NAME: राकेश कुमार राय / Rakesh Kumar Ray
+  ASSIGNMENTS: [{"office_id":83,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":937}]
+  LEGACY: [{"legacy_staff_id":1913,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 938 | PIS - | verified 0 | status unknown
+  NAME: राजेन्द्र गिरी / Rajendra Giri
+  ASSIGNMENTS: [{"office_id":83,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":938}]
+  LEGACY: [{"legacy_staff_id":1914,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 965 | PIS - | verified 0 | status unknown
+  NAME: मुन्ना तामाङ / Munna Tamang
+  ASSIGNMENTS: [{"office_id":83,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":965}]
+  LEGACY: [{"legacy_staff_id":1952,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1005 | PIS - | verified 0 | status unknown
+  NAME: प्रदिप श्रेष्ठ / Pradeep Shrestha
+  ASSIGNMENTS: [{"office_id":83,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":1005}]
+  LEGACY: [{"legacy_staff_id":2058,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1630 | PIS - | verified 0 | status unknown
+  NAME: हरिहर दवाडी / Harihar Dawadi
+  ASSIGNMENTS: [{"office_id":83,"designation":"Nayab Subba","is_primary":1,"active_primary_employee_id":1630}]
+  LEGACY: [{"legacy_staff_id":3325,"legacy_office_id":83,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== rikesh089@gmail.com ==========
+EMP 594 | PIS - | verified 0 | status unknown
+  NAME: ई. रिकेश महर्जन / Er. Rikesh Maharjan
+  ASSIGNMENTS: [{"office_id":98,"designation":"Engineer","is_primary":1,"active_primary_employee_id":594}]
+  LEGACY: [{"legacy_staff_id":1090,"legacy_office_id":98,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+EMP 1805 | PIS - | verified 0 | status unknown
+  NAME: इ. रिकेश महर्जन / Er. Rikesh Maharjan
+  ASSIGNMENTS: [{"office_id":195,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1805}]
+  LEGACY: [{"legacy_staff_id":3621,"legacy_office_id":195,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2435 | PIS 207879 | verified 0 | status unknown
+  NAME: श्री रिकेश महर्जन / Er. Rikesh Maharjan
+  ASSIGNMENTS: [{"office_id":78,"designation":"Engineer","is_primary":1,"active_primary_employee_id":2435}]
+  LEGACY: []
+
+========== rjcivil100@gmail.com ==========
+EMP 1353 | PIS - | verified 0 | status unknown
+  NAME: राजेन्द्र चन्द / Rajendra Chand
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":2729,"legacy_office_id":231,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2353 | PIS - | verified 0 | status unknown
+  NAME: श्री राजेन्द्र चन्द / Shree Rajendra Chand
+  ASSIGNMENTS: [{"office_id":233,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":2353}]
+  LEGACY: [{"legacy_staff_id":4381,"legacy_office_id":233,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== roaddivisionhetauda@gmail.com ==========
+EMP 55 | PIS - | verified 0 | status unknown
+  NAME: किरण कार्की / Kiran Karki
+  ASSIGNMENTS: [{"office_id":251,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":55}]
+  LEGACY: [{"legacy_staff_id":2537,"legacy_office_id":251,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1908 | PIS - | verified 0 | status unknown
+  NAME: यादव सुवेदी / Yadav Subedi
+  ASSIGNMENTS: [{"office_id":251,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1908}]
+  LEGACY: [{"legacy_staff_id":3777,"legacy_office_id":251,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== rupeshkathayat.123@gmail.com ==========
+EMP 444 | PIS - | verified 0 | status unknown
+  NAME: रुपेश के.सी. / Rupesh K.C.
+  ASSIGNMENTS: [{"office_id":100,"designation":"Engineer","is_primary":1,"active_primary_employee_id":444}]
+  LEGACY: [{"legacy_staff_id":671,"legacy_office_id":100,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1745 | PIS - | verified 0 | status unknown
+  NAME: रुपेश के सी / Rupesh KC
+  ASSIGNMENTS: [{"office_id":101,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1745}]
+  LEGACY: [{"legacy_staff_id":3519,"legacy_office_id":101,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== sahdipendra914@gmail.com ==========
+EMP 116 | PIS - | verified 0 | status unknown
+  NAME: दिपेन्द्र कुमार साह / Dipendra Kumar Sah
+  ASSIGNMENTS: [{"office_id":81,"designation":"Engineer","is_primary":1,"active_primary_employee_id":116}]
+  LEGACY: [{"legacy_staff_id":3450,"legacy_office_id":81,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 1490 | PIS - | verified 0 | status unknown
+  NAME: दिपेन्द्र कुमार साह / Dipendra Kumar Sah
+  ASSIGNMENTS: [{"office_id":98,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1490}]
+  LEGACY: [{"legacy_staff_id":3036,"legacy_office_id":98,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+
+========== sarmatularam@gmail.com ==========
+EMP 1351 | PIS - | verified 0 | status unknown
+  NAME: तुलाराम शर्मा / Tularam Sharma
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":2726,"legacy_office_id":231,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2351 | PIS - | verified 0 | status unknown
+  NAME: सि.डि.ई. तुलाराम शर्मा / SDE Tularam Sharma
+  ASSIGNMENTS: [{"office_id":233,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":2351}]
+  LEGACY: [{"legacy_staff_id":4379,"legacy_office_id":233,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== shambhuacharya040@gmail.com ==========
+EMP 1014 | PIS - | verified 0 | status unknown
+  NAME: शम्भु प्रसाद आचार्य / SHAMBHU PRASAD ACHARYA
+  ASSIGNMENTS: [{"office_id":192,"designation":"Engineer","is_primary":1,"active_primary_employee_id":1014}]
+  LEGACY: [{"legacy_staff_id":2081,"legacy_office_id":192,"legacy_is_active":"0","legacy_is_deleted":"0"}]
+EMP 2211 | PIS - | verified 0 | status unknown
+  NAME: शम्भु प्रसाद आचार्य / Shambhu Prasad Acharya
+  ASSIGNMENTS: [{"office_id":256,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":2211}]
+  LEGACY: [{"legacy_staff_id":4205,"legacy_office_id":256,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== ssdrp@dor.gov.np ==========
+EMP 81 | PIS - | verified 0 | status unknown
+  NAME: गागल बहादुर भण्डारी / Gagal Bahadur Bhandari
+  ASSIGNMENTS: [{"office_id":280,"designation":"Senior Division Engineer","is_primary":1,"active_primary_employee_id":81}]
+  LEGACY: [{"legacy_staff_id":3163,"legacy_office_id":280,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 82 | PIS - | verified 0 | status unknown
+  NAME: गोविन्द गैरे / Govinda Gaire
+  ASSIGNMENTS: [{"office_id":280,"designation":"Engineer","is_primary":1,"active_primary_employee_id":82}]
+  LEGACY: [{"legacy_staff_id":3164,"legacy_office_id":280,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 83 | PIS - | verified 0 | status unknown
+  NAME: परिक्षा पौडेल / Pariksha Poudel
+  ASSIGNMENTS: [{"office_id":280,"designation":"Engineer","is_primary":1,"active_primary_employee_id":83}]
+  LEGACY: [{"legacy_staff_id":3167,"legacy_office_id":280,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 84 | PIS - | verified 0 | status unknown
+  NAME: रमेश न्यौपाने / Ramesh Nyaupane
+  ASSIGNMENTS: [{"office_id":280,"designation":"Nayab Subba","is_primary":1,"active_primary_employee_id":84}]
+  LEGACY: [{"legacy_staff_id":3168,"legacy_office_id":280,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 85 | PIS - | verified 0 | status unknown
+  NAME: बालकृण्ण भट्टराई / BalKrishna Bhattari
+  ASSIGNMENTS: [{"office_id":280,"designation":"Accountant","is_primary":1,"active_primary_employee_id":85}]
+  LEGACY: [{"legacy_staff_id":3169,"legacy_office_id":280,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 86 | PIS - | verified 0 | status unknown
+  NAME: सरोज गौतम / Saroj gautam
+  ASSIGNMENTS: [{"office_id":280,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":86}]
+  LEGACY: [{"legacy_staff_id":3170,"legacy_office_id":280,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 87 | PIS - | verified 0 | status unknown
+  NAME: अमृत पौडेल / Amrit  Poudel
+  ASSIGNMENTS: [{"office_id":280,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":87}]
+  LEGACY: [{"legacy_staff_id":3171,"legacy_office_id":280,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 88 | PIS - | verified 0 | status unknown
+  NAME: पूर्णिमा न्यौपाने / Purnima Nyaupane
+  ASSIGNMENTS: [{"office_id":280,"designation":"Computer Operator","is_primary":1,"active_primary_employee_id":88}]
+  LEGACY: [{"legacy_staff_id":3173,"legacy_office_id":280,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 179 | PIS - | verified 0 | status unknown
+  NAME: विशाल आचार्य / Bishal Acharya
+  ASSIGNMENTS: [{"office_id":280,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":179}]
+  LEGACY: [{"legacy_staff_id":3850,"legacy_office_id":280,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 207 | PIS - | verified 0 | status unknown
+  NAME: करण कुमार मण्डल / Karan Kumar Mandal
+  ASSIGNMENTS: [{"office_id":280,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":207}]
+  LEGACY: [{"legacy_staff_id":4000,"legacy_office_id":280,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 208 | PIS - | verified 0 | status unknown
+  NAME: राहुल राज पाण्डेय / Rahul Raj Pandeya
+  ASSIGNMENTS: [{"office_id":280,"designation":"Engineer","is_primary":1,"active_primary_employee_id":208}]
+  LEGACY: [{"legacy_staff_id":4001,"legacy_office_id":280,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== subodhrawal1234@gmail.com ==========
+EMP 1354 | PIS - | verified 0 | status unknown
+  NAME: सुनराज रावल / Sunraj Rawal
+  ASSIGNMENTS: []
+  LEGACY: [{"legacy_staff_id":2730,"legacy_office_id":231,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 2354 | PIS - | verified 0 | status unknown
+  NAME: श्री सुराज रावल / Shree Sunraj Rawal
+  ASSIGNMENTS: [{"office_id":233,"designation":"Nayab Subba","is_primary":1,"active_primary_employee_id":2354}]
+  LEGACY: [{"legacy_staff_id":4382,"legacy_office_id":233,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+
+========== tekendrabk721@gmail.com ==========
+EMP 167 | PIS - | verified 0 | status unknown
+  NAME: श्री टेकेन्द्र वि.क. / Tekendra. B.k.
+  ASSIGNMENTS: [{"office_id":268,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":167}]
+  LEGACY: [{"legacy_staff_id":3797,"legacy_office_id":268,"legacy_is_active":"1","legacy_is_deleted":"0"}]
+EMP 597 | PIS - | verified 0 | status unknown
+  NAME: टेकेन्द्र बि.क. / Tekendra BK
+  ASSIGNMENTS: [{"office_id":98,"designation":"Sub Engineer","is_primary":1,"active_primary_employee_id":597}]
+  LEGACY: [{"legacy_staff_id":1098,"legacy_office_id":98,"legacy_is_active":"0","legacy_is_deleted":"0"}]
 doradmin@dorweb:/var/www/dor$
