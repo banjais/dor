@@ -1,0 +1,927 @@
+doradmin@dorweb:/var/www/dor$ cd /var/www/dor
+
+echo "===== PHOTO STUDIO JAVASCRIPT: EMPLOYEE UPDATE FLOW ====="
+grep -Rni -B 8 -A 18 -E "data-existing-photo-id|data-operation|existingPhotoId|record_id|download-url" public resources/views/admin/photo_studio
+
+echo
+echo "===== EMPLOYEE FORM: REMAINING FIELDS AND FOOTER ====="
+sed -n '115,360p' resources/views/contact_directory/admin/employees/form.blade.php
+
+echo
+echo "===== PHOTO STUDIO AUTHORIZATION FOR EMPLOYEE ====="
+grep -n -A 85 -B 10 "function authorizePhotoStudio" app/Http/Controllers/Admin/PhotoStudioController.php
+
+echo
+echo "===== EMPLOYEE MASTER AUTHORIZATION ====="
+grep -n -A 65 -B 8 -E "function authorizeEmployeeMaster|function assertCanManageEmployee|function isOwnOfficeOnly" app/Http/Controllers/Admin/EmployeeMasterController.php
+===== PHOTO STUDIO JAVASCRIPT: EMPLOYEE UPDATE FLOW =====
+public/assets/admin/js/contact-directory-photo.js-63-
+public/assets/admin/js/contact-directory-photo.js-64-            busy = true;
+public/assets/admin/js/contact-directory-photo.js-65-            clearPreview();
+public/assets/admin/js/contact-directory-photo.js-66-            currentButton.disabled = true;
+public/assets/admin/js/contact-directory-photo.js-67-            message('AI photo processing in progress...', false);
+public/assets/admin/js/contact-directory-photo.js-68-
+public/assets/admin/js/contact-directory-photo.js-69-            try {
+public/assets/admin/js/contact-directory-photo.js-70-                data.append('operation', 'update');
+public/assets/admin/js/contact-directory-photo.js:71:                data.append('record_id', staffId);
+public/assets/admin/js/contact-directory-photo.js-72-
+public/assets/admin/js/contact-directory-photo.js-73-                var result = await post(modal.dataset.previewUrl, data);
+public/assets/admin/js/contact-directory-photo.js-74-                token = result.token || '';
+public/assets/admin/js/contact-directory-photo.js-75-
+public/assets/admin/js/contact-directory-photo.js-76-                if (!token || !result.preview_url) {
+public/assets/admin/js/contact-directory-photo.js-77-                    throw new Error('Preview response is incomplete.');
+public/assets/admin/js/contact-directory-photo.js-78-                }
+public/assets/admin/js/contact-directory-photo.js-79-
+public/assets/admin/js/contact-directory-photo.js-80-                previewImage.src = result.preview_url + '?v=' + Date.now();
+public/assets/admin/js/contact-directory-photo.js-81-                previewWrap.hidden = false;
+public/assets/admin/js/contact-directory-photo.js-82-                actions.hidden = false;
+public/assets/admin/js/contact-directory-photo.js-83-
+public/assets/admin/js/contact-directory-photo.js-84-                var quality = result.quality || {};
+public/assets/admin/js/contact-directory-photo.js-85-                qualityAcceptable = quality.level !== 'poor';
+public/assets/admin/js/contact-directory-photo.js-86-                acceptButton.disabled = !qualityAcceptable;
+public/assets/admin/js/contact-directory-photo.js-87-
+public/assets/admin/js/contact-directory-photo.js-88-                if (quality.level === 'poor') {
+public/assets/admin/js/contact-directory-photo.js-89-                    qualityBox.textContent =
+--
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-22-        var captureButton = document.getElementById('photo-studio-capture');
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-23-        var closeCameraButton = document.getElementById('photo-studio-camera-close');
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-24-
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-25-        var previewPanel = document.getElementById('photo-studio-preview-panel');
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-26-        var previewImage = document.getElementById('photo-studio-preview');
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-27-        var acceptButton = document.getElementById('photo-studio-accept');
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-28-        var rejectButton = document.getElementById('photo-studio-reject');
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-29-        var improveButton = document.getElementById('photo-studio-improve');
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306:30:        var existingPhotoId = studio.dataset.existingPhotoId || '';
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-31-
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-32-        var pendingToken = '';
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-33-        var cameraStream = null;
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-34-        var processing = false;
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-35-
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-36-        function setStatus(message, isError) {
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-37-            status.textContent = message;
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-38-            status.style.color = isError ? '#a12622' : '#555';
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-39-        }
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-40-
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-41-        function stopCamera() {
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-42-            if (cameraStream) {
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-43-                cameraStream.getTracks().forEach(function (track) {
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-44-                    track.stop();
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-45-                });
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-46-                cameraStream = null;
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-47-            }
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-48-
+--
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-156-                cameraButton.disabled = false;
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-157-
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-158-                // The raw original must not be submitted with the Admin form.
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-159-                fileInput.value = '';
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-160-            }
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-161-        }
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-162-
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-163-        async function processExistingPhoto() {
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306:164:            if (!existingPhotoId || processing || !improveButton) return;
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-165-
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-166-            stopCamera();
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-167-
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-168-            processing = true;
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-169-            updatePreviewActions();
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-170-            fileInput.disabled = true;
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-171-            cameraButton.disabled = true;
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-172-            setStatus('Processing current photo. Please wait...', false);
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-173-
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-174-            try {
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-175-                var data = new FormData();
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306:176:                data.append('existing_photo_id', existingPhotoId);
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-177-
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-178-                var result = await postForm(previewUrl, data);
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-179-
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-180-                tokenInput.value = '';
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-181-                pendingToken = result.token;
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-182-                acceptButton.textContent = 'Accept Photo';
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-183-                previewImage.src = result.preview_url + '?v=' + Date.now();
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-184-                previewPanel.hidden = false;
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-185-                updatePreviewActions();
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-186-
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-187-                setStatus(
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-188-                    'AI processing completed. Please review the preview and Accept or Reject it.',
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-189-                    false
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-190-                );
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-191-            } catch (error) {
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-192-                setStatus(error.message, true);
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-193-            } finally {
+public/assets/admin/js/photo-studio.js.bak-download-20261116-150306-194-                processing = false;
+--
+public/assets/admin/js/photo-studio.js-25-        var closeCameraButton = document.getElementById('photo-studio-camera-close');
+public/assets/admin/js/photo-studio.js-26-
+public/assets/admin/js/photo-studio.js-27-        var previewPanel = document.getElementById('photo-studio-preview-panel');
+public/assets/admin/js/photo-studio.js-28-        var previewImage = document.getElementById('photo-studio-preview');
+public/assets/admin/js/photo-studio.js-29-        var acceptButton = document.getElementById('photo-studio-accept');
+public/assets/admin/js/photo-studio.js-30-        var downloadButton = document.getElementById('photo-studio-download');
+public/assets/admin/js/photo-studio.js-31-        var rejectButton = document.getElementById('photo-studio-reject');
+public/assets/admin/js/photo-studio.js-32-        var improveButton = document.getElementById('photo-studio-improve');
+public/assets/admin/js/photo-studio.js:33:        var existingPhotoId = studio.dataset.existingPhotoId || '';
+public/assets/admin/js/photo-studio.js:34:        var operation = studio.dataset.operation || (existingPhotoId ? 'update' : 'add');
+public/assets/admin/js/photo-studio.js-35-
+public/assets/admin/js/photo-studio.js-36-        var pendingToken = '';
+public/assets/admin/js/photo-studio.js-37-        var cameraStream = null;
+public/assets/admin/js/photo-studio.js-38-        var processing = false;
+public/assets/admin/js/photo-studio.js-39-        var qualityAcceptable = true;
+public/assets/admin/js/photo-studio.js-40-
+public/assets/admin/js/photo-studio.js-41-        function applyQualityResult(quality) {
+public/assets/admin/js/photo-studio.js-42-            quality = quality || {};
+public/assets/admin/js/photo-studio.js-43-            var level = quality.level || 'warning';
+public/assets/admin/js/photo-studio.js-44-            qualityAcceptable = level !== 'poor';
+public/assets/admin/js/photo-studio.js-45-
+public/assets/admin/js/photo-studio.js-46-            if (level === 'poor') {
+public/assets/admin/js/photo-studio.js-47-                qualityWarning.textContent =
+public/assets/admin/js/photo-studio.js-48-                    'Photo quality is too low. Please upload a clearer photo.';
+public/assets/admin/js/photo-studio.js-49-                qualityWarning.hidden = false;
+public/assets/admin/js/photo-studio.js-50-            } else if (level === 'warning') {
+public/assets/admin/js/photo-studio.js-51-                qualityWarning.textContent = quality.warning ||
+public/assets/admin/js/photo-studio.js-52-                    'Photo quality may be low. Please review the preview carefully.';
+--
+public/assets/admin/js/photo-studio.js-155-            fileInput.disabled = true;
+public/assets/admin/js/photo-studio.js-156-            cameraButton.disabled = true;
+public/assets/admin/js/photo-studio.js-157-            setStatus('Processing photo. Please wait...', false);
+public/assets/admin/js/photo-studio.js-158-
+public/assets/admin/js/photo-studio.js-159-            try {
+public/assets/admin/js/photo-studio.js-160-                var data = new FormData();
+public/assets/admin/js/photo-studio.js-161-                data.append('attachment', file, file.name || 'camera-photo.jpg');
+public/assets/admin/js/photo-studio.js-162-                data.append('operation', operation);
+public/assets/admin/js/photo-studio.js:163:                if (existingPhotoId) data.append('record_id', existingPhotoId);
+public/assets/admin/js/photo-studio.js-164-                var result = await postForm(previewUrl, data);
+public/assets/admin/js/photo-studio.js-165-
+public/assets/admin/js/photo-studio.js-166-                tokenInput.value = '';
+public/assets/admin/js/photo-studio.js-167-                pendingToken = result.token;
+public/assets/admin/js/photo-studio.js-168-                acceptButton.textContent = 'Accept Photo';
+public/assets/admin/js/photo-studio.js-169-                previewImage.src = result.preview_url + '?v=' + Date.now();
+public/assets/admin/js/photo-studio.js-170-                previewPanel.hidden = false;
+public/assets/admin/js/photo-studio.js-171-                applyQualityResult(result.quality);
+public/assets/admin/js/photo-studio.js-172-
+public/assets/admin/js/photo-studio.js-173-                if (!qualityAcceptable) {
+public/assets/admin/js/photo-studio.js-174-                    setStatus(
+public/assets/admin/js/photo-studio.js-175-                        'Photo quality is too low. Please upload a clearer photo.',
+public/assets/admin/js/photo-studio.js-176-                        true
+public/assets/admin/js/photo-studio.js-177-                    );
+public/assets/admin/js/photo-studio.js-178-                } else if (result.quality && result.quality.level === 'warning') {
+public/assets/admin/js/photo-studio.js-179-                    setStatus(result.quality.warning, true);
+public/assets/admin/js/photo-studio.js-180-                } else {
+public/assets/admin/js/photo-studio.js-181-                    setStatus(
+--
+public/assets/admin/js/photo-studio.js-192-                cameraButton.disabled = false;
+public/assets/admin/js/photo-studio.js-193-
+public/assets/admin/js/photo-studio.js-194-                // The raw original must not be submitted with the Admin form.
+public/assets/admin/js/photo-studio.js-195-                fileInput.value = '';
+public/assets/admin/js/photo-studio.js-196-            }
+public/assets/admin/js/photo-studio.js-197-        }
+public/assets/admin/js/photo-studio.js-198-
+public/assets/admin/js/photo-studio.js-199-        async function processExistingPhoto() {
+public/assets/admin/js/photo-studio.js:200:            if (!existingPhotoId || processing || !improveButton) return;
+public/assets/admin/js/photo-studio.js-201-
+public/assets/admin/js/photo-studio.js-202-            stopCamera();
+public/assets/admin/js/photo-studio.js-203-
+public/assets/admin/js/photo-studio.js-204-            processing = true;
+public/assets/admin/js/photo-studio.js-205-            updatePreviewActions();
+public/assets/admin/js/photo-studio.js-206-            fileInput.disabled = true;
+public/assets/admin/js/photo-studio.js-207-            cameraButton.disabled = true;
+public/assets/admin/js/photo-studio.js-208-            setStatus('Processing current photo. Please wait...', false);
+public/assets/admin/js/photo-studio.js-209-
+public/assets/admin/js/photo-studio.js-210-            try {
+public/assets/admin/js/photo-studio.js-211-                var data = new FormData();
+public/assets/admin/js/photo-studio.js:212:                data.append('existing_photo_id', existingPhotoId);
+public/assets/admin/js/photo-studio.js-213-                data.append('operation', 'update');
+public/assets/admin/js/photo-studio.js:214:                data.append('record_id', existingPhotoId);
+public/assets/admin/js/photo-studio.js-215-
+public/assets/admin/js/photo-studio.js-216-                var result = await postForm(previewUrl, data);
+public/assets/admin/js/photo-studio.js-217-
+public/assets/admin/js/photo-studio.js-218-                tokenInput.value = '';
+public/assets/admin/js/photo-studio.js-219-                pendingToken = result.token;
+public/assets/admin/js/photo-studio.js-220-                acceptButton.textContent = 'Accept Photo';
+public/assets/admin/js/photo-studio.js-221-                previewImage.src = result.preview_url + '?v=' + Date.now();
+public/assets/admin/js/photo-studio.js-222-                previewPanel.hidden = false;
+public/assets/admin/js/photo-studio.js-223-                applyQualityResult(result.quality);
+public/assets/admin/js/photo-studio.js-224-
+public/assets/admin/js/photo-studio.js-225-                if (!qualityAcceptable) {
+public/assets/admin/js/photo-studio.js-226-                    setStatus(
+public/assets/admin/js/photo-studio.js-227-                        'Photo quality is too low. Please upload a clearer photo.',
+public/assets/admin/js/photo-studio.js-228-                        true
+public/assets/admin/js/photo-studio.js-229-                    );
+public/assets/admin/js/photo-studio.js-230-                } else if (result.quality && result.quality.level === 'warning') {
+public/assets/admin/js/photo-studio.js-231-                    setStatus(result.quality.warning, true);
+public/assets/admin/js/photo-studio.js-232-                } else {
+--
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-25-        var closeCameraButton = document.getElementById('photo-studio-camera-close');
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-26-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-27-        var previewPanel = document.getElementById('photo-studio-preview-panel');
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-28-        var previewImage = document.getElementById('photo-studio-preview');
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-29-        var acceptButton = document.getElementById('photo-studio-accept');
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-30-        var downloadButton = document.getElementById('photo-studio-download');
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-31-        var rejectButton = document.getElementById('photo-studio-reject');
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-32-        var improveButton = document.getElementById('photo-studio-improve');
+public/assets/admin/js/photo-studio.js.bak_20261204_071729:33:        var existingPhotoId = studio.dataset.existingPhotoId || '';
+public/assets/admin/js/photo-studio.js.bak_20261204_071729:34:        var operation = studio.dataset.operation || (existingPhotoId ? 'update' : 'add');
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-35-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-36-        var pendingToken = '';
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-37-        var cameraStream = null;
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-38-        var processing = false;
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-39-        var qualityAcceptable = true;
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-40-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-41-        function applyQualityResult(quality) {
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-42-            quality = quality || {};
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-43-            var level = quality.level || 'warning';
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-44-            qualityAcceptable = level !== 'poor';
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-45-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-46-            if (level === 'poor') {
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-47-                qualityWarning.textContent =
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-48-                    'Photo quality is too low. Please upload a clearer photo.';
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-49-                qualityWarning.hidden = false;
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-50-            } else if (level === 'warning') {
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-51-                qualityWarning.textContent = quality.warning ||
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-52-                    'Photo quality may be low. Please review the preview carefully.';
+--
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-155-            fileInput.disabled = true;
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-156-            cameraButton.disabled = true;
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-157-            setStatus('Processing photo. Please wait...', false);
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-158-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-159-            try {
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-160-                var data = new FormData();
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-161-                data.append('attachment', file, file.name || 'camera-photo.jpg');
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-162-                data.append('operation', operation);
+public/assets/admin/js/photo-studio.js.bak_20261204_071729:163:                if (existingPhotoId) data.append('record_id', existingPhotoId);
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-164-                if (type === 'home_officer') {
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-165-                    data.append('framing', 'head_neck');
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-166-                }
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-167-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-168-                var result = await postForm(previewUrl, data);
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-169-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-170-                tokenInput.value = '';
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-171-                pendingToken = result.token;
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-172-                acceptButton.textContent = 'Accept Photo';
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-173-                previewImage.src = result.preview_url + '?v=' + Date.now();
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-174-                previewPanel.hidden = false;
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-175-                applyQualityResult(result.quality);
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-176-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-177-                if (!qualityAcceptable) {
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-178-                    setStatus(
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-179-                        'Photo quality is too low. Please upload a clearer photo.',
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-180-                        true
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-181-                    );
+--
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-196-                cameraButton.disabled = false;
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-197-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-198-                // The raw original must not be submitted with the Admin form.
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-199-                fileInput.value = '';
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-200-            }
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-201-        }
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-202-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-203-        async function processExistingPhoto() {
+public/assets/admin/js/photo-studio.js.bak_20261204_071729:204:            if (!existingPhotoId || processing || !improveButton) return;
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-205-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-206-            stopCamera();
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-207-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-208-            processing = true;
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-209-            updatePreviewActions();
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-210-            fileInput.disabled = true;
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-211-            cameraButton.disabled = true;
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-212-            setStatus('Processing current photo. Please wait...', false);
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-213-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-214-            try {
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-215-                var data = new FormData();
+public/assets/admin/js/photo-studio.js.bak_20261204_071729:216:                data.append('existing_photo_id', existingPhotoId);
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-217-                data.append('operation', 'update');
+public/assets/admin/js/photo-studio.js.bak_20261204_071729:218:                data.append('record_id', existingPhotoId);
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-219-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-220-                var result = await postForm(previewUrl, data);
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-221-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-222-                tokenInput.value = '';
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-223-                pendingToken = result.token;
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-224-                acceptButton.textContent = 'Accept Photo';
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-225-                previewImage.src = result.preview_url + '?v=' + Date.now();
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-226-                previewPanel.hidden = false;
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-227-                applyQualityResult(result.quality);
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-228-
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-229-                if (!qualityAcceptable) {
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-230-                    setStatus(
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-231-                        'Photo quality is too low. Please upload a clearer photo.',
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-232-                        true
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-233-                    );
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-234-                } else if (result.quality && result.quality.level === 'warning') {
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-235-                    setStatus(result.quality.warning, true);
+public/assets/admin/js/photo-studio.js.bak_20261204_071729-236-                } else {
+--
+resources/views/admin/photo_studio/controls.blade.php-1-<div
+resources/views/admin/photo_studio/controls.blade.php-2-    id="photo-studio"
+resources/views/admin/photo_studio/controls.blade.php-3-    class="control-group"
+resources/views/admin/photo_studio/controls.blade.php-4-    data-type="{{ $photoStudioType }}"
+resources/views/admin/photo_studio/controls.blade.php:5:    data-existing-photo-id="{{ $existingPhotoId ?? '' }}"
+resources/views/admin/photo_studio/controls.blade.php:6:    data-operation="{{ !empty($existingPhotoId) ? 'update' : 'add' }}"
+resources/views/admin/photo_studio/controls.blade.php-7-    data-preview-url="{{ route('admin.photo-studio.create', ['type' => $photoStudioType]) }}"
+resources/views/admin/photo_studio/controls.blade.php-8-    data-reject-url="{{ route('admin.photo-studio.reject', ['type' => $photoStudioType]) }}"
+resources/views/admin/photo_studio/controls.blade.php:9:    data-download-url="{{ route('admin.photo-studio.download', ['type' => $photoStudioType, 'token' => '__TOKEN__']) }}"
+resources/views/admin/photo_studio/controls.blade.php-10-    style="margin:20px 0;padding:15px;border:1px solid #d8dee8;border-radius:6px;background:#fafafa;"
+resources/views/admin/photo_studio/controls.blade.php-11->
+resources/views/admin/photo_studio/controls.blade.php-12-    <label class="control-label">{{ ($photoStudioType ?? '') === 'employee' ? 'DoR Photo Studio' : 'AI Photo Studio' }}</label>
+resources/views/admin/photo_studio/controls.blade.php-13-
+resources/views/admin/photo_studio/controls.blade.php-14-    <div class="controls">
+resources/views/admin/photo_studio/controls.blade.php-15-        <input type="hidden" name="photo_studio_token" id="photo-studio-token" value="">
+resources/views/admin/photo_studio/controls.blade.php-16-
+resources/views/admin/photo_studio/controls.blade.php-17-        <p style="margin:0 0 10px;color:#777;font-size:12px;">
+resources/views/admin/photo_studio/controls.blade.php-18-            JPEG/PNG · Max 1 MB
+resources/views/admin/photo_studio/controls.blade.php-19-        </p>
+resources/views/admin/photo_studio/controls.blade.php-20-
+resources/views/admin/photo_studio/controls.blade.php-21-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+resources/views/admin/photo_studio/controls.blade.php-22-            <label for="photo-studio-file" class="btn btn-primary" style="cursor:pointer;">
+resources/views/admin/photo_studio/controls.blade.php-23-                <i class="icon-upload"></i> {{ $photoStudioType === 'office_chief' ? 'Add Photo' : 'Upload Photo' }}
+resources/views/admin/photo_studio/controls.blade.php-24-            </label>
+resources/views/admin/photo_studio/controls.blade.php-25-
+resources/views/admin/photo_studio/controls.blade.php:26:            @if(!empty($existingPhotoId))
+resources/views/admin/photo_studio/controls.blade.php-27-                <button
+resources/views/admin/photo_studio/controls.blade.php-28-                    type="button"
+resources/views/admin/photo_studio/controls.blade.php-29-                    id="photo-studio-improve"
+resources/views/admin/photo_studio/controls.blade.php-30-                    class="btn btn-info"
+resources/views/admin/photo_studio/controls.blade.php-31-                >
+resources/views/admin/photo_studio/controls.blade.php-32-                    <i class="icon-magic"></i> Improve with AI
+resources/views/admin/photo_studio/controls.blade.php-33-                </button>
+resources/views/admin/photo_studio/controls.blade.php-34-
+resources/views/admin/photo_studio/controls.blade.php-35-                <a
+resources/views/admin/photo_studio/controls.blade.php:36:                    href="{{ route('admin.photo-studio.existing-download', ['type' => $photoStudioType, 'recordId' => $existingPhotoId]) }}"
+resources/views/admin/photo_studio/controls.blade.php-37-                    class="btn btn-primary"
+resources/views/admin/photo_studio/controls.blade.php-38-                >
+resources/views/admin/photo_studio/controls.blade.php-39-                    <i class="icon-download"></i> Download Existing Photo
+resources/views/admin/photo_studio/controls.blade.php-40-                </a>
+resources/views/admin/photo_studio/controls.blade.php-41-            @endif
+resources/views/admin/photo_studio/controls.blade.php-42-
+resources/views/admin/photo_studio/controls.blade.php-43-            <input
+resources/views/admin/photo_studio/controls.blade.php-44-                type="file"
+resources/views/admin/photo_studio/controls.blade.php-45-                id="photo-studio-file"
+resources/views/admin/photo_studio/controls.blade.php-46-                accept="image/jpeg,image/png"
+resources/views/admin/photo_studio/controls.blade.php-47-                style="position:absolute;left:-9999px;width:1px;height:1px;"
+resources/views/admin/photo_studio/controls.blade.php-48-            >
+resources/views/admin/photo_studio/controls.blade.php-49-
+resources/views/admin/photo_studio/controls.blade.php-50-            <button type="button" id="photo-studio-camera" class="btn btn-info">
+resources/views/admin/photo_studio/controls.blade.php-51-                <i class="icon-camera"></i> Take Photo
+resources/views/admin/photo_studio/controls.blade.php-52-            </button>
+resources/views/admin/photo_studio/controls.blade.php-53-        </div>
+resources/views/admin/photo_studio/controls.blade.php-54-
+--
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-1-<div
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-2-    id="photo-studio"
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-3-    class="control-group"
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-4-    data-type="{{ $photoStudioType }}"
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306:5:    data-existing-photo-id="{{ $existingPhotoId ?? '' }}"
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-6-    data-preview-url="{{ route('admin.photo-studio.create', ['type' => $photoStudioType]) }}"
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-7-    data-reject-url="{{ route('admin.photo-studio.reject', ['type' => $photoStudioType]) }}"
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-8-    style="margin:20px 0;padding:15px;border:1px solid #d8dee8;border-radius:6px;background:#fafafa;"
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-9->
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-10    <label class="control-label">AI Photo Studio</label>
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-11
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-12    <div class="controls">
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-13        <input type="hidden" name="photo_studio_token" id="photo-studio-token" value="">
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-14
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-15        <p style="margin-bottom:12px;color:#555;">
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-16            Upload a JPEG/PNG photo or take a photo using your camera.
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-17            Maximum size: 1 MB.
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-18        </p>
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-19
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-20        @if($photoStudioType === 'home_officer')
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-21            <p style="margin:12px 0;color:#555;">
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-22                Head &amp; Neck portrait framing is applied automatically.
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-23                Please review the preview before accepting.
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-24            </p>
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-25        @endif
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-26
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-27        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-28            <label for="photo-studio-file" class="btn btn-primary" style="cursor:pointer;">
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-29                <i class="icon-upload"></i> {{ $photoStudioType === 'office_chief' ? 'Add Photo' : 'Upload Photo' }}
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-30            </label>
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-31
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306:32            @if($photoStudioType === 'office_chief' && !empty($existingPhotoId))
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-33                <button
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-34                    type="button"
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-35                    id="photo-studio-improve"
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-36                    class="btn btn-info"
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-37                >
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-38                    <i class="icon-magic"></i> Improve with AI
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-39                </button>
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-40            @endif
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-41
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-42            <input
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-43                type="file"
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-44                id="photo-studio-file"
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-45                accept="image/jpeg,image/png"
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-46                style="position:absolute;left:-9999px;width:1px;height:1px;"
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-47            >
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-48
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-49            <button type="button" id="photo-studio-camera" class="btn btn-info">
+resources/views/admin/photo_studio/controls.blade.php.bak-download-20261116-150306-50                <i class="icon-camera"></i> Take Photo
+--
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-1-<div
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-2-    id="photo-studio"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-3-    class="control-group"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-4-    data-type="{{ $photoStudioType }}"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729:5:    data-existing-photo-id="{{ $existingPhotoId ?? '' }}"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729:6:    data-operation="{{ !empty($existingPhotoId) ? 'update' : 'add' }}"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-7-    data-preview-url="{{ route('admin.photo-studio.create', ['type' => $photoStudioType]) }}"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-8-    data-reject-url="{{ route('admin.photo-studio.reject', ['type' => $photoStudioType]) }}"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729:9:    data-download-url="{{ route('admin.photo-studio.download', ['type' => $photoStudioType, 'token' => '__TOKEN__']) }}"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-10-    style="margin:20px 0;padding:15px;border:1px solid #d8dee8;border-radius:6px;background:#fafafa;"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-11->
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-12-    <label class="control-label">AI Photo Studio</label>
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-13-
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-14-    <div class="controls">
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-15-        <input type="hidden" name="photo_studio_token" id="photo-studio-token" value="">
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-16-
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-17-        <p style="margin-bottom:12px;color:#555;">
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-18-            Upload a JPEG/PNG photo or take a photo using your camera.
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-19-            Maximum size: 1 MB.
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-20-        </p>
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-21-
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-22-        <p style="margin:12px 0;color:#555;">
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-23-            Portrait processing preserves the original face pixels; resizing,
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-24-            background removal and portrait framing may change the composition.
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-25-            Please review the preview before accepting.
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-26-        </p>
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-27-
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-28-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-29-            <label for="photo-studio-file" class="btn btn-primary" style="cursor:pointer;">
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-30-                <i class="icon-upload"></i> {{ $photoStudioType === 'office_chief' ? 'Add Photo' : 'Upload Photo' }}
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-31-            </label>
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-32-
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729:33:            @if(!empty($existingPhotoId))
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-34-                <button
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-35-                    type="button"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-36-                    id="photo-studio-improve"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-37-                    class="btn btn-info"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-38-                >
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-39-                    <i class="icon-magic"></i> Improve with AI
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-40-                </button>
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-41-
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-42-                <a
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729:43:                    href="{{ route('admin.photo-studio.existing-download', ['type' => $photoStudioType, 'recordId' => $existingPhotoId]) }}"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-44-                    class="btn btn-primary"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-45-                >
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-46-                    <i class="icon-download"></i> Download Existing Photo
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-47-                </a>
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-48-            @endif
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-49-
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-50-            <input
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-51-                type="file"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-52-                id="photo-studio-file"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-53-                accept="image/jpeg,image/png"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-54-                style="position:absolute;left:-9999px;width:1px;height:1px;"
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-55-            >
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-56-
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-57-            <button type="button" id="photo-studio-camera" class="btn btn-info">
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-58-                <i class="icon-camera"></i> Take Photo
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-59-            </button>
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-60-        </div>
+resources/views/admin/photo_studio/controls.blade.php.bak_20261204_071729-61-
+
+===== EMPLOYEE FORM: REMAINING FIELDS AND FOOTER =====
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="span12">
+                            <label for="name_nepali">Full Name (Nepali) *</label>
+                            <input type="text" id="name_nepali" name="name_nepali"
+                                   class="input-block-level" required maxlength="255" lang="ne"
+                                   value="{{ old('name_nepali', $nameNepali) }}">
+                        </div>
+
+                        <div class="span12">
+                            <label for="name_english">Full Name (English) *</label>
+                            <input type="text" id="name_english" name="name_english"
+                                   class="input-block-level" required maxlength="255"
+                                   value="{{ old('name_english', $nameEnglish) }}">
+                        </div>
+
+                        <div class="span12">
+                            <label for="bio_nepali">Short Bio (Nepali)</label>
+                            <textarea id="bio_nepali" name="bio_nepali"
+                                      class="input-block-level" rows="4"
+                                      maxlength="10000" lang="ne"
+                                      style="max-width:700px; width:100%;">{{ old('bio_nepali', $bioNepali) }}</textarea>
+                        </div>
+
+                        <div class="span12">
+                            <label for="bio_english">Short Bio (English)</label>
+                            <textarea id="bio_english" name="bio_english"
+                                      class="input-block-level" rows="4"
+                                      maxlength="10000"
+                                      style="max-width:700px; width:100%;">{{ old('bio_english', $bioEnglish) }}</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    <strong>Primary Office Assignment</strong>
+                </div>
+                <div class="panel-body">
+                    @if($isEdit && !$assignment)
+                        <div class="alert alert-warning">
+                            <strong>No active primary office assignment is recorded for this employee.</strong>
+                            <p class="mb-0">
+                                Employee details can be updated here. Office, designation and posting
+                                history must be verified and handled separately. No assignment will
+                                be created from this form.
+                            </p>
+                        </div>
+                    @else
+                    <div class="row-fluid">
+                        <div class="span12">
+                            <label for="office_id">Current Office *</label>
+                            @if($isEdit)
+                                <input type="text" id="current_office_display" class="input-block-level"
+                                       value="{{ data_get($offices->firstWhere('id', (int) $assignment->office_id), 'office_name', 'Office not found') }}"
+                                       readonly>
+                                <input type="hidden" name="office_id" id="office_id"
+                                       value="{{ $assignment->office_id }}">
+                                <small class="text-muted employee-field-help">
+                                    Use the Transfer action in the Employee List to change office or employment status.
+                                </small>
+                            @else
+                                <select name="office_id" id="office_id" class="input-block-level" required>
+                                    <option value="">Select Office</option>
+                                    @foreach($offices as $office)
+                                        <option value="{{ $office->id }}"
+                                            {{ (string) old('office_id', count($offices) === 1 ? $offices->first()->id : '') === (string) $office->id ? 'selected' : '' }}>
+                                            {{ $office->office_name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @if(count($offices) === 1)
+                                    <small class="text-muted employee-field-help">Your account is restricted to this office.</small>
+                                @endif
+                            @endif
+                        </div>
+
+                        <div class="span12">
+                            <label for="designation_master_id">Designation</label>
+                            @if($isEdit)
+                                <input type="text" id="current_designation_display"
+                                       class="input-block-level"
+                                       value="{{ $assignment->designation ?? '—' }}" readonly>
+                                <small class="text-muted employee-field-help">
+                                    Designation changes are handled separately from personal profile editing.
+                                </small>
+                            @else
+                                <select name="designation_master_id" id="designation_master_id"
+                                        class="input-block-level" required>
+                                    <option value="">Select Designation</option>
+                                    @foreach($designations as $designation)
+                                        <option value="{{ $designation->id }}"
+                                            data-nepali="{{ $designation->name_nepali ?? '' }}"
+                                            {{ (string) old('designation_master_id', '') === (string) $designation->id ? 'selected' : '' }}>
+                                            {{ $designation->name_english }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            @endif
+                        </div>
+
+
+
+                        @if(!$isEdit)
+                        <div class="span12">
+                            <label for="valid_from">Posting / Assignment Start Date</label>
+                            <input type="date" id="valid_from" name="valid_from"
+                                   class="input-block-level"
+                                   value="{{ old('valid_from', date('Y-m-d')) }}">
+                            <small class="text-muted employee-field-help">
+                                Optional. If left blank, today's date will be used.
+                            </small>
+                        </div>
+                        @endif
+                    </div>
+                    @endif
+                </div>
+            </div>
+
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    <strong>Contact Details</strong>
+                </div>
+                <div class="panel-body">
+                    <div class="row-fluid">
+                        <div class="span12">
+                            <label for="contact_number">Mobile No. *</label>
+                            <input type="tel" id="contact_number" name="contact_number"
+                                   class="input-block-level" required
+                                   inputmode="numeric" pattern="9[0-9]{9}"
+                                   minlength="10" maxlength="10"
+                                   value="{{ old('contact_number', $mobileNumber) }}">
+                            <small class="text-muted employee-field-help">Enter 10 digits, starting with 9.</small>
+                        </div>
+
+                        <div class="span12">
+                            <label for="alternative_mobile">Alternative Mobile No.</label>
+                            <input type="tel" id="alternative_mobile" name="alternative_mobile"
+                                   class="input-block-level"
+                                   inputmode="numeric" pattern="9[0-9]{9}"
+                                   minlength="10" maxlength="10"
+                                   value="{{ old('alternative_mobile', $alternativeMobile) }}">
+                            <small class="text-muted employee-field-help">Optional. Must be different from the primary mobile number.</small>
+                        </div>
+
+                        <div class="span12">
+                            <label for="email_address">Email Address *</label>
+                            <input type="email" id="email_address" name="email_address"
+                                   class="input-block-level" required maxlength="255"
+                                   autocomplete="email"
+                                   value="{{ old('email_address', $emailAddress) }}">
+                            <small class="text-muted employee-field-help">
+                                Contact details are private by default and will not be publicly displayed.
+                            </small>
+                        </div>
+                    </div>
+
+
+                </div>
+            </div>
+
+            <button type="submit" id="employee-submit" class="btn btn-primary">
+                {{ $isEdit ? 'Update Employee' : 'Save Employee' }}
+            </button>
+            <a href="{{ route('admin.contact-directory.employees.index') }}"
+               class="btn btn-default">Cancel</a>
+        </form>
+    </div>
+</div>
+
+<script>
+(function () {
+    var form = document.getElementById('employee-master-form');
+    var employeeId = document.getElementById('employee_id');
+    var feedback = document.getElementById('employee-id-feedback');
+    var submitButton = document.getElementById('employee-submit');
+    var timer = null;
+    var lastCheckedValue = '';
+    var lastAvailable = false;
+    var requestNumber = 0;
+
+    if (!form || !employeeId || !feedback) return;
+
+    function showMessage(message, className) {
+        feedback.textContent = message;
+        feedback.className = className;
+    }
+
+    async function checkEmployeeId() {
+        var value = employeeId.value.trim();
+        var currentRequest = ++requestNumber;
+
+        lastCheckedValue = '';
+        lastAvailable = false;
+
+        if (!value) {
+            showMessage('Employee ID is required.', 'text-danger');
+            return false;
+        }
+
+        showMessage('Checking...', 'text-muted');
+
+        var params = new URLSearchParams({ employee_id: value });
+        var excludeId = employeeId.dataset.excludeId;
+        if (excludeId) params.append('exclude_id', excludeId);
+
+        try {
+            var response = await fetch(employeeId.dataset.checkUrl + '?' + params.toString(), {
+                headers: { 'Accept': 'application/json' },
+                credentials: 'same-origin'
+            });
+
+            if (!response.ok) {
+                showMessage('Unable to check Employee ID. Please try again.', 'text-danger');
+                return false;
+            }
+
+            var result = await response.json();
+
+            if (currentRequest !== requestNumber || employeeId.value.trim() !== value) {
+                return false;
+            }
+
+            lastCheckedValue = value;
+            lastAvailable = result.available === true;
+
+            showMessage(
+                result.message,
+                lastAvailable ? 'text-success' : 'text-danger'
+            );
+
+            return lastAvailable;
+        } catch (error) {
+            showMessage('Unable to check Employee ID. Please try again.', 'text-danger');
+            return false;
+        }
+    }
+
+    employeeId.addEventListener('input', function () {
+        clearTimeout(timer);
+        lastCheckedValue = '';
+        lastAvailable = false;
+
+
+===== PHOTO STUDIO AUTHORIZATION FOR EMPLOYEE =====
+22-{
+23-    private const MODULE_ID = 29;
+24-    private const SESSION_PREFIX = 'photo_studio.pending.';
+25-    private const PREVIEW_LIFETIME = 1800;
+26-
+27-    private function allowedTypes(): array
+28-    {
+29-        return ['staff', 'office_chief', 'home_officer', 'contact_officer', 'employee'];
+30-    }
+31-
+32:    private function authorizePhotoStudio(string $type, string $operation = 'add', ?int $recordId = null)
+33-    {
+34-        $user = Auth::user();
+35-
+36-        if (!$user) {
+37-            abort(401);
+38-        }
+39-
+40-        abort_unless(in_array($operation, ['add', 'update'], true), 422);
+41-
+42-        if ($type === 'employee') {
+43-            abort_unless(
+44-                (string) $user->is_active === '1'
+45-                && $user->deleted_at === null
+46-                && in_array((int) $user->user_type_id, [12, 18], true),
+47-                403,
+48-                'You are not authorized to process Employee photos.'
+49-            );
+50-
+51-            if ($operation === 'update') {
+52-                abort_unless($recordId, 422);
+53-
+54-                $employee = DB::table('employees')
+55-                    ->where('id', $recordId)
+56-                    ->whereNull('deleted_at')
+57-                    ->first();
+58-
+59-                abort_unless($employee, 404);
+60-
+61-                if ((int) $user->user_type_id === 12) {
+62-                    abort_unless(
+63-                        DB::table('employee_office_assignments')
+64-                            ->where('employee_master_id', $recordId)
+65-                            ->where('office_id', $user->office_id)
+66-                            ->where('is_primary', 1)
+67-                            ->whereNull('valid_to')
+68-                            ->exists(),
+69-                        403
+70-                    );
+71-                }
+72-            }
+73-
+74-            return $user;
+75-        }
+76-
+77-        if ($type === 'contact_officer') {
+78-            $isSuperAdmin = (int) $user->user_type_id === 2;
+79-
+80-            $isDedicatedDirectoryAdmin = (int) $user->user_type_id === 18
+81-                && (string) $user->is_active === '1'
+82-                && $user->deleted_at === null;
+83-
+84-            $isAppointedDirectoryAdmin = in_array((int) $user->user_type_id, [12, 13], true)
+85-                && (string) $user->is_active === '1'
+86-                && $user->deleted_at === null
+87-                && DB::table('contact_directory_admins')
+88-                    ->where('user_id', $user->id)
+89-                    ->where('is_active', 1)
+90-                    ->exists();
+91-
+92-            abort_unless(
+93-                $isSuperAdmin || $isDedicatedDirectoryAdmin || $isAppointedDirectoryAdmin,
+94-                403,
+95-                'You are not authorized to process Contact Officer photos.'
+96-            );
+97-
+98-            abort_unless($operation === 'update' && $recordId, 403);
+99-            Staff::where('is_deleted', '0')->findOrFail($recordId);
+100-
+101-            return $user;
+102-        }
+103-
+104-        $moduleId = $type === 'home_officer' ? 1 : self::MODULE_ID;
+105-
+106-        $allowed = $operation === 'update'
+107-            ? UserAccessControlModel::getAccessUpdateByModuleAndUserMapId($moduleId, $user->id)
+108-            : UserAccessControlModel::getAccessAddByModuleAndUserMapId($moduleId, $user->id);
+109-
+110-        abort_unless($allowed, 403, 'You do not have permission to use Photo Studio.');
+111-
+112-        if ($operation === 'update') {
+113-            abort_unless($recordId, 422);
+114-
+115-            if ($type === 'home_officer') {
+116-                $record = Home::where('office_id', $user->office_id)
+117-                    ->where('is_deleted', '0')
+
+===== EMPLOYEE MASTER AUTHORIZATION =====
+59-            }
+60-        }
+61-
+62-        if ($newPath && $oldPath && $newPath !== $oldPath) {
+63-            $this->discardEmployeePhoto($oldPath);
+64-        }
+65-    }
+66-
+67:    private function authorizeEmployeeMaster(): void
+68-    {
+69-        $user = Auth::user();
+70-
+71-        abort_unless(
+72-            $user && (string) $user->is_active === '1'
+73-            && $user->deleted_at === null,
+74-            403
+75-        );
+76-
+77-        $type = (int) $user->user_type_id;
+78-
+79-        abort_unless(
+80-            in_array($type, [12, 18], true),
+81-            403,
+82-            'You are not authorized to access Employee Master.'
+83-        );
+84-    }
+85-
+86:    private function isOwnOfficeOnly(): bool
+87-    {
+88-        $user = Auth::user();
+89-
+90-        return (int) $user->user_type_id === 12;
+91-    }
+92-
+93:    private function assertCanManageEmployee(int $id): object
+94-    {
+95-        $employee = DB::table('employees')
+96-            ->where('id', $id)
+97-            ->whereNull('deleted_at')
+98-            ->first();
+99-
+100-        abort_unless($employee, 404);
+101-
+102-        if ($this->isOwnOfficeOnly()) {
+103-            $allowed = DB::table('employee_office_assignments')
+104-                ->where('employee_master_id', $id)
+105-                ->where('office_id', Auth::user()->office_id)
+106-                ->where('is_primary', 1)
+107-                ->whereNull('valid_to')
+108-                ->exists();
+109-
+110-            abort_unless($allowed, 403);
+111-        }
+112-
+113-        return $employee;
+114-    }
+115-
+116-    private function formData(): array
+117-    {
+118-        $offices = DB::table('office as o')
+119-            ->join('office_detail as od', function ($join) {
+120-                $join->on('od.office_id', '=', 'o.id')
+121-                    ->where('od.language_id', 2);
+122-            })
+123-            ->where('o.is_active', '1')
+124-            ->where('o.is_deleted', '0')
+125-            ->whereNotNull('od.office_name')
+126-            ->orderBy('od.office_name')
+127-            ->select('o.id', 'od.office_name')
+128-            ->get();
+129-
+130-        if ($this->isOwnOfficeOnly()) {
+131-            $offices = $offices->where(
+132-                'id',
+133-                (int) Auth::user()->office_id
+134-            )->values();
+135-
+136-            abort_unless($offices->isNotEmpty(), 403,
+137-                'Your office is not available for Employee Master.');
+138-        }
+139-
+140-        $designations = DB::table('designation_masters')
+141-            ->where('is_active', 1)
+142-            ->orderBy('display_order')
+143-            ->orderBy('name_english')
+144-            ->get(['id', 'name_nepali', 'name_english']);
+145-
+146-        $statuses = DB::table('contact_status_masters')
+147-            ->where('is_active', 1)
+148-            ->orderBy('sort_order')
+149-            ->get(['id', 'status_name']);
+150-
+151-        $employmentStatuses = DB::table('employment_status_masters')
+152-            ->where('is_active', 1)
+153-            ->orderBy('sort_order')
+154-            ->get(['status_code', 'status_name']);
+155-
+156-        return compact('offices', 'designations', 'statuses', 'employmentStatuses');
+157-    }
+158-
+doradmin@dorweb:/var/www/dor$
